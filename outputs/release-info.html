@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>万能修复大师 - 微信小游戏发布信息</title>
+<style>
+  :root {
+    --primary: #10b981;
+    --primary-dark: #059669;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --tag-bg: #ecfdf5;
+    --tag-text: #065f46;
+    --hero-gradient: linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  /* Hero */
+  .hero {
+    background: var(--hero-gradient);
+    color: #fff;
+    padding: 48px 24px;
+    text-align: center;
+  }
+  .hero-icon {
+    width: 96px; height: 96px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 24px;
+    margin: 0 auto 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 48px;
+  }
+  .hero h1 { font-size: 32px; font-weight: 700; margin-bottom: 8px; }
+  .hero .subtitle { font-size: 16px; opacity: 0.85; }
+  .hero .version { margin-top: 12px; font-size: 13px; opacity: 0.7; }
+
+  /* Layout */
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+
+  /* Stats */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-top: -36px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-value { font-size: 28px; font-weight: 700; color: var(--primary); }
+  .stat-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Nav */
+  .nav-anchors {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-bottom: 28px;
+  }
+  .nav-anchors a {
+    font-size: 13px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+    transition: all .15s;
+  }
+  .nav-anchors a:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* Cards */
+  .section { margin-bottom: 24px; }
+  .section-title {
+    font-size: 18px; font-weight: 700;
+    padding-bottom: 8px; margin-bottom: 16px;
+    border-bottom: 2px solid var(--primary);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+  }
+  .card + .card { margin-top: 12px; }
+
+  /* Field */
+  .field { margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+  .field-label {
+    font-size: 12px; font-weight: 600; text-transform: uppercase;
+    color: var(--text-muted); letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .field-value { font-size: 15px; color: var(--text); }
+  .field-value.mono {
+    font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace;
+    font-size: 14px;
+  }
+
+  /* Tags */
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 12px;
+    background: var(--tag-bg);
+    color: var(--tag-text);
+    font-weight: 500;
+  }
+
+  /* Ladder */
+  .ladder { display: flex; flex-direction: column; gap: 6px; }
+  .ladder-item {
+    display: flex; align-items: baseline; gap: 12px;
+    padding: 8px 12px; background: #f1f5f9; border-radius: 8px;
+  }
+  .ladder-num {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--primary); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; flex-shrink: 0;
+  }
+  .ladder-label { font-size: 14px; font-weight: 600; flex-shrink: 0; min-width: 80px; }
+  .ladder-desc { font-size: 13px; color: var(--text-muted); }
+
+  /* Checklist */
+  .checklist { list-style: none; }
+  .checklist li {
+    font-size: 14px; padding: 6px 0;
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .checklist li::before { content: "☐"; color: var(--primary); font-size: 16px; flex-shrink: 0; }
+
+  /* Table */
+  .mini-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .mini-table th, .mini-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .mini-table th { background: #f1f5f9; font-weight: 600; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; }
+  .mini-table td { color: var(--text); }
+
+  /* Icon preview */
+  .icon-preview {
+    display: flex; align-items: center; gap: 16px;
+  }
+  .icon-img {
+    width: 80px; height: 80px; border-radius: 20px;
+    background: var(--hero-gradient);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* Badge */
+  .badge {
+    display: inline-block;
+    font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 99px;
+  }
+  .badge-green { background: #ecfdf5; color: #065f46; }
+  .badge-yellow { background: #fffbeb; color: #92400e; }
+  .badge-red { background: #fef2f2; color: #991b1b; }
+
+  @media (max-width: 600px) {
+    .hero h1 { font-size: 24px; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .icon-preview { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Hero -->
+<div class="hero">
+  <div class="hero-icon">
+    <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+      <rect x="12" y="8" width="14" height="20" rx="3" fill="#fff" opacity="0.9"/>
+      <rect x="30" y="14" width="14" height="28" rx="3" fill="#fff" opacity="0.85"/>
+      <rect x="18" y="32" width="24" height="16" rx="3" fill="#fff" opacity="0.75"/>
+      <circle cx="26" cy="24" r="6" fill="#fbbf24"/>
+      <path d="M24 22l1.5 1.5L28 21" stroke="#059669" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="37" cy="28" r="5" fill="#fbbf24"/>
+      <path d="M35 26l1.5 1.5L39 25" stroke="#059669" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="11" cy="42" r="4" fill="#fbbf24"/>
+      <path d="M9 40l1.5 1.5L14 39" stroke="#059669" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <h1>万能修复大师</h1>
+  <p class="subtitle">Repair Master</p>
+  <p class="version">v1.0.0 · Cocos Creator 3.8 LTS · 微信小游戏</p>
+</div>
+
+<div class="container">
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-value">20</div><div class="stat-label">关卡</div></div>
+    <div class="stat-card"><div class="stat-value">4</div><div class="stat-label">章节</div></div>
+    <div class="stat-card"><div class="stat-value">4</div><div class="stat-label">修复工具</div></div>
+    <div class="stat-card"><div class="stat-value">6</div><div class="stat-label">修复主题</div></div>
+    <div class="stat-card"><div class="stat-value">5★</div><div class="stat-label">星级评分</div></div>
+  </div>
+
+  <!-- Nav -->
+  <div class="nav-anchors">
+    <a href="#basic">基本信息</a>
+    <a href="#desc">描述文案</a>
+    <a href="#category">服务类目</a>
+    <a href="#keywords">关键词</a>
+    <a href="#version">版本信息</a>
+    <a href="#screenshots">截屏素材</a>
+    <a href="#flow">提审流程</a>
+    <a href="#checklist">上线清单</a>
+    <a href="#data">数据验收</a>
+  </div>
+
+  <!-- ===== 基本信息 ===== -->
+  <div class="section" id="basic">
+    <h2 class="section-title">📋 基本信息</h2>
+    <div class="card">
+      <div class="field">
+        <div class="field-label">小程序名称（中文）</div>
+        <div class="field-value" style="font-size: 20px; font-weight: 700;">万能修复大师</div>
+      </div>
+      <div class="field">
+        <div class="field-label">小程序名称（英文）</div>
+        <div class="field-value mono">Repair Master</div>
+      </div>
+      <div class="field">
+        <div class="field-label">小程序 AppID</div>
+        <div class="field-value mono" style="color: var(--text-muted);">待注册（登录 mp.weixin.qq.com 获取）</div>
+      </div>
+      <div class="field">
+        <div class="field-label">小程序图标</div>
+        <div class="icon-preview">
+          <div class="icon-img">
+            <svg width="48" height="48" viewBox="0 0 56 56" fill="none">
+              <rect x="12" y="8" width="14" height="20" rx="3" fill="#fff" opacity="0.9"/>
+              <rect x="30" y="14" width="14" height="28" rx="3" fill="#fff" opacity="0.85"/>
+              <circle cx="26" cy="24" r="6" fill="#fbbf24"/>
+              <path d="M24 22l1.5 1.5L28 21" stroke="#059669" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="37" cy="28" r="5" fill="#fbbf24"/>
+              <path d="M35 26l1.5 1.5L39 25" stroke="#059669" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <div style="font-size: 13px; color: var(--text);">尺寸：144×144 px PNG</div>
+            <div style="font-size: 13px; color: var(--text-muted);">主色：翠绿 #10b981，辅色：金黄 #fbbf24</div>
+            <div style="font-size: 13px; color: var(--text-muted);">图形元素：扳手/刮刀 + 修复对勾</div>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-label">所属平台</div>
+        <div class="field-value">
+          <span class="badge badge-green">微信小游戏</span>
+          <span class="badge badge-green" style="margin-left: 6px;">微信小程序</span>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-label">技术栈</div>
+        <div class="field-value">Cocos Creator 3.8 LTS · TypeScript · Node.js 22</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 描述文案 ===== -->
+  <div class="section" id="desc">
+    <h2 class="section-title">📝 描述文案</h2>
+
+    <div class="card">
+      <div class="field">
+        <div class="field-label">小程序简介（4-120字）<span style="margin-left: 8px; font-weight: 400; color: var(--text-muted);">提交审核必填</span></div>
+        <div class="field-value">
+          化身万能修复大师，用刮刀、刷子、海绵和滚筒清洁修复各种物品表面。20个精心设计的关卡等你挑战！
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <div class="field-label">详细介绍（4-500字）</div>
+        <div class="field-value">
+          《万能修复大师》是一款轻松解压的模拟修复类微信小游戏。你将扮演一位技艺精湛的修复师，用不同的工具亲手刮除污渍、清理贴纸、修补墙洞、护理地板、翻新家具、清洁手机屏幕。<br><br>
+
+          ✨ <strong>核心特色</strong><br>
+          • 6种修复主题：墙面翻新、贴纸清理、墙洞修补、地板护理、家具翻新、手机清洁<br>
+          • 4种专业工具：基础刮刀、软毛刷、清洁海绵、修复滚筒，随着星级累积逐步解锁<br>
+          • 20个关卡4大章节，覆盖从家居到电子设备的各种修复场景<br>
+          • 5星评级系统：速度、准确度与连击数决定你的最终评分<br>
+          • 收集解锁：收集图鉴、解锁工具皮肤和场景，打造你的修复大师之路<br>
+          • 震动反馈：每一下刮除都有真实的触觉反馈<br>
+          <br>
+          上手简单，老少皆宜。在指尖体验"治愈系修复"的满足感！
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <div class="field-label">搜一搜推荐文案（30-50字）</div>
+        <div class="field-value">修复游戏、刮刮乐解压小游戏，用不同工具刮除污渍修复物品，关卡丰富上手简单！</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 服务类目 ===== -->
+  <div class="section" id="category">
+    <h2 class="section-title">🏷️ 服务类目</h2>
+    <div class="card">
+      <table class="mini-table">
+        <thead>
+          <tr><th>级别</th><th>类目名称</th><th>所需资质</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="badge badge-green">一级</span></td>
+            <td><strong>游戏</strong></td>
+            <td>无</td>
+            <td>微信小游戏统一归属"游戏"类目</td>
+          </tr>
+          <tr>
+            <td><span class="badge badge-green">二级</span></td>
+            <td><strong>休闲</strong></td>
+            <td>无</td>
+            <td>操作简单、碎片化体验的休闲游戏</td>
+          </tr>
+          <tr>
+            <td><span class="badge badge-green">三级</span></td>
+            <td><strong>模拟经营</strong></td>
+            <td>无</td>
+            <td>模拟修复师经营体验（可选申报）</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="margin-top: 12px; font-size: 13px; color: var(--text-muted);">
+        ※ 小游戏类目通常无需额外资质文件。如以"小程序"形态发布需确认是否需要《网络文化经营许可证》。
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 关键词 ===== -->
+  <div class="section" id="keywords">
+    <h2 class="section-title">🔑 关键词 / 标签</h2>
+    <div class="card">
+      <div class="field">
+        <div class="field-label">微信搜一搜关键词（最多10个）</div>
+        <div class="tags">
+          <span class="tag">修复</span>
+          <span class="tag">解压</span>
+          <span class="tag">刮刮乐</span>
+          <span class="tag">清洁</span>
+          <span class="tag">修理</span>
+          <span class="tag">休闲游戏</span>
+          <span class="tag">治愈</span>
+          <span class="tag">修复大师</span>
+          <span class="tag">手机清理</span>
+          <span class="tag">墙壁翻新</span>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-label">游戏内标签</div>
+        <div class="tags">
+          <span class="tag">simulation</span>
+          <span class="tag">casual</span>
+          <span class="tag">scratch</span>
+          <span class="tag">relax</span>
+          <span class="tag">healing</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 版本信息 ===== -->
+  <div class="section" id="version">
+    <h2 class="section-title">📦 版本信息</h2>
+    <div class="card">
+      <div class="field">
+        <div class="field-label">首发版本号</div>
+        <div class="field-value mono">1.0.0</div>
+      </div>
+      <div class="field">
+        <div class="field-label">版本描述</div>
+        <div class="field-value">
+          首发商业版。包含20个关卡（4章节 × 6主题循环轮换）、4种修复工具、5星评分系统、收集图鉴系统、本地存档、震动反馈。广告已预埋但默认关闭，首发聚焦留存验证。
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-label">引擎版本</div>
+        <div class="field-value mono">Cocos Creator 3.8.0 LTS</div>
+      </div>
+      <div class="field">
+        <div class="field-label">包体策略</div>
+        <div class="field-value">
+          <span class="badge badge-yellow">首包仅含第1章资源</span>
+          其余章节资源分包加载。微信主包限制为 4MB，小游戏代码包限制为 16MB（含所有分包）。
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-label">最低基础库要求</div>
+        <div class="field-value mono">2.25.4+</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 截屏素材 ===== -->
+  <div class="section" id="screenshots">
+    <h2 class="section-title">📸 截屏素材要求</h2>
+    <div class="card">
+      <table class="mini-table">
+        <thead>
+          <tr><th>序号</th><th>场景</th><th>尺寸</th><th>内容说明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td>主界面</td><td>1080×1920</td><td>关卡选择覆盖图，展示第1-5关入口、当前星级进度</td></tr>
+          <tr><td>2</td><td>游戏核心</td><td>1080×1920</td><td>刮除修复中画面（墙壁/贴纸主题），展示触控操作</td></tr>
+          <tr><td>3</td><td>修复完成</td><td>1080×1920</td><td>结算页，展示修复前后对比 + 星级评分</td></tr>
+          <tr><td>4</td><td>工具选择</td><td>1080×1920</td><td>工具面板，展示4种工具及其特性说明</td></tr>
+          <tr><td>5</td><td>图鉴/收集</td><td>1080×1920</td><td>收集图鉴或工具皮肤解锁展示</td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top: 12px; font-size: 13px; color: var(--text-muted);">
+        ※ 截屏需为真机运行截图（iOS 或 Android 微信环境），不可为设计稿。图片需为 PNG/JPG，单张不超过 2MB。
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 提审流程 ===== -->
+  <div class="section" id="flow">
+    <h2 class="section-title">🔄 提审发布流程</h2>
+
+    <div class="card">
+      <div class="ladder">
+        <div class="ladder-item">
+          <div class="ladder-num">1</div>
+          <div class="ladder-label">注册开发者</div>
+          <div class="ladder-desc">登录 mp.weixin.qq.com，注册个人/企业主体，完成实名认证</div>
+        </div>
+        <div class="ladder-item">
+          <div class="ladder-num">2</div>
+          <div class="ladder-label">创建小游戏</div>
+          <div class="ladder-desc">选择"小游戏"类型，获取 AppID，配置基本信息与服务类目</div>
+        </div>
+        <div class="ladder-item">
+          <div class="ladder-num">3</div>
+          <div class="ladder-label">设置开发</div>
+          <div class="ladder-desc">绑定开发者/体验者微信号，配置服务器域名（如需要），获取/上传代码</div>
+        </div>
+        <div class="ladder-item">
+          <div class="ladder-num">4</div>
+          <div class="ladder-label">Cocos 构建</div>
+          <div class="ladder-desc">在 Cocos Creator 中构建 → 发布平台选 wechatgame → 填入 AppID → 生成代码包</div>
+        </div>
+        <div class="ladder-item">
+          <div class="ladder-num">5</div>
+          <div class="ladder-label">导入开发者工具</div>
+          <div class="ladder-desc">打开微信开发者工具 → 导入构建输出目录 → 真机预览/调试</div>
+        </div>
+        <div class="ladder-item">
+          <div class="ladder-num">6</div>
+          <div class="ladder-label">填写信息</div>
+          <div class="ladder-desc">配置小程序名称、图标、简介、类目、关键词 → 上传截屏素材（1080×1920）</div>
+        </div>
+        <div class="ladder-item">
+          <div class="ladder-num">7</div>
+          <div class="ladder-label">上传代码</div>
+          <div class="ladder-desc">在开发者工具中点击"上传"，填写版本号 v1.0.0 与版本描述</div>
+        </div>
+        <div class="ladder-item">
+          <div class="ladder-num">8</div>
+          <div class="ladder-label">提交审核</div>
+          <div class="ladder-desc">在管理后台 → 版本管理 → 提交审核，等待 1-7 个工作日</div>
+        </div>
+        <div class="ladder-item">
+          <div class="ladder-num">9</div>
+          <div class="ladder-label">审核通过</div>
+          <div class="ladder-desc">审核通过后手动点击"发布"，全量上线。ios 需额外等待 0-24h CDN 布暑</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 上线清单 ===== -->
+  <div class="section" id="checklist">
+    <h2 class="section-title">✅ 上线前检查清单</h2>
+
+    <div class="card" style="margin-bottom: 12px;">
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--primary);">首发关闭项</div>
+      <ul class="checklist">
+        <li>广告总开关 <code>adsEnabled=false</code></li>
+        <li>激励视频 <code>rewardedVideoEnabled=false</code></li>
+        <li>插屏广告 <code>interstitialEnabled=false</code></li>
+        <li>复活、双倍星星、限时工具试用入口隐藏或展示为普通免费入口</li>
+      </ul>
+    </div>
+
+    <div class="card" style="margin-bottom: 12px;">
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--primary);">真机验证</div>
+      <ul class="checklist">
+        <li>分享卡片图片能正常显示，分享 query 包含 <code>levelId</code></li>
+        <li>震动在 iOS 和 Android 微信内不会过强或连续触发</li>
+        <li>音效必须由用户首次触摸后播放</li>
+        <li>本地存档退出重进后恢复</li>
+        <li>首包只包含第 1 章资源，其余章节分包加载</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--primary);">审核规则</div>
+      <ul class="checklist">
+        <li>不包含诱导分享、诱导关注文案</li>
+        <li>不包含第三方品牌 Logo、人像、医疗主题或恐怖元素</li>
+        <li>无虚拟支付/内购入口（首发期间不使用虚拟支付）</li>
+        <li>游戏内所有文案已审核，无偏离申报类目的内容</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ===== 数据验收 ===== -->
+  <div class="section" id="data">
+    <h2 class="section-title">📊 发布后数据验收</h2>
+    <div class="card">
+      <table class="mini-table">
+        <thead>
+          <tr><th>埋点事件</th><th>验证目标</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>level_start</code> → <code>level_complete</code></td>
+            <td>形成完整的关卡漏斗，验证各关卡通关率</td>
+          </tr>
+          <tr>
+            <td><code>level_fail</code></td>
+            <td>包含关卡 id、覆盖率、耗时和错误次数</td>
+          </tr>
+          <tr>
+            <td><code>share_click</code></td>
+            <td>能区分关卡结算页和图鉴页的分享来源</td>
+          </tr>
+          <tr>
+            <td><code>ad_skipped_disabled</code></td>
+            <td>广告关闭时必须仅出现此事件，不触发真实广告请求</td>
+          </tr>
+          <tr>
+            <td><code>tool_use</code></td>
+            <td>验证工具使用频率分布，为后续工具解锁平衡性调优</td>
+          </tr>
+          <tr>
+            <td><code>collection_unlock</code></td>
+            <td>验证收集系统的用户触达率</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div style="text-align: center; margin-top: 40px; padding: 20px; color: var(--text-muted); font-size: 12px;">
+    万能修复大师 · Repair Master · v1.0.0 · 生成时间 2026-06-27 23:52 CST
+  </div>
+
+</div>
+</body>
+</html>
