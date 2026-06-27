@@ -4,12 +4,13 @@ import {
   Node,
   Graphics,
   UITransform,
-  Color,
   Vec3,
+  Color,
   EventTouch,
   Sprite,
   SpriteFrame,
   Mask,
+  Camera,
 } from 'cc';
 import { ScratchCoverage } from '../domain/scratchCoverage.ts';
 import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig } from '../domain/types.ts';
@@ -55,9 +56,11 @@ export class ScratchBoard extends Component {
   private themeSpriteFrame: SpriteFrame | null = null;
   
   // 使用 Mask 组件实现高效的刮除效果
+  // Cocos Creator 3.8 Mask(stencil)：stencil 形状由挂载 Mask 组件的节点本身的 Graphics 定义
+  // 子节点会被 stencil 裁剪，inverted=true 时子节点在 stencil 形状外可见、形状内不可见
   private maskNode!: Node;
-  private maskGraphics!: Graphics; // 用于刮除的 Graphics（在 Mask 上画圆形）
-  private dirtyGraphics!: Graphics; // 污渍层
+  private maskStencilGfx!: Graphics; // 挂载在 maskNode 上的 Graphics，用于定义 stencil 形状
+  private dirtyGraphics!: Graphics; // 污渍层（maskNode 的子节点，被 stencil 裁剪）
 
   setup(
     level: LevelConfig,
@@ -135,26 +138,26 @@ export class ScratchBoard extends Component {
 
   private createMaskLayer(): void {
     // 创建 Mask 节点（反向蒙版）
+    // Cocos Creator 3.8：Mask 的 stencil 由挂载 Mask 组件的节点本身的 Graphics 定义
+    // 子节点会被 stencil 裁剪；inverted=true 时子节点在 stencil 形状外可见、形状内不可见
     this.maskNode = new Node('MaskLayer');
     this.maskNode.layer = UI_2D_LAYER;
-    
+
     const mask = this.maskNode.addComponent(Mask);
     mask.type = 1; // STENCIL
-    mask.inverted = true; // 反向：Mask 形状外的内容可见
-    
+    mask.inverted = true; // 反向：stencil 形状内子节点不可见（露出底部 CleanLayer）
+
     const maskTransform = this.maskNode.getComponent(UITransform) || this.maskNode.addComponent(UITransform);
     maskTransform.setContentSize(this.boardSize, this.boardSize);
-    
-    // 在 Mask 下创建污渍层
+
+    // 在 maskNode 本身上添加 Graphics，用于定义 stencil 形状（刮除时在此画圆形）
+    // 初始不画任何形状 → stencil 为空 → inverted=true 时子节点（DirtyLayer）全程可见
+    this.maskStencilGfx = this.maskNode.addComponent(Graphics);
+    this.maskStencilGfx.fillColor = new Color(255, 255, 255, 255); // 不透明，stencil 生效
+
+    // 在 Mask 下创建污渍层（会被 stencil 裁剪）
     this.createDirtyLayer();
-    
-    // 创建用于刮除的 Graphics（在 Mask 上画圆形，实现"挖洞"）
-    const eraseNode = new Node('EraseGraphics');
-    eraseNode.layer = UI_2D_LAYER;
-    this.maskGraphics = eraseNode.addComponent(Graphics);
-    this.maskGraphics.fillColor = new Color(255, 255, 255, 255);
-    eraseNode.setParent(this.maskNode);
-    
+
     this.maskNode.setParent(this.node);
     this.maskNode.setSiblingIndex(1);
   }
@@ -257,6 +260,7 @@ export class ScratchBoard extends Component {
     touchNode.layer = UI_2D_LAYER;
     const touchTransform = touchNode.getComponent(UITransform) || touchNode.addComponent(UITransform);
     touchTransform.setContentSize(this.boardSize, this.boardSize);
+    // 锚点保持默认 (0.5,0.5)，与 boardNode 一致，位置 (0,0) 即完全重叠
     touchNode.on(Node.EventType.TOUCH_START, this.onTouchStart, this);
     touchNode.on(Node.EventType.TOUCH_MOVE, this.onTouchMove, this);
     touchNode.on(Node.EventType.TOUCH_END, this.onTouchEnd, this);
@@ -265,10 +269,49 @@ export class ScratchBoard extends Component {
     touchNode.setSiblingIndex(2);
   }
 
+  /**
+   * 将触摸事件坐标转换为 ScratchBoard 本地归一化坐标 (0~1)
+   * Cocos Creator 3.8 正确做法：
+   *   1. getLocation() 返回屏幕像素坐标（左下角原点）
+   *   2. Camera.screenToWorld() 将屏幕坐标转换为世界坐标
+   *   3. UITransform.convertToNodeSpaceAR() 将世界坐标转换为节点本地坐标
+   */
+  private convertTouchToLocal(event: EventTouch): { x: number; y: number } | null {
+    const uiTransform = this.node.getComponent(UITransform);
+    if (!uiTransform) return null;
+
+    // 获取 UI 相机（场景中的第一个 Camera）
+    const camera = this.node.scene?.getComponentInChildren(Camera);
+    if (!camera) {
+      // 后备方案：假设 Canvas 在世界原点，直接用 getUILocation 做近似转换
+      const uiLoc = event.getUILocation();
+      const parentUT = this.node.parent?.getComponent(UITransform);
+      if (!parentUT) return null;
+      const worldPos = new Vec3(uiLoc.x, uiLoc.y, 0);
+      const localPos = new Vec3();
+      uiTransform.convertToNodeSpaceAR(worldPos, localPos);
+      const half = this.boardSize / 2;
+      return {
+        x: Math.max(0, Math.min(1, (localPos.x + half) / this.boardSize)),
+        y: Math.max(0, Math.min(1, (localPos.y + half) / this.boardSize)),
+      };
+    }
+
+    // 标准路径：通过 Camera 转换
+    const screenPos = new Vec3(event.getLocation().x, event.getLocation().y, 0);
+    const worldPos = camera.screenToWorld(screenPos);
+    const localPos = new Vec3();
+    uiTransform.convertToNodeSpaceAR(worldPos, localPos);
+
+    const half = this.boardSize / 2;
+    const nx = Math.max(0, Math.min(1, (localPos.x + half) / this.boardSize));
+    const ny = Math.max(0, Math.min(1, (localPos.y + half) / this.boardSize));
+    return { x: nx, y: ny };
+  }
+
   private onTouchStart(event: EventTouch): void {
     this.isTouching = true;
-    const pos = event.getUILocation();
-    const localPos = this.convertToLocal(pos.x, pos.y);
+    const localPos = this.convertTouchToLocal(event);
     if (localPos) {
       this.lastTouchPos = localPos;
       this.processScratch(localPos.x, localPos.y);
@@ -277,8 +320,7 @@ export class ScratchBoard extends Component {
 
   private onTouchMove(event: EventTouch): void {
     if (!this.isTouching) return;
-    const pos = event.getUILocation();
-    const localPos = this.convertToLocal(pos.x, pos.y);
+    const localPos = this.convertTouchToLocal(event);
     if (localPos && this.lastTouchPos) {
       this.interpolatePoints(this.lastTouchPos, localPos);
       this.lastTouchPos = localPos;
@@ -288,18 +330,6 @@ export class ScratchBoard extends Component {
   private onTouchEnd(): void {
     this.isTouching = false;
     this.lastTouchPos = null;
-  }
-
-  private convertToLocal(x: number, y: number): { x: number; y: number } | null {
-    const camera = this.node.scene?.getComponentInChildren(Camera);
-    if (!camera) return null;
-    const screenPos = new Vec3(x, y, 0);
-    const worldPos = camera.screenToWorld(screenPos);
-    const localPos3 = this.node.inverseTransformPoint(worldPos);
-    return {
-      x: (localPos3.x + this.boardSize / 2) / this.boardSize,
-      y: (localPos3.y + this.boardSize / 2) / this.boardSize,
-    };
   }
 
   private interpolatePoints(from: { x: number; y: number }, to: { x: number; y: number }): void {
@@ -351,14 +381,16 @@ export class ScratchBoard extends Component {
   }
 
   private eraseAt(nx: number, ny: number, radius: number): void {
-    // 在 Mask 的 Graphics 上画圆形，实现"挖洞"效果
+    // 在 Mask 节点的 Graphics 上画圆形（定义 stencil 形状）
+    // Cocos Creator 3.8：Mask(stencil) 使用挂载 Mask 组件的节点本身的 Graphics 作为 stencil
+    // inverted=true 时，stencil 形状内子节点（DirtyLayer）不可见，露出底部 CleanLayer
     const halfSize = this.boardSize / 2;
-    const x = -halfSize + nx * this.boardSize;
+    const x = -halfSize + nx * this.boardSize; // 归一化坐标(0~1) → 本地坐标(-half~+half)
     const y = -halfSize + ny * this.boardSize;
     const r = radius * this.boardSize;
 
-    this.maskGraphics.circle(x, y, r);
-    this.maskGraphics.fill();
+    this.maskStencilGfx.circle(x, y, r);
+    this.maskStencilGfx.fill();
   }
 
   switchTool(tool: ToolConfig): void {
@@ -373,8 +405,10 @@ export class ScratchBoard extends Component {
     this.coverage.reset();
     this.currentCombo = 0;
     
-    // 清除 Mask 上的所有"挖洞"图形
-    this.maskGraphics.clear();
+    // 清除 Mask stencil 上的所有"挖洞"图形（恢复初始状态：stencil 为空，DirtyLayer 全程可见）
+    this.maskStencilGfx.clear();
+    // 重新设置 fillColor（clear() 会重置 Graphics 状态）
+    this.maskStencilGfx.fillColor = new Color(255, 255, 255, 255);
     
     // 重新生成污渍（因为每次reset后可能进入下一关）
     this.dirtyGraphics.clear();
