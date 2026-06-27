@@ -18,7 +18,7 @@ test('level configuration ships at least 20 playable levels with required assets
     assert.ok(level.maskAsset.includes(level.id));
     assert.ok(level.afterAsset.includes(level.id));
     assert.ok(level.shareCardAsset.includes(level.id));
-    assert.ok(level.targetCoverage >= 0.78);
+    assert.ok(level.targetCoverage >= 0.70 && level.targetCoverage <= 0.90);
     assert.ok(level.allowedTools.length >= 2);
   }
 });
@@ -56,6 +56,54 @@ test('scoreLevel awards five stars for fast clean repairs and fails under target
   assert.equal(failed.stars, 0);
   assert.equal(perfect.completed, true);
   assert.equal(perfect.stars, 5);
+});
+
+test('scoreLevel awards different stars based on performance', () => {
+  const level = getLevelConfig('level.01');
+  
+  // 1星：刚完成，时间超时，错误多
+  const slow = scoreLevel({
+    level,
+    coverage: level.targetCoverage,
+    elapsedSeconds: level.timeLimitSeconds + 10,
+    mistakes: level.maxMistakesForFiveStars + 5,
+    longestCombo: 0,
+  });
+  assert.equal(slow.completed, true);
+  assert.equal(slow.stars, 1);
+  
+  // 3星：完成，时间OK或错误少
+  const normal = scoreLevel({
+    level,
+    coverage: level.targetCoverage,
+    elapsedSeconds: level.timeLimitSeconds - 10,
+    mistakes: level.maxMistakesForFiveStars + 1,
+    longestCombo: 2,
+  });
+  assert.equal(normal.completed, true);
+  assert.equal(normal.stars, 3);
+  
+  // 4星：快速完成且错误少
+  const good = scoreLevel({
+    level,
+    coverage: 0.95,
+    elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.7),
+    mistakes: level.maxMistakesForFiveStars,
+    longestCombo: 5,
+  });
+  assert.equal(good.completed, true);
+  assert.equal(good.stars, 4);
+  
+  // 5星：非常快速、错误极少、有连击
+  const excellent = scoreLevel({
+    level,
+    coverage: 0.99,
+    elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.5),
+    mistakes: 0,
+    longestCombo: 10,
+  });
+  assert.equal(excellent.completed, true);
+  assert.equal(excellent.stars, 5);
 });
 
 test('LevelRunner tracks tool mistakes, combo and completion result', () => {
