@@ -117,6 +117,7 @@ export class GameApp extends Component {
     this.context = new GameContext();
     this.audio = AudioManager.create(this.node);
     this.audio.setup(this.context.getSettings());
+    this.context.audioManager = this.audio;
 
     this.ensureCanvas();
     this.showLoading();

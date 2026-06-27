@@ -7,6 +7,7 @@ import type { PlatformBridge } from '../platform/PlatformBridge.ts';
 import { defaultMonetizationConfig } from '../config/monetization.ts';
 import { emptyProgress } from '../domain/progress.ts';
 import type { ProgressData } from '../domain/types.ts';
+import { AudioManager } from './AudioManager.ts';
 
 const SETTINGS_KEY = 'repair-master.settings.v1';
 
@@ -36,6 +37,7 @@ export class GameContext {
   readonly ads: AdService;
   readonly progressStore: ProgressStore;
   private settings: GameSettings;
+  audioManager: AudioManager | null = null;
 
   constructor() {
     this.platform = detectPlatform() === 'wechat' ? new WeChatBridge() : new BrowserPlatformBridge();
@@ -73,6 +75,18 @@ export class GameContext {
   updateSettings(patch: Partial<GameSettings>): void {
     this.settings = { ...this.settings, ...patch };
     this.platform.setStorageSync(SETTINGS_KEY, JSON.stringify(this.settings));
+  }
+
+  playEffect(name: string, volume = 0.6): void {
+    this.audioManager?.playEffect(name, volume);
+  }
+
+  playMusic(name: string, volume = 0.3): void {
+    this.audioManager?.playMusic(name, volume);
+  }
+
+  stopAudio(): void {
+    this.audioManager?.stop();
   }
 
   private loadSettings(): GameSettings {
