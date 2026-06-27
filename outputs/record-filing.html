@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>万能修复大师 - 游戏备案内容</title>
+<style>
+  :root {
+    --primary: #10b981;
+    --primary-dark: #059669;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --tag-bg: #ecfdf5;
+    --tag-text: #065f46;
+    --required: #dc2626;
+    --optional: #f59e0b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.75;
+  }
+
+  .hero {
+    background: linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%);
+    color: #fff;
+    padding: 40px 24px 32px;
+  }
+  .hero h1 { font-size: 28px; margin-bottom: 4px; }
+  .hero .subtitle { font-size: 14px; opacity: 0.85; }
+
+  .container { max-width: 900px; margin: 0 auto; padding: 24px 16px 48px; }
+
+  .section { margin-bottom: 32px; }
+  .section-header {
+    display: flex; align-items: baseline; gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--primary);
+  }
+  .section-header h2 { font-size: 20px; font-weight: 700; }
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 99px;
+    text-transform: uppercase;
+  }
+  .badge-required { background: #fef2f2; color: var(--required); }
+  .badge-optional { background: #fffbeb; color: var(--optional); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .card:last-child { margin-bottom: 0; }
+
+  .field { margin-bottom: 20px; }
+  .field:last-child { margin-bottom: 0; }
+  .field-label {
+    font-size: 12px; font-weight: 600; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+  .field-label .counter {
+    float: right; font-weight: 400; font-size: 11px;
+    color: var(--text-muted);
+  }
+  .field-value {
+    font-size: 15px; color: var(--text);
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+
+  .screenshot-reminder {
+    margin-top: 12px;
+    padding: 12px 16px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #9a3412;
+  }
+
+  hr.divider {
+    border: none; border-top: 1px dashed var(--border);
+    margin: 20px 0;
+  }
+
+  .auto-tag {
+    display: inline-block;
+    font-size: 11px; font-weight: 500;
+    padding: 2px 8px; border-radius: 99px;
+    background: var(--tag-bg); color: var(--tag-text);
+    margin-left: 8px;
+  }
+
+  .spec-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .spec-table th, .spec-table td {
+    padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border);
+  }
+  .spec-table th {
+    background: #f1f5f9; font-weight: 600; color: var(--text-muted);
+    font-size: 12px; width: 140px; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>万能修复大师 · 游戏备案内容</h1>
+  <p class="subtitle">微信小游戏 · 休闲类 · 消除（刮除修复）</p>
+</div>
+
+<div class="container">
+
+  <!-- ==================== 必填：场景 ==================== -->
+  <div class="section">
+    <div class="section-header">
+      <h2>1. 场景</h2>
+      <span class="badge badge-required">必填 · ≥30字</span>
+      <span class="auto-tag">休闲·消除</span>
+    </div>
+
+    <!-- 主界面场景 -->
+    <div class="card">
+      <div class="field">
+        <div class="field-label">主界面（关卡选择）场景描述 <span class="counter">128字</span></div>
+        <div class="field-value">
+          主界面采用明亮温馨的家居工作台风格，顶部展示玩家累计的总星数与当前解锁进度。中部以横向卷轴卡片形式排列20个关卡入口，每个卡片以修复主题（旧墙、贴纸、墙洞、木地板、家具、手机）的缩略图预览呈现，已通关的关卡卡片会显示星级评价徽章。底部为工具背包入口和收集图鉴入口，以图标按钮形式排列。整体色调以浅米色与木纹质感为主，辅以翠绿色点缀，营造沉浸式的修复工坊氛围。
+        </div>
+      </div>
+      <div class="screenshot-reminder">
+        📷 <strong>需上传截图：</strong>主界面关卡选择页（展示第1-5关、当前星级进度），格式JPG/PNG，60KB-5MB，需使用微信游戏截图。
+      </div>
+    </div>
+
+    <!-- 游玩界面场景 -->
+    <div class="card">
+      <div class="field">
+        <div class="field-label">游玩界面场景描述 <span class="counter">202字</span></div>
+        <div class="field-value">
+          游玩界面中央为待修复物品的大幅展示区域，物品表面覆盖灰黑色污渍蒙版图层，玩家通过手指滑动刮除蒙版露出下方修复后的洁净表面。顶部状态栏实时显示当前覆盖率进度条、剩余时间和当前连击数。右侧工具栏以垂直排列的图标展示当前可用的修复工具（基础刮刀、软毛刷、清洁海绵、修复滚筒），当前选中工具高亮放大显示。右下角为暂停按钮。每次刮除操作伴随工具对应的音效与轻微震动反馈，修复后区域以粒子光效闪烁提示进度更新。场景整体采用暖色调光源，修复前后效果对比明显，突出"从脏到净"的治愈感视觉变化。
+        </div>
+      </div>
+      <div class="screenshot-reminder">
+        📷 <strong>需上传截图：</strong>游玩核心画面（正在刮除修复中的场景，展示触控操作），格式JPG/PNG，60KB-5MB。
+      </div>
+    </div>
+
+    <!-- 结算界面场景 -->
+    <div class="card">
+      <div class="field">
+        <div class="field-label">结算界面场景描述 <span class="counter">108字</span></div>
+        <div class="field-value">
+          结算界面以左右对比形式展示物品的"修复前"与"修复后"状态。中部显示1-5星评分动画，星星逐颗点亮并伴有音效。下方列出本次关卡成绩：覆盖率百分比、通关时间、错误次数和最长连击数。底部提供"下一关"和"返回主页"两个按钮。若触发收集解锁，弹出精美的收集图鉴卡片或工具皮肤获得动画。
+        </div>
+      </div>
+      <div class="screenshot-reminder">
+        📷 <strong>需上传截图：</strong>结算页（展示修复前后对比 + 星级评分），格式JPG/PNG，60KB-5MB。
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 必填：玩法 ==================== -->
+  <div class="section">
+    <div class="section-header">
+      <h2>2. 玩法</h2>
+      <span class="badge badge-required">必填 · ≥50字</span>
+    </div>
+    <div class="card">
+      <div class="field">
+        <div class="field-label">整体玩法设计 <span class="auto-tag">休闲类 · 消除</span> <span class="counter">268字</span></div>
+        <div class="field-value">
+          《万能修复大师》是一款以刮除修复为核心玩法的休闲类消除小游戏。玩家扮演修复师，面对20个不同主题的待修复关卡（墙壁、贴纸、墙洞、地板、家具、手机），通过手指在屏幕上滑动刮除污渍覆盖层，露出下方洁净的修复后表面。系统通过96×96精度的刮除覆盖网格实时计算覆盖率，达到关卡目标覆盖率即可通关。<br><br>
+          <strong>核心规则：</strong><br>
+          ① 玩家可在关卡内切换使用4种不同工具（基础刮刀、软毛刷、清洁海绵、修复滚筒），每种工具的刮除半径和擦除力度不同；<br>
+          ② 使用非关卡允许的工具类型会计为"错误"，连续正确的刮除笔画形成"连击"；<br>
+          ③ 通关后根据覆盖率、通关速度、错误次数和连击数综合评定1-5星评分；<br>
+          ④ 累计星级可解锁后续章节和新工具；<br>
+          ⑤ 通关可获得图鉴条目，每隔若干关卡可解锁工具皮肤和新的场景。
+        </div>
+      </div>
+      <div class="screenshot-reminder">
+        📷 <strong>需上传截图：</strong>需上传3张以上相关截图（如刮除操作过程、工具切换、通关评分），格式JPG/PNG，60KB-5MB。
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 必填：系统功能 ==================== -->
+  <div class="section">
+    <div class="section-header">
+      <h2>3. 系统功能</h2>
+      <span class="badge badge-required">必填 · ≥3个系统 · 每个≥30字</span>
+    </div>
+
+    <!-- 系统1：道具系统 -->
+    <div class="card">
+      <div class="field">
+        <div class="field-label">系统1：道具系统（修复工具） <span class="counter">225字</span></div>
+        <div class="field-value">
+          <table class="spec-table" style="margin-bottom: 12px;">
+            <tr><th>工具名称</th><td>基础刮刀</td><td>软毛刷</td><td>清洁海绵</td><td>修复滚筒</td></tr>
+            <tr><th>工具类型</th><td>scraper 刮刀</td><td>brush 刷子</td><td>sponge 海绵</td><td>roller 滚筒</td></tr>
+            <tr><th>刮除半径</th><td>0.028</td><td>0.034</td><td>0.045</td><td>0.060</td></tr>
+            <tr><th>擦除力度</th><td>1.0</td><td>0.9</td><td>0.85</td><td>0.75</td></tr>
+            <tr><th>解锁条件</th><td>初始可用</td><td>累计8星</td><td>累计18星</td><td>累计32星</td></tr>
+          </table>
+          游戏提供4种修复道具（工具），玩家初始拥有基础刮刀，随着通关累计星数逐步解锁更多工具。每种工具拥有不同的刮除半径和擦除力度参数，影响刮除覆盖面积和清除效果。使用非关卡允许的工具类型会被判定为错误，需玩家合理选择工具完成任务。工具在游玩界面右侧竖直排列，点击切换，选中的工具会高亮放大。每种工具配有独立的操作音效和触感反馈震动力度。工具自身不消耗，无数量限制，无需购买或充值获取，纯通过游戏内进度解锁。
+        </div>
+      </div>
+      <div class="screenshot-reminder">
+        📷 <strong>需上传截图：</strong>工具选择/切换界面截图，格式JPG/PNG，60KB-5MB。
+      </div>
+    </div>
+
+    <!-- 系统2：星级评分与进度系统 -->
+    <div class="card">
+      <div class="field">
+        <div class="field-label">系统2：星级评分与关卡进度系统 <span class="counter">262字</span></div>
+        <div class="field-value">
+          游戏内置1-5星评分体系，每关通关后根据四项指标综合评定星级：<br>
+          ① <strong>基础分：</strong>达到关卡目标覆盖率即获得3星（达标通关）；<br>
+          ② <strong>速度加成：</strong>在75%时限内完成可额外获得1星；<br>
+          ③ <strong>完美度/连击加成：</strong>接近完美覆盖率且错误数在容错范围内，或连击数≥8可额外获得1星；<br>
+          ④ <strong>惩罚机制：</strong>错误次数超过5星容错上限+3则扣减1星；<br>
+          ⑤ 最终评分钳制在1-5星范围内。<br><br>
+          玩家累计的星级总量驱动整体进度系统：每个后续章节需要(章节号-1)×8颗总星数才能解锁，第2章需8星、第3章需16星、第4章需24星。星级同时控制工具解锁门槛（8星解锁刷子、18星解锁海绵、32星解锁滚筒）。玩家进度数据通过微信本地存储自动保存，退出重进后恢复。本系统不含任何付费加速或充值购买进度的功能。
+        </div>
+      </div>
+      <div class="screenshot-reminder">
+        📷 <strong>需上传截图：</strong>星级结算界面截图，格式JPG/PNG，60KB-5MB。
+      </div>
+    </div>
+
+    <!-- 系统3：收集图鉴系统 -->
+    <div class="card">
+      <div class="field">
+        <div class="field-label">系统3：收集图鉴系统 <span class="counter">188字</span></div>
+        <div class="field-value">
+          游戏设有三类收集内容：<br>
+          ① <strong>修复图鉴：</strong>每通关一个关卡即获得对应的图鉴条目，图鉴中展示该关卡的修复主题说明、修复前后对比图等收藏信息，满足玩家的收集驱动；<br>
+          ② <strong>工具皮肤：</strong>每通关4个关卡解锁一款工具皮肤，为修复工具更换不同外观造型；<br>
+          ③ <strong>场景解锁：</strong>每通关5个关卡解锁一个新的修复场景背景主题。<br><br>
+          所有收集内容通过纯免费的游戏进度自然解锁，不设付费购买、不设抽卡、不设兑换码。图鉴系统入口位于主界面底部的图鉴图标按钮，玩家可随时浏览已收集和未解锁的全部收集内容。收集系统仅作为游戏附加趣味性设计，不影响核心关卡通关节奏。
+        </div>
+      </div>
+      <div class="screenshot-reminder">
+        📷 <strong>需上传截图：</strong>收集图鉴界面截图，格式JPG/PNG，60KB-5MB。
+      </div>
+    </div>
+
+    <!-- 系统4：广告系统（预埋但关闭） - 这是必填的重要说明 -->
+    <div class="card">
+      <div class="field">
+        <div class="field-label">系统4：广告系统（代码预埋，首发版本默认关闭） <span class="counter">140字</span></div>
+        <div class="field-value">
+          游戏代码中预埋了激励视频广告和插屏广告的接入逻辑，但在首发版本（v1.0.0）中通过配置将广告总开关、激励视频开关、插屏广告开关全部设置为关闭状态。所有广告入口在游戏内不可见、不可触发。激励视频预设的用途场景包括"双倍星星收益""试用未解锁工具"和"关卡复活"，但在广告开关关闭状态下以普通免费功能入口呈现或不展示。未来若开启广告变现，将按微信官方规范重新提审。插屏广告设有180秒冷却间隔门控机制，避免频繁打扰。
+        </div>
+      </div>
+      <div class="screenshot-reminder">
+        📷 <strong>需上传截图：</strong>展示游戏内无广告弹出、无付费入口的截图，说明首发版本为纯免费游戏。格式JPG/PNG，60KB-5MB。
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 选填内容 ==================== -->
+  <div class="section">
+    <div class="section-header">
+      <h2>选填内容</h2>
+      <span class="badge badge-optional">选填</span>
+    </div>
+
+    <div class="card">
+      <table class="spec-table">
+        <tr>
+          <th>游戏背景</th>
+          <td>
+            在一个充满生活气息的小镇里，有一家远近闻名的"万能修复工坊"。坊主——也就是玩家扮演的修复大师——专门承接各种物品的修复委托。老旧开裂的墙壁、被熊孩子贴满贴纸的家具、年久失修的木地板、布满划痕的手机屏幕……每一件送进修理工坊的物品，都能在灵巧的双手下焕然一新。小镇居民口口相传，送来修复委托的人越来越多，修复大师的传奇故事就此展开。
+          </td>
+        </tr>
+        <tr>
+          <th>扮演角色</th>
+          <td>
+            玩家扮演一位技艺精湛的"万能修复大师"，是小镇修复工坊的坊主。角色不设具象化的人物立绘，玩家以第一人称视角直接操作各种修复工具，沉浸式体验修复过程。
+          </td>
+        </tr>
+        <tr>
+          <th>游戏角色（NPC）</th>
+          <td>
+            本游戏为纯单机操作体验，不设置NPC角色。关卡推进和收集系统均以UI界面和系统提示的方式引导玩家，无需与虚拟角色互动。
+          </td>
+        </tr>
+        <tr>
+          <th>主要情节</th>
+          <td>
+            游戏为非叙事型休闲游戏，不设线性剧情。关卡以修复主题轮换排列（墙壁→贴纸→墙洞→地板→家具→手机），通过难度递增的20个关卡引导玩家从修复新手成长为修复大师。每完成4-5关解锁新的工具皮肤和场景，形成渐进式的成长体验线。
+          </td>
+        </tr>
+        <tr>
+          <th>主要特点</th>
+          <td>
+            ① 触感解压：手指滑动刮除污渍的即时反馈 + 音效 + 震动，提供满足感和治愈感；<br>
+            ② 策略选择：4种工具半径和力度不同，需玩家合理搭配使用以达成高分；<br>
+            ③ 渐进挑战：20关4章节难度梯度上升，目标覆盖率从78%递增至86%，时间限制逐步收紧，五星容错从4次降至1次；<br>
+            ④ 收集驱动：图鉴、皮肤、场景三类收集内容纯免费解锁，激励持续游玩；<br>
+            ⑤ 零付费门槛：首发版本完全免费，无内购、无广告、无虚拟货币，老少皆宜。
+          </td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== 备案提交清单汇总 ==================== -->
+  <div class="section">
+    <div class="section-header">
+      <h2>备案提交截图清单</h2>
+      <span class="badge badge-required">汇总</span>
+    </div>
+    <div class="card">
+      <table class="spec-table">
+        <tr><th>序号</th><th>对应模块</th><th>截图内容</th><th>数量</th></tr>
+        <tr><td>1</td><td>场景 · 主界面</td><td>关卡选择主界面（展示第1-5关 + 星级进度）</td><td>≥1张</td></tr>
+        <tr><td>2</td><td>场景 · 游玩界面</td><td>正在刮除修复中的核心玩法画面</td><td>≥1张</td></tr>
+        <tr><td>3</td><td>场景 · 结算界面</td><td>修复前后对比 + 星级评分结算页</td><td>≥1张</td></tr>
+        <tr><td>4</td><td>玩法</td><td>刮除操作、工具切换、通关评分等</td><td>≥3张</td></tr>
+        <tr><td>5</td><td>系统1 · 道具</td><td>工具选择/切换界面</td><td>≥1张</td></tr>
+        <tr><td>6</td><td>系统2 · 评分</td><td>星级结算或进度总览界面</td><td>≥1张</td></tr>
+        <tr><td>7</td><td>系统3 · 图鉴</td><td>收集图鉴或皮肤解锁界面</td><td>≥1张</td></tr>
+        <tr><td>8</td><td>系统4 · 广告说明</td><td>展示无广告弹出、无付费入口的截图</td><td>≥1张</td></tr>
+      </table>
+      <div class="screenshot-reminder" style="margin-top: 14px;">
+        ⚠️ 所有截图格式为JPG/JPEG/PNG，大小60KB-5MB，必须使用<strong>微信游戏截图</strong>（即微信开发者工具真机调试或体验版截图），截图中显示的小游戏名称必须为"万能修复大师"。
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align: center; margin-top: 32px; padding: 16px; color: var(--text-muted); font-size: 12px;">
+    万能修复大师 · Repair Master · v1.0.0 · 休闲类 · 消除 · 生成于 2026-06-28
+  </div>
+
+</div>
+</body>
+</html>
