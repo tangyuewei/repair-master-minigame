@@ -1,0 +1,48 @@
+import type { ToolConfig } from '../domain/types.ts';
+
+export const toolConfigs: readonly ToolConfig[] = [
+  {
+    id: 'tool.scraper.default',
+    type: 'scraper',
+    displayName: '基础刮刀',
+    brushRadius: 0.028,
+    erasePower: 1,
+    vibrationMs: 12,
+    soundAsset: 'audio/tools/scraper-soft',
+    unlockStars: 0,
+    skinId: 'tool.scraper.default',
+  },
+  {
+    id: 'tool.brush.default',
+    type: 'brush',
+    displayName: '软毛刷',
+    brushRadius: 0.034,
+    erasePower: 0.9,
+    vibrationMs: 8,
+    soundAsset: 'audio/tools/brush-light',
+    unlockStars: 8,
+    skinId: 'tool.brush.default',
+  },
+  {
+    id: 'tool.sponge.default',
+    type: 'sponge',
+    displayName: '清洁海绵',
+    brushRadius: 0.045,
+    erasePower: 0.85,
+    vibrationMs: 10,
+    soundAsset: 'audio/tools/sponge-wipe',
+    unlockStars: 18,
+    skinId: 'tool.sponge.default',
+  },
+  {
+    id: 'tool.roller.default',
+    type: 'roller',
+    displayName: '修复滚筒',
+    brushRadius: 0.06,
+    erasePower: 0.75,
+    vibrationMs: 14,
+    soundAsset: 'audio/tools/roller-paint',
+    unlockStars: 32,
+    skinId: 'tool.roller.default',
+  },
+];

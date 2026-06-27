@@ -1,0 +1,16 @@
+{
+  "common": {
+    "buildPath": "build",
+    "outputName": "repair-master-minigame",
+    "mainBundleCompressionType": "merge_dep",
+    "platform": "wechatgame"
+  },
+  "options": {
+    "wechatgame": {
+      "appid": "",
+      "orientation": "portrait",
+      "separateEngine": false,
+      "startSceneAssetBundle": false
+    }
+  }
+}
