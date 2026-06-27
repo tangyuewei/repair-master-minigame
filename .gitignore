@@ -1,0 +1,8 @@
+.idea/
+build/
+library/
+local/
+temp/
+logs/
+settings/v2/packages/*.local.json
+*.log
