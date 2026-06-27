@@ -1,8 +1,26 @@
+# IDE
 .idea/
+.vscode/
+
+# Cocos Creator 生成目录
 build/
 library/
 local/
 temp/
 logs/
+profiles/
+.creator/
+
+# WorkBuddy 工作区
+.workbuddy/
+
+# 输出文档(非源码)
+outputs/
+
+# 本地配置
 settings/v2/packages/*.local.json
 *.log
+
+# 系统文件
+.DS_Store
+Thumbs.db

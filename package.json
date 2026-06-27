@@ -11,5 +11,9 @@
     "node": ">=22.0.0"
   },
   "devDependencies": {},
-  "dependencies": {}
+  "dependencies": {},
+  "creator": {
+    "version": "3.8.8"
+  },
+  "uuid": "96b3058a-6802-435a-a7f6-4207e599e828"
 }
