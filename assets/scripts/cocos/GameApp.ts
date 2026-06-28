@@ -1196,7 +1196,7 @@ export class GameApp extends Component {
 
     if (result.completed) {
       const progress = this.context.loadProgress();
-      const { progress: newProgress, unlocks } = applyLevelResult(progress, level, result, toolConfigs);
+      const { progress: newProgress, unlocks } = applyLevelResult(progress, level, result, toolConfigs, levelConfigs);
       this.context.saveProgress(newProgress);
 
       if (unlocks.newAlbumEntries.length > 0) {
@@ -1352,7 +1352,7 @@ export class GameApp extends Component {
         };
         
         // 应用奖励（会额外增加星星到总星数）
-        const { progress: newProgress } = applyLevelResult(progress, level, bonusResult, toolConfigs);
+        const { progress: newProgress } = applyLevelResult(progress, level, bonusResult, toolConfigs, levelConfigs);
         this.context.saveProgress(newProgress);
         
         this.audio.playEffect('sfx-reward', 0.7);

@@ -56,7 +56,7 @@ export class RepairGameRoot extends Component {
 
     const level = levelConfigs[0];
     const result = this.runner.finish();
-    const { progress, unlocks } = applyLevelResult(emptyProgress, level, result, toolConfigs);
+    const { progress, unlocks } = applyLevelResult(emptyProgress, level, result, toolConfigs, levelConfigs);
     this.analytics.track(result.completed ? 'level_complete' : 'level_fail', {
       levelId: result.levelId,
       stars: result.stars,

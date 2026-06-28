@@ -167,13 +167,16 @@ test('progress unlocks album entries, scenes and star-gated tools', () => {
       mistakes: 0,
       longestCombo: 10,
     });
-    progress = applyLevelResult(progress, level, result, toolConfigs).progress;
+    progress = applyLevelResult(progress, level, result, toolConfigs, levelConfigs).progress;
   }
 
   assert.equal(progress.totalStars, 25);
   assert.ok(progress.unlockedAlbumEntries.includes('album.level.01'));
   assert.ok(progress.unlockedScenes.includes('scene.chapter.2'));
   assert.ok(progress.unlockedToolSkins.includes('tool.sponge.default'));
+  assert.ok(progress.unlockedLevelIds.includes('level.06'), 'Lv6 should be unlocked after completing Lv1-5 with 5 stars');
+  assert.ok(progress.unlockedLevelIds.includes('level.07'), 'Lv7 should also be unlocked');
+  assert.ok(!progress.unlockedLevelIds.includes('level.08'), 'Lv8 should NOT be unlocked yet (requires Lv6 ≥ 3★)');
   assert.equal(isLevelUnlocked(progress, getLevelConfig('level.06')), true);
 });
 
@@ -196,13 +199,13 @@ test('ad service records disabled ad attempts while launch config keeps ads off'
   assert.equal(analytics.all().filter((event) => event.name === 'ad_skipped_disabled').length, 2);
 });
 
-test('secret level 21 is only unlocked after completing level 20', () => {
+test('secret level 21 is only unlocked after completing level 20 with 5★', () => {
   const level20 = getLevelConfig('level.20');
   const level21 = getLevelConfig('level.21');
 
   assert.equal(isLevelUnlocked(emptyProgress, level21), false);
 
-  const withStars: ProgressData = { ...emptyProgress, totalStars: 100 };
+  const withStars: ProgressData = { ...emptyProgress, totalStars: 100, unlockedLevelIds: [] };
   assert.equal(isLevelUnlocked(withStars, level21), false);
 
   const failed20: ProgressData = {
@@ -218,6 +221,7 @@ test('secret level 21 is only unlocked after completing level 20', () => {
         completed: false,
       },
     },
+    unlockedLevelIds: [],
   };
   assert.equal(isLevelUnlocked(failed20, level21), false);
 
@@ -234,6 +238,7 @@ test('secret level 21 is only unlocked after completing level 20', () => {
         completed: true,
       },
     },
+    unlockedLevelIds: [],
   };
   assert.equal(isLevelUnlocked(passed20, level21), true);
 });
@@ -275,4 +280,128 @@ test('level 20 extreme difficulty - multi-stage with zones', () => {
     longestCombo: 50,
   });
   assert.equal(failed.completed, false);
+});
+
+// ==================== Progressive Unlock Tests ====================
+
+test('level 6 unlocks when Lv4 and Lv5 both have ≥3★', () => {
+  let progress = emptyProgress;
+
+  // 完美完成前5关（5星）
+  for (const level of levelConfigs.slice(0, 5)) {
+    const result = scoreLevel({
+      level,
+      coverage: 0.99,
+      elapsedSeconds: 20,
+      mistakes: 0,
+      longestCombo: 10,
+    });
+    progress = applyLevelResult(progress, level, result, toolConfigs, levelConfigs).progress;
+  }
+
+  assert.ok(progress.unlockedLevelIds.includes('level.06'), 'Lv6 should be unlocked');
+  assert.equal(isLevelUnlocked(progress, getLevelConfig('level.06')), true);
+});
+
+test('level 11 requires total stars ≥25 and Lv8-Lv10 all ≥4★', () => {
+  // 完成前10关，每关4星
+  let progress = emptyProgress;
+  for (const level of levelConfigs.slice(0, 10)) {
+    const result = scoreLevel({
+      level,
+      coverage: 0.95,
+      elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.7),
+      mistakes: level.maxMistakesForFiveStars,
+      longestCombo: 5,
+    });
+    progress = applyLevelResult(progress, level, result, toolConfigs, levelConfigs).progress;
+  }
+
+  // 每关4星 = 40星，满足25星要求，Lv8-Lv10均为4星
+  assert.ok(progress.unlockedLevelIds.includes('level.11'), 'Lv11 should be unlocked with 40 total stars and Lv8-10 at 4★');
+});
+
+test('level 16 requires total stars ≥40 and Lv11-Lv15 all ≥5★', () => {
+  // 完美完成前15关（5星）
+  let progress = emptyProgress;
+  for (const level of levelConfigs.slice(0, 15)) {
+    const result = scoreLevel({
+      level,
+      coverage: 0.99,
+      elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.5),
+      mistakes: 0,
+      longestCombo: 10,
+    });
+    progress = applyLevelResult(progress, level, result, toolConfigs, levelConfigs).progress;
+  }
+
+  assert.ok(progress.unlockedLevelIds.includes('level.16'), 'Lv16 should be unlocked after perfect Lv1-15');
+});
+
+test('level 20 requires Lv1-Lv18 all ≥5★', () => {
+  // 完美完成前19关（5星）
+  let progress = emptyProgress;
+  for (const level of levelConfigs.slice(0, 19)) {
+    const result = scoreLevel({
+      level,
+      coverage: 0.99,
+      elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.5),
+      mistakes: 0,
+      longestCombo: 10,
+    });
+    progress = applyLevelResult(progress, level, result, toolConfigs, levelConfigs).progress;
+  }
+
+  assert.ok(progress.unlockedLevelIds.includes('level.20'), 'Lv20 should be unlocked after Lv1-18 all 5★');
+});
+
+test('unlocked levels never lock back even if stars drop', () => {
+  let progress = emptyProgress;
+
+  // 完美完成前5关，解锁 Lv6-Lv8
+  for (const level of levelConfigs.slice(0, 5)) {
+    const result = scoreLevel({
+      level,
+      coverage: 0.99,
+      elapsedSeconds: 20,
+      mistakes: 0,
+      longestCombo: 10,
+    });
+    progress = applyLevelResult(progress, level, result, toolConfigs, levelConfigs).progress;
+  }
+
+  assert.ok(progress.unlockedLevelIds.includes('level.06'), 'Lv6 should be unlocked');
+
+  // 重玩 Lv5，只拿1星（降低总星数）
+  const level5 = getLevelConfig('level.05');
+  const poorResult = scoreLevel({
+    level: level5,
+    coverage: level5.targetCoverage,
+    elapsedSeconds: level5.timeLimitSeconds + 10,
+    mistakes: level5.maxMistakesForFiveStars + 5,
+    longestCombo: 0,
+  });
+  assert.equal(poorResult.stars, 1, 'poor performance should give low stars');
+
+  progress = applyLevelResult(progress, level5, poorResult, toolConfigs, levelConfigs).progress;
+
+  // Lv6 仍然已解锁，不会被锁回
+  assert.ok(progress.unlockedLevelIds.includes('level.06'), 'Lv6 should still be unlocked (never lock back)');
+  assert.equal(isLevelUnlocked(progress, getLevelConfig('level.06')), true, 'isLevelUnlocked should return true for previously unlocked level');
+});
+
+test('all levels 6-20 have unlock requirements defined', () => {
+  for (let i = 6; i <= 20; i++) {
+    const levelId = `level.${String(i).padStart(2, '0')}`;
+    const level = getLevelConfig(levelId);
+    assert.ok(level.unlockRequirement, `${levelId} should have unlockRequirement`);
+  }
+});
+
+test('level 20 unlock requirement includes all Lv1-Lv18 at 5★', () => {
+  const level20 = getLevelConfig('level.20');
+  const req = level20.unlockRequirement;
+  assert.ok(req, 'Lv20 should have unlock requirement');
+  assert.equal(req.levelIds.length, 18, 'Lv20 should require 18 specific levels');
+  assert.equal(req.minStarsPerLevel, 5, 'Lv20 should require 5 stars per level');
 });

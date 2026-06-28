@@ -60,6 +60,16 @@ export interface RewardConfig {
   readonly sceneUnlocks: readonly string[];
 }
 
+/** 关卡解锁要求 — 指定前面哪些关卡需要多少星才能解锁 */
+export interface UnlockRequirement {
+  /** 需要检查的关卡 ID 列表 */
+  readonly levelIds: readonly string[];
+  /** 这些关卡各自需要的最低星数（1-5） */
+  readonly minStarsPerLevel: number;
+  /** 或者：总星数要求（二选一，都设置时取 AND） */
+  readonly minTotalStars?: number;
+}
+
 export interface LevelConfig {
   readonly id: string;
   readonly chapter: number;
@@ -86,6 +96,8 @@ export interface LevelConfig {
   readonly difficultyRating: number;
   /** 当前关卡是否引入新机制（用于新手引导） */
   readonly newMechanic?: string;
+  /** 解锁要求 — 为空则按章节默认规则解锁（向后兼容） */
+  readonly unlockRequirement?: UnlockRequirement;
 }
 
 export interface ToolConfig {
@@ -117,6 +129,8 @@ export interface ProgressData {
   readonly unlockedScenes: readonly string[];
   readonly highestStarsByLevel: Record<string, number>;
   readonly totalStars: number;
+  /** 曾经解锁过的关卡 ID 集合 — 已解锁的关卡永远不会被锁回 */
+  readonly unlockedLevelIds: readonly string[];
 }
 
 export interface MonetizationConfig {

@@ -8,7 +8,7 @@ import { AdService } from '../assets/scripts/monetization/AdService.ts';
 import { defaultMonetizationConfig } from '../assets/scripts/config/monetization.ts';
 import { emptyProgress } from '../assets/scripts/domain/progress.ts';
 import { scoreLevel } from '../assets/scripts/domain/scoring.ts';
-import { getLevelConfig } from '../assets/scripts/config/levels.ts';
+import { levelConfigs, getLevelConfig } from '../assets/scripts/config/levels.ts';
 import { toolConfigs } from '../assets/scripts/config/tools.ts';
 import { applyLevelResult } from '../assets/scripts/domain/progress.ts';
 
@@ -94,7 +94,7 @@ test('full progression flow: complete 5 levels, unlock album + tool skin + next 
       mistakes: 0,
       longestCombo: 10,
     });
-    const applied = applyLevelResult(progress, level, result, toolConfigs);
+    const applied = applyLevelResult(progress, level, result, toolConfigs, levelConfigs);
     progress = applied.progress;
     // 图鉴条目应解锁
     assert.ok(progress.unlockedAlbumEntries.includes(`album.${level.id}`));

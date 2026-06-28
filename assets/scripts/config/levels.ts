@@ -1,4 +1,12 @@
-import type { LevelConfig, RepairTheme, ThemeRule } from '../domain/types.ts';
+import type { LevelConfig, RepairTheme, ThemeRule, UnlockRequirement } from '../domain/types.ts';
+
+/** 关卡 ID 快捷构造器 */
+const lv = (n: number) => `level.${String(n).padStart(2, '0')}`;
+
+/** 解锁要求快捷构造器 */
+function unlock(levelIds: string[], minStars: number, minTotalStars?: number): UnlockRequirement {
+  return { levelIds, minStarsPerLevel: minStars, minTotalStars };
+}
 
 /** 主题规则定义 — 每个主题的独特玩法规则 */
 const themeRules: Record<RepairTheme, ThemeRule> = {
@@ -202,14 +210,15 @@ const chapter1Levels: readonly LevelConfig[] = [
  * 第 2 章：进阶 (Lv6-Lv10) — 引入多阶段
  */
 const chapter2Levels: readonly LevelConfig[] = [
-  // Lv6: 浴室瓷砖翻新
+  // Lv6: 浴室瓷砖翻新 — 需Lv4、Lv5均≥3★
   {
-    id: 'level.06',
+    id: lv(6),
     chapter: 2,
     title: '浴室瓷砖翻新',
     scenarioName: '浴室瓷砖翻新',
     theme: 'wall',
     difficultyRating: 4,
+    unlockRequirement: unlock([lv(4), lv(5)], 3),
     beforeAsset: 'textures/levels/level.06/before',
     maskAsset: 'textures/levels/level.06/mask',
     afterAsset: 'textures/levels/level.06/after',
@@ -230,7 +239,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.06'], sceneUnlocks: [] },
   },
-  // Lv7: 车窗贴纸大清理
+  // Lv7: 车窗贴纸大清理 — 需Lv4、Lv5均≥3★
   {
     id: 'level.07',
     chapter: 2,
@@ -238,6 +247,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     scenarioName: '车窗贴纸大清理',
     theme: 'sticker',
     difficultyRating: 4,
+    unlockRequirement: unlock([lv(4), lv(5)], 3),
     beforeAsset: 'textures/levels/level.07/before',
     maskAsset: 'textures/levels/level.07/mask',
     afterAsset: 'textures/levels/level.07/after',
@@ -259,7 +269,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.07'], sceneUnlocks: [] },
   },
-  // Lv8: 老房子的裂缝修补
+  // Lv8: 老房子的裂缝修补 — 需Lv4-Lv6均≥3★
   {
     id: 'level.08',
     chapter: 2,
@@ -267,6 +277,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     scenarioName: '老房子的裂缝修补',
     theme: 'hole',
     difficultyRating: 5,
+    unlockRequirement: unlock([lv(4), lv(5), lv(6)], 3),
     beforeAsset: 'textures/levels/level.08/before',
     maskAsset: 'textures/levels/level.08/mask',
     afterAsset: 'textures/levels/level.08/after',
@@ -289,7 +300,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.08'], sceneUnlocks: ['scene.chapter.3'] },
   },
-  // Lv9: 阳台木地板重生
+  // Lv9: 阳台木地板重生 — 需Lv8≥3★
   {
     id: 'level.09',
     chapter: 2,
@@ -297,6 +308,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     scenarioName: '阳台木地板重生',
     theme: 'floor',
     difficultyRating: 5,
+    unlockRequirement: unlock([lv(8)], 3),
     beforeAsset: 'textures/levels/level.09/before',
     maskAsset: 'textures/levels/level.09/mask',
     afterAsset: 'textures/levels/level.09/after',
@@ -317,7 +329,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.09'], sceneUnlocks: [] },
   },
-  // Lv10: 古董梳妆台修复
+  // Lv10: 古董梳妆台修复 — 需Lv6-Lv9均≥3★
   {
     id: 'level.10',
     chapter: 2,
@@ -325,6 +337,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     scenarioName: '古董梳妆台修复',
     theme: 'furniture',
     difficultyRating: 6,
+    unlockRequirement: unlock([lv(6), lv(7), lv(8), lv(9)], 3),
     beforeAsset: 'textures/levels/level.10/before',
     maskAsset: 'textures/levels/level.10/mask',
     afterAsset: 'textures/levels/level.10/after',
@@ -352,7 +365,7 @@ const chapter2Levels: readonly LevelConfig[] = [
  * 第 3 章：精通 (Lv11-Lv15) — 多机制叠加
  */
 const chapter3Levels: readonly LevelConfig[] = [
-  // Lv11: 手机碎屏急救
+  // Lv11: 手机碎屏急救 — 需总星数≥25且Lv8-Lv10均≥4★
   {
     id: 'level.11',
     chapter: 3,
@@ -360,6 +373,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     scenarioName: '手机碎屏急救',
     theme: 'phone',
     difficultyRating: 6,
+    unlockRequirement: unlock([lv(8), lv(9), lv(10)], 4, 25),
     beforeAsset: 'textures/levels/level.11/before',
     maskAsset: 'textures/levels/level.11/mask',
     afterAsset: 'textures/levels/level.11/after',
@@ -381,7 +395,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.11'], sceneUnlocks: [] },
   },
-  // Lv12: 外墙涂鸦清除
+  // Lv12: 外墙涂鸦清除 — 需总星数≥28且Lv11≥4★
   {
     id: 'level.12',
     chapter: 3,
@@ -389,6 +403,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     scenarioName: '外墙涂鸦清除',
     theme: 'wall',
     difficultyRating: 7,
+    unlockRequirement: unlock([lv(11)], 4, 28),
     beforeAsset: 'textures/levels/level.12/before',
     maskAsset: 'textures/levels/level.12/mask',
     afterAsset: 'textures/levels/level.12/after',
@@ -411,7 +426,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.12'], sceneUnlocks: [] },
   },
-  // Lv13: 冰箱贴纸大作战
+  // Lv13: 冰箱贴纸大作战 — 需Lv11-Lv12均≥4★
   {
     id: 'level.13',
     chapter: 3,
@@ -419,6 +434,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     scenarioName: '冰箱贴纸大作战',
     theme: 'sticker',
     difficultyRating: 7,
+    unlockRequirement: unlock([lv(11), lv(12)], 4),
     beforeAsset: 'textures/levels/level.13/before',
     maskAsset: 'textures/levels/level.13/mask',
     afterAsset: 'textures/levels/level.13/after',
@@ -440,7 +456,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.13'], sceneUnlocks: [] },
   },
-  // Lv14: 天花板漏水修补
+  // Lv14: 天花板漏水修补 — 需Lv11-Lv13均≥4★
   {
     id: 'level.14',
     chapter: 3,
@@ -448,6 +464,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     scenarioName: '天花板漏水修补',
     theme: 'hole',
     difficultyRating: 8,
+    unlockRequirement: unlock([lv(11), lv(12), lv(13)], 4),
     beforeAsset: 'textures/levels/level.14/before',
     maskAsset: 'textures/levels/level.14/mask',
     afterAsset: 'textures/levels/level.14/after',
@@ -470,7 +487,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.14'], sceneUnlocks: ['scene.chapter.4'] },
   },
-  // Lv15: 楼梯扶手翻新
+  // Lv15: 楼梯扶手翻新 — 需Lv11-Lv14均≥4★
   {
     id: 'level.15',
     chapter: 3,
@@ -478,6 +495,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     scenarioName: '楼梯扶手翻新',
     theme: 'furniture',
     difficultyRating: 8,
+    unlockRequirement: unlock([lv(11), lv(12), lv(13), lv(14)], 4),
     beforeAsset: 'textures/levels/level.15/before',
     maskAsset: 'textures/levels/level.15/mask',
     afterAsset: 'textures/levels/level.15/after',
@@ -507,7 +525,7 @@ const chapter3Levels: readonly LevelConfig[] = [
  * 第 4 章：大师 (Lv16-Lv20) — 极限挑战
  */
 const chapter4Levels: readonly LevelConfig[] = [
-  // Lv16: 平板电脑深度清洁
+  // Lv16: 平板电脑深度清洁 — 需总星数≥40且Lv11-Lv15均≥5★
   {
     id: 'level.16',
     chapter: 4,
@@ -515,6 +533,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     scenarioName: '平板电脑深度清洁',
     theme: 'phone',
     difficultyRating: 8,
+    unlockRequirement: unlock([lv(11), lv(12), lv(13), lv(14), lv(15)], 5, 40),
     beforeAsset: 'textures/levels/level.16/before',
     maskAsset: 'textures/levels/level.16/mask',
     afterAsset: 'textures/levels/level.16/after',
@@ -538,7 +557,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.16'], sceneUnlocks: [] },
   },
-  // Lv17: 别墅外墙大翻新
+  // Lv17: 别墅外墙大翻新 — 需Lv16≥4★且总星数≥45
   {
     id: 'level.17',
     chapter: 4,
@@ -546,6 +565,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     scenarioName: '别墅外墙大翻新',
     theme: 'wall',
     difficultyRating: 9,
+    unlockRequirement: unlock([lv(16)], 4, 45),
     beforeAsset: 'textures/levels/level.17/before',
     maskAsset: 'textures/levels/level.17/mask',
     afterAsset: 'textures/levels/level.17/after',
@@ -570,7 +590,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.17'], sceneUnlocks: [] },
   },
-  // Lv18: 全屋木地板翻新
+  // Lv18: 全屋木地板翻新 — 需Lv12-Lv17均≥4★
   {
     id: 'level.18',
     chapter: 4,
@@ -578,6 +598,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     scenarioName: '全屋木地板翻新',
     theme: 'floor',
     difficultyRating: 9,
+    unlockRequirement: unlock([lv(12), lv(13), lv(14), lv(15), lv(16), lv(17)], 4),
     beforeAsset: 'textures/levels/level.18/before',
     maskAsset: 'textures/levels/level.18/mask',
     afterAsset: 'textures/levels/level.18/after',
@@ -601,7 +622,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.18'], sceneUnlocks: [] },
   },
-  // Lv19: 百年古宅修复
+  // Lv19: 百年古宅修复 — 需Lv12/Lv14/Lv15/Lv16/Lv18均≥5★且总星数≥55
   {
     id: 'level.19',
     chapter: 4,
@@ -609,6 +630,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     scenarioName: '百年古宅修复',
     theme: 'furniture',
     difficultyRating: 10,
+    unlockRequirement: unlock([lv(12), lv(14), lv(15), lv(16), lv(18)], 5, 55),
     beforeAsset: 'textures/levels/level.19/before',
     maskAsset: 'textures/levels/level.19/mask',
     afterAsset: 'textures/levels/level.19/after',
@@ -636,7 +658,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.19'], sceneUnlocks: [] },
   },
-  // Lv20: 神殿壁画修复 — 极难关卡
+  // Lv20: 神殿壁画修复 — 极难关卡，需Lv1-Lv18均≥5★
   {
     id: 'level.20',
     chapter: 4,
@@ -644,6 +666,10 @@ const chapter4Levels: readonly LevelConfig[] = [
     scenarioName: '神殿壁画修复',
     theme: 'wall',
     difficultyRating: 10,
+    unlockRequirement: unlock(
+      [lv(1), lv(2), lv(3), lv(4), lv(5), lv(6), lv(7), lv(8), lv(9), lv(10), lv(11), lv(12), lv(13), lv(14), lv(15), lv(16), lv(17), lv(18)],
+      5,
+    ),
     beforeAsset: 'textures/levels/level.20/before',
     maskAsset: 'textures/levels/level.20/mask',
     afterAsset: 'textures/levels/level.20/after',
