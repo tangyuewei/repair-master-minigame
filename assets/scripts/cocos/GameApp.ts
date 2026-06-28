@@ -1569,6 +1569,9 @@ export class GameApp extends Component {
     // 双倍星星广告按钮
     const canDoubleStars = result.completed && result.stars >= 1 && !this.doubledStars &&
       this.context.ads.canShowRewardedVideo('doubleStars');
+
+    let btnY = -100;
+
     if (canDoubleStars) {
       const adBtn = this.createButton(
         this.resultView,
@@ -1578,13 +1581,14 @@ export class GameApp extends Component {
         64,
         () => this.watchAdForDoubleStars(),
       );
-      adBtn.setPosition(0, -220, 0);
+      adBtn.setPosition(0, btnY, 0);
       const adGfx = adBtn.getComponent(Graphics);
       if (adGfx) {
         adGfx.fillColor = new Color(245, 158, 11);
         adGfx.roundRect(-180, -32, 360, 64, 32);
         adGfx.fill();
       }
+      btnY -= 80;
     }
 
     // 分享按钮
@@ -1596,20 +1600,21 @@ export class GameApp extends Component {
       56,
       () => this.shareResult(),
     );
-    shareBtn.setPosition(0, canDoubleStars ? -280 : -220, 0);
+    shareBtn.setPosition(0, btnY, 0);
     const shareGfx = shareBtn.getComponent(Graphics);
     if (shareGfx) {
       shareGfx.fillColor = new Color(59, 130, 246);
       shareGfx.roundRect(-180, -28, 360, 56, 28);
       shareGfx.fill();
     }
+    btnY -= 80;
 
-    // 下一关/重试按钮
+    // 下一关/重试按钮 & 返回主页 — 并排显示
     const nextBtn = this.createButton(
       this.resultView,
       'NextBtn',
       result.completed ? '下一关' : '重试',
-      280,
+      240,
       64,
       () => {
         if (result.completed && this.currentLevelIndex < levelConfigs.length - 1) {
@@ -1618,11 +1623,11 @@ export class GameApp extends Component {
         this.showPlay();
       },
     );
-    nextBtn.setPosition(-100, canDoubleStars ? -350 : -290, 0);
+    nextBtn.setPosition(-140, btnY, 0);
     const nextGfx = nextBtn.getComponent(Graphics);
     if (nextGfx) {
       nextGfx.fillColor = new Color(16, 185, 129);
-      nextGfx.roundRect(-140, -32, 280, 64, 32);
+      nextGfx.roundRect(-120, -32, 240, 64, 32);
       nextGfx.fill();
     }
 
@@ -1631,15 +1636,15 @@ export class GameApp extends Component {
       this.resultView,
       'MenuBtn',
       '返回主页',
-      280,
-      56,
+      240,
+      64,
       () => this.showMenu(),
     );
-    menuBtn.setPosition(100, canDoubleStars ? -350 : -290, 0);
+    menuBtn.setPosition(140, btnY, 0);
     const menuGfx = menuBtn.getComponent(Graphics);
     if (menuGfx) {
       menuGfx.fillColor = new Color(60, 68, 75);
-      menuGfx.roundRect(-140, -28, 280, 56, 28);
+      menuGfx.roundRect(-120, -32, 240, 64, 32);
       menuGfx.fill();
     }
   }
@@ -1699,10 +1704,12 @@ export class GameApp extends Component {
   private collectionPage = 0; // 图鉴页码
   private collectionTab: 'album' | 'skins' = 'album'; // 当前tab
 
-  private showCollection(): void {
+  private showCollection(resetPage: boolean = true): void {
     this.state = GameState.Collection;
-    this.collectionPage = 0;
-    this.collectionTab = 'album';
+    if (resetPage) {
+      this.collectionPage = 0;
+      this.collectionTab = 'album';
+    }
     this.hideAllViews();
     this.collectionView.active = true;
     this.collectionView.destroyAllChildren();
@@ -1756,9 +1763,9 @@ export class GameApp extends Component {
     // Tab切换按钮
     const albumTabBtn = this.createButton(
       this.collectionView, 'AlbumTab', '🏆 关卡图鉴', 200, 50,
-      () => { this.collectionTab = 'album'; this.collectionPage = 0; this.showCollection(); },
+      () => { this.collectionTab = 'album'; this.collectionPage = 0; this.showCollection(false); },
     );
-    albumTabBtn.setPosition(-100, DESIGN_HEIGHT / 2 - 130, 0);
+    albumTabBtn.setPosition(-100, DESIGN_HEIGHT / 2 - 140, 0);
     const albumTabGfx = albumTabBtn.getComponent(Graphics);
     if (albumTabGfx) {
       albumTabGfx.fillColor = this.collectionTab === 'album' ? new Color(16, 185, 129) : new Color(100, 110, 120);
@@ -1768,9 +1775,9 @@ export class GameApp extends Component {
 
     const skinsTabBtn = this.createButton(
       this.collectionView, 'SkinsTab', '🎨 工具皮肤', 200, 50,
-      () => { this.collectionTab = 'skins'; this.collectionPage = 0; this.showCollection(); },
+      () => { this.collectionTab = 'skins'; this.collectionPage = 0; this.showCollection(false); },
     );
-    skinsTabBtn.setPosition(100, DESIGN_HEIGHT / 2 - 130, 0);
+    skinsTabBtn.setPosition(100, DESIGN_HEIGHT / 2 - 140, 0);
     const skinsTabGfx = skinsTabBtn.getComponent(Graphics);
     if (skinsTabGfx) {
       skinsTabGfx.fillColor = this.collectionTab === 'skins' ? new Color(16, 185, 129) : new Color(100, 110, 120);
@@ -1806,7 +1813,7 @@ export class GameApp extends Component {
     if (this.collectionPage > 0) {
       const prevBtn = this.createButton(this.collectionView, 'PrevBtn', '← 上一页', 200, 56, () => {
         this.collectionPage--;
-        this.showCollection();
+        this.showCollection(false);
       });
       prevBtn.setPosition(-160, -DESIGN_HEIGHT / 2 + 100, 0);
       const prevGfx = prevBtn.getComponent(Graphics);
@@ -1820,7 +1827,7 @@ export class GameApp extends Component {
     if (this.collectionPage < currentTotalPages - 1) {
       const nextBtn = this.createButton(this.collectionView, 'NextBtn', '下一页 →', 200, 56, () => {
         this.collectionPage++;
-        this.showCollection();
+        this.showCollection(false);
       });
       nextBtn.setPosition(160, -DESIGN_HEIGHT / 2 + 100, 0);
       const nextGfx = nextBtn.getComponent(Graphics);
@@ -1855,11 +1862,14 @@ export class GameApp extends Component {
       gfx.stroke();
     }
 
-    const iconLabel = this.createLabel(card, 'Icon', unlocked ? icon : '🔒', unlocked ? 60 : 50, new Color(60, 70, 80));
+    const iconLabel = this.createLabel(card, 'Icon', unlocked ? icon : '🔒', unlocked ? 48 : 40, new Color(60, 70, 80));
     iconLabel.node.setPosition(0, 30, 0);
 
-    const nameLabel = this.createLabel(card, 'Name', unlocked ? name : '未解锁', unlocked ? 24 : 20, new Color(60, 70, 80));
-    nameLabel.node.setPosition(0, -size / 2 + 50, 0);
+    // 名称文字 — 控制在卡片宽度内，过长时自动截断
+    const maxNameLen = 6;
+    const displayName = name.length > maxNameLen ? name.slice(0, maxNameLen) + '…' : name;
+    const nameLabel = this.createLabel(card, 'Name', unlocked ? displayName : '未解锁', unlocked ? 20 : 18, new Color(60, 70, 80));
+    nameLabel.node.setPosition(0, -size / 2 + 45, 0);
 
     return card;
   }
