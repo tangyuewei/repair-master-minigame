@@ -1125,7 +1125,7 @@ export class GameApp extends Component {
   private comboFlashLabel: Label | null = null;
 
   /**
-   * 覆盖率里程碑提示 — 在画板中央短暂显示文字
+   * 覆盖率里程碑提示 — 纯文字，无背景遮罩
    */
   private showMilestoneToast(text: string): void {
     // 清理旧的toast
@@ -1135,16 +1135,11 @@ export class GameApp extends Component {
     toast.setParent(this.playView);
     toast.layer = UI_2D_LAYER;
     const toastUT = toast.addComponent(UITransform);
-    toastUT.setContentSize(DESIGN_WIDTH, 200);
-    toast.setPosition(0, 80, 0);
+    toastUT.setContentSize(DESIGN_WIDTH, 80);
+    toast.setPosition(0, 0, 0);
 
-    // 半透明背景条
-    const bg = toast.addComponent(Graphics);
-    bg.fillColor = new Color(0, 0, 0, 100);
-    bg.roundRect(-180, -30, 360, 60, 30);
-    bg.fill();
-
-    const label = this.createLabel(toast, 'ToastText', text, 24, new Color(255, 255, 255));
+    // 纯文字，无背景
+    const label = this.createLabel(toast, 'ToastText', text, 48, new Color(255, 255, 255));
     label.node.setPosition(0, 0, 0);
 
     // 1.5秒后自动清理
