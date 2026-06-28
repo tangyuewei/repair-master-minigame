@@ -888,12 +888,12 @@ export class GameApp extends Component {
     // === 进度条区域 ===
     const progressBarBg = this.createGraphics(this.playView, 'ProgressBg');
     progressBarBg.fillColor = new Color(50, 58, 65);
-    progressBarBg.roundRect(-300, DESIGN_HEIGHT / 2 - 130, 600, 30, 15);
+    progressBarBg.roundRect(-300, DESIGN_HEIGHT / 2 - 150, 600, 30, 15);
     progressBarBg.fill();
 
     this.coverageBar = this.createGraphics(this.playView, 'ProgressBar');
     this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 28, new Color(255, 255, 255));
-    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 115, 0);
+    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 135, 0);
 
     const targetLabel = this.createLabel(
       this.playView,
@@ -902,7 +902,7 @@ export class GameApp extends Component {
       20,
       new Color(150, 160, 170),
     );
-    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 155, 0);
+    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 175, 0);
 
     // === 游戏板 (y: ~150-520, 居中) ===
     // ScratchBoard position is set below at y=60
@@ -1055,7 +1055,7 @@ export class GameApp extends Component {
                        coverage >= 0.25 ? new Color(249, 115, 22) :   // 25%+=橙色
                        new Color(100, 116, 139);                       // 初始=灰色
       this.coverageBar.fillColor = barColor;
-      this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 130, 600 * pct, 30, 15);
+      this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 150, 600 * pct, 30, 15);
       this.coverageBar.fill();
     }
     if (this.coverageLabel) {
