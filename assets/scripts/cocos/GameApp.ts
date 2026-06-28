@@ -153,6 +153,9 @@ export class GameApp extends Component {
       canvasNode.layer = UI_2D_LAYER;
       const canvas = canvasNode.addComponent(Canvas);
       canvas.cameraComponent = camera;
+      canvas.fitWidth = true;
+      canvas.fitHeight = true;
+      canvas.alignMode = 1; // ON_RESIZE — 屏幕变化时重新适配
       const canvasUT = canvasNode.addComponent(UITransform);
       canvasUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
       canvasNode.setParent(scene);
@@ -412,34 +415,34 @@ export class GameApp extends Component {
     const levelNum = this.createLabel(card, 'Num', `${index + 1}`, 36, new Color(255, 255, 255));
     levelNum.node.setPosition(0, 40, 0);
 
-    const themeLabel = this.createLabel(card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 14, new Color(255, 255, 255, 220));
+    const themeLabel = this.createLabel(card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 18, new Color(255, 255, 255, 220));
     themeLabel.node.setPosition(0, 5, 0);
 
     // 难度角标
     if (level.difficultyRating > 0) {
-      const diffLabel = this.createLabel(card, 'Difficulty', `难度 ${level.difficultyRating}/10`, 10, new Color(255, 255, 255, 180));
+      const diffLabel = this.createLabel(card, 'Difficulty', `难度 ${level.difficultyRating}/10`, 16, new Color(255, 255, 255, 180));
       diffLabel.node.setPosition(0, -10, 0);
     }
 
     // 新机制提示
     if (level.newMechanic) {
-      const newLabel = this.createLabel(card, 'New', '🆕', 14, new Color(255, 255, 100, 255));
+      const newLabel = this.createLabel(card, 'New', '🆕', 18, new Color(255, 255, 100, 255));
       newLabel.node.setPosition(80, -65, 0);
     }
 
     if (unlocked) {
       const starsStr = '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars);
-      const starsLabel = this.createLabel(card, 'Stars', starsStr, 16, new Color(255, 220, 100));
+      const starsLabel = this.createLabel(card, 'Stars', starsStr, 20, new Color(255, 220, 100));
       starsLabel.node.setPosition(0, -30, 0);
 
       if (bestStars === 0) {
-        const playLabel = this.createLabel(card, 'Play', '点击开始', 14, new Color(255, 255, 255, 200));
+        const playLabel = this.createLabel(card, 'Play', '点击开始', 18, new Color(255, 255, 255, 200));
         playLabel.node.setPosition(0, -58, 0);
       }
     } else {
       const lockLabel = this.createLabel(card, 'Lock', '🔒', 28, new Color(255, 255, 255, 180));
       lockLabel.node.setPosition(0, -30, 0);
-      const reqLabel = this.createLabel(card, 'Req', getUnlockDescription(level), 11, new Color(255, 255, 255, 160));
+      const reqLabel = this.createLabel(card, 'Req', getUnlockDescription(level), 16, new Color(255, 255, 255, 160));
       reqLabel.node.setPosition(0, -58, 0);
     }
 
