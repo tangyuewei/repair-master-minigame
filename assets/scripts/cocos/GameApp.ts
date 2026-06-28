@@ -812,29 +812,29 @@ export class GameApp extends Component {
       arrow.node.setPosition(0, -DESIGN_HEIGHT / 2 + 180, 0);
     }
 
-    const titleLabel = this.createLabel(overlay, 'Title', step.title, 30, new Color(255, 255, 255));
+    const titleLabel = this.createLabel(overlay, 'Title', step.title, 60, new Color(255, 255, 255));
     titleLabel.node.setPosition(0, step.y, 0);
 
-    const descLabel = this.createLabel(overlay, 'Desc', step.desc, 22, new Color(220, 220, 220));
-    descLabel.node.setPosition(0, step.y - 50, 0);
+    const descLabel = this.createLabel(overlay, 'Desc', step.desc, 44, new Color(220, 220, 220));
+    descLabel.node.setPosition(0, step.y - 70, 0);
 
-    const detailLabel = this.createLabel(overlay, 'Detail', step.detail, 18, new Color(180, 180, 180));
-    detailLabel.node.setPosition(0, step.y - 85, 0);
+    const detailLabel = this.createLabel(overlay, 'Detail', step.detail, 36, new Color(180, 180, 180));
+    detailLabel.node.setPosition(0, step.y - 120, 0);
 
     const stepIndicator = this.createLabel(
       overlay,
       'Step',
       `${this.tutorialStep + 1} / ${steps.length}`,
-      16,
+      32,
       new Color(160, 160, 160),
     );
     stepIndicator.node.setPosition(0, -DESIGN_HEIGHT / 2 + 180, 0);
 
     if (this.tutorialStep < steps.length - 1) {
-      const nextLabel = this.createLabel(overlay, 'Next', '点击继续 →', 20, new Color(16, 185, 129));
+      const nextLabel = this.createLabel(overlay, 'Next', '点击继续 →', 40, new Color(16, 185, 129));
       nextLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 140, 0);
     } else {
-      const startLabel = this.createLabel(overlay, 'Start', '点击开始游戏！', 24, new Color(16, 185, 129));
+      const startLabel = this.createLabel(overlay, 'Start', '点击开始游戏！', 48, new Color(16, 185, 129));
       startLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 140, 0);
     }
 
