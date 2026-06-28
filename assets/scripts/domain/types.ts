@@ -8,6 +8,49 @@ export type RepairTheme =
   | 'furniture'
   | 'phone';
 
+/** 区域类型：定义玩家在哪些地方可以/不可以刮 */
+export type ZoneType = 'target' | 'forbidden' | 'sensitive' | 'preserve';
+
+/** 单个区域定义 — 使用归一化坐标的多边形 */
+export interface ScratchZone {
+  readonly id: string;
+  readonly type: ZoneType;
+  /** 归一化坐标 [x, y]，0~1 范围 */
+  readonly polygon: readonly Readonly<{ x: number; y: number }>[];
+  /** 区域标签（用于 UI 提示） */
+  readonly label?: string;
+  /** 错误权重（forbidden=2, sensitive=1） */
+  readonly mistakeWeight?: number;
+}
+
+/** 修复阶段定义 */
+export interface RepairStage {
+  readonly stageId: string;
+  /** 阶段名称（如 "刮掉旧漆", "刷底漆"） */
+  readonly name: string;
+  /** 此阶段允许的工具 */
+  readonly allowedTools: readonly RepairToolType[];
+  /** 此阶段的覆盖率目标 */
+  readonly targetCoverage: number;
+  /** 切换到此阶段时使用的工具 */
+  readonly switchToTool: RepairToolType;
+  /** 提示文案 */
+  readonly hint?: string;
+}
+
+/** 主题特定规则 */
+export interface ThemeRule {
+  readonly theme: RepairTheme;
+  /** 是否需要多阶段 */
+  readonly multiStage: boolean;
+  /** 方向约束（如 floor 需要顺着纹理方向） */
+  readonly directionConstraint?: 'horizontal' | 'vertical' | 'none';
+  /** 敏感区域惩罚系数 */
+  readonly sensitivePenaltyMultiplier: number;
+  /** 主题特有提示文案 */
+  readonly mechanicHint: string;
+}
+
 export type CollectionType = 'toolSkin' | 'album' | 'scene';
 
 export interface RewardConfig {
@@ -31,6 +74,18 @@ export interface LevelConfig {
   readonly allowedTools: readonly RepairToolType[];
   readonly maxMistakesForFiveStars: number;
   readonly reward: RewardConfig;
+  /** 场景化名称（如 "厨房油污大战"）— 用于关卡内 UI 显示 */
+  readonly scenarioName?: string;
+  /** 多阶段定义 — 为空则使用单阶段模式（向后兼容） */
+  readonly stages?: readonly RepairStage[];
+  /** 区域定义 — 为空则整个画板为 target 区域（向后兼容） */
+  readonly zones?: readonly ScratchZone[];
+  /** 主题规则引用 */
+  readonly themeRule?: ThemeRule;
+  /** 复合难度等级 (1-10)，用于难度曲线可视化 */
+  readonly difficultyRating: number;
+  /** 当前关卡是否引入新机制（用于新手引导） */
+  readonly newMechanic?: string;
 }
 
 export interface ToolConfig {
@@ -99,4 +154,20 @@ export interface StrokeInput {
   readonly toolType: RepairToolType;
   readonly points: readonly StrokePoint[];
   readonly timestamp: number;
+}
+
+/** 区域触碰事件 */
+export interface ZoneHitEvent {
+  readonly zone: ScratchZone;
+  readonly point: StrokePoint;
+  readonly toolType: RepairToolType;
+  readonly isMistake: boolean;
+}
+
+/** 阶段完成结果 */
+export interface StageResult {
+  readonly stageId: string;
+  readonly coverage: number;
+  readonly mistakes: number;
+  readonly completed: boolean;
 }

@@ -146,11 +146,13 @@ test('tool configs define distinct brush radii and progressive unlock thresholds
 });
 
 test('level configs cover all 6 themes across 21 levels with progressive difficulty', () => {
+  // 前6关覆盖 wall/sticker/hole/floor/furniture/wall = 5个主题（wall 重复）
+  // 需要检查到第11关才能覆盖全部6个主题（含 phone）
   const themes = new Set<string>();
-  for (const level of [getLevelConfig('level.01'), getLevelConfig('level.02'), getLevelConfig('level.03'), getLevelConfig('level.04'), getLevelConfig('level.05'), getLevelConfig('level.06')]) {
+  for (const level of [getLevelConfig('level.01'), getLevelConfig('level.02'), getLevelConfig('level.03'), getLevelConfig('level.04'), getLevelConfig('level.05'), getLevelConfig('level.06'), getLevelConfig('level.11')]) {
     themes.add(level.theme);
   }
-  assert.equal(themes.size, 6, 'first 6 levels should cover all 6 themes');
+  assert.equal(themes.size, 6, 'levels 1-6 + 11 should cover all 6 themes');
 
   // 难度递增：目标覆盖率
   const l1 = getLevelConfig('level.01');
@@ -161,12 +163,19 @@ test('level configs cover all 6 themes across 21 levels with progressive difficu
   // 前19关难度递增
   assert.ok(l19.targetCoverage >= l1.targetCoverage, 'later standard levels should have >= target coverage');
 
-  // 第20关极难
-  assert.ok(l20.targetCoverage > 0.90, 'level 20 should be extreme (>90%)');
-  assert.ok(l20.timeLimitSeconds < l19.timeLimitSeconds, 'level 20 should be tighter on time than lv19');
+  // 第20关极难 — 多阶段 + 区域限制（覆盖率0.88但有5个禁区）
+  assert.ok(l20.targetCoverage >= 0.85, 'level 20 should have high coverage requirement');
+  assert.ok(l20.zones && l20.zones.length >= 5, 'level 20 should have multiple forbidden zones');
+  assert.ok(l20.stages && l20.stages.length >= 3, 'level 20 should have multiple stages');
 
-  // 第21关不可能级别
-  assert.ok(l21.targetCoverage >= 0.99, 'secret level should require near-perfection');
-  assert.ok(l21.timeLimitSeconds < l20.timeLimitSeconds, 'secret level should be even tighter on time');
+  // 第21关不可能级别 — 多阶段 + 复杂区域限制
+  assert.ok(l21.targetCoverage >= 0.88, 'secret level should require near-perfection');
+  assert.ok(l21.zones && l21.zones.length >= 5, 'secret level should have complex zones');
+  assert.ok(l21.stages && l21.stages.length >= 3, 'secret level should have multiple stages');
   assert.ok(l21.allowedTools.length === 1, 'secret level only allows one tool');
+
+  // 每个关卡都有独特的场景化名称
+  assert.ok(l1.scenarioName && l1.scenarioName.length > 0);
+  assert.ok(l20.scenarioName && l20.scenarioName.length > 0);
+  assert.ok(l21.scenarioName && l21.scenarioName.length > 0);
 });

@@ -11,8 +11,8 @@ import {
   SpriteFrame,
   Camera,
 } from 'cc';
-import { ScratchCoverage } from '../domain/scratchCoverage.ts';
-import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig } from '../domain/types.ts';
+import { ZoneScratchCoverage } from '../domain/zoneCoverage.ts';
+import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig, ScratchZone } from '../domain/types.ts';
 
 const { ccclass } = _decorator;
 
@@ -33,6 +33,7 @@ export interface ScratchBoardCallbacks {
   onCoverageUpdate: (coverage: number) => void;
   onToolUse: (toolType: RepairToolType, isCorrect: boolean) => void;
   onMistake: () => void;
+  onZoneMistake: (zoneId: string) => void;
   onCombo: (combo: number) => void;
 }
 
@@ -58,7 +59,7 @@ export interface ScratchBoardContext {
 @ccclass('ScratchBoard')
 export class ScratchBoard extends Component {
   private boardSize = 600;
-  private coverage!: ScratchCoverage;
+  private coverage!: ZoneScratchCoverage;
   private level!: LevelConfig;
   private availableTools: ToolConfig[] = [];
   private currentTool!: ToolConfig;
@@ -76,6 +77,9 @@ export class ScratchBoard extends Component {
   private stainColors!: Uint8Array[]; // [r, g, b, a] × gridSize²
   private dirtRenderGfx!: Graphics;
   private currentDirtyColor!: Color;
+
+  // ---- 区域渲染 ----
+  private zoneOverlayGfx!: Graphics;
 
   // ---- 渲染缓存 ----
   private needFullRedraw = true;
@@ -98,9 +102,10 @@ export class ScratchBoard extends Component {
     this.currentCombo = 0;
     this.themeSpriteFrame = themeSpriteFrame ?? null;
 
-    this.coverage = new ScratchCoverage({
+    this.coverage = new ZoneScratchCoverage({
       widthCells: MASK_CELLS,
       heightCells: MASK_CELLS,
+      zones: level.zones,
     });
 
     // 初始化视觉网格
@@ -127,10 +132,13 @@ export class ScratchBoard extends Component {
     // 1. 底层：干净的表面（修复后）
     this.createCleanLayer();
 
-    // 2. 中层：污渍覆盖层（网格绘制，替换原 Mask 方案）
+    // 2. 区域覆盖层（forbidden/sensitive/preserve 区域可视化）
+    this.createZoneOverlayLayer();
+
+    // 3. 中层：污渍覆盖层（网格绘制，替换原 Mask 方案）
     this.createDirtRenderLayer();
 
-    // 3. 顶层：触摸层（接收触摸事件）
+    // 4. 顶层：触摸层（接收触摸事件）
     this.createTouchLayer();
   }
 
@@ -161,6 +169,89 @@ export class ScratchBoard extends Component {
 
     cleanNode.setParent(this.node);
     cleanNode.setSiblingIndex(0);
+  }
+
+  /**
+   * 区域覆盖层 — 可视化 forbidden/sensitive/preserve 区域
+   * 用半透明颜色覆盖特殊区域，给玩家明确的视觉提示
+   */
+  private createZoneOverlayLayer(): void {
+    const zoneNode = new Node('ZoneOverlay');
+    zoneNode.layer = UI_2D_LAYER;
+    const zoneTransform = zoneNode.addComponent(UITransform);
+    zoneTransform.setContentSize(this.boardSize, this.boardSize);
+
+    this.zoneOverlayGfx = zoneNode.addComponent(Graphics);
+
+    zoneNode.setParent(this.node);
+    zoneNode.setSiblingIndex(1);
+
+    this.renderZoneOverlay();
+  }
+
+  /**
+   * 渲染区域覆盖层
+   * forbidden = 红色半透明
+   * sensitive = 黄色半透明
+   * preserve = 金色半透明 + 边框
+   */
+  private renderZoneOverlay(): void {
+    if (!this.level.zones || this.level.zones.length === 0) return;
+
+    this.zoneOverlayGfx.clear();
+    const halfBoard = this.boardSize / 2;
+
+    for (const zone of this.level.zones) {
+      if (zone.type === 'target') continue;
+
+      const color = this.zoneColorForType(zone.type);
+      this.zoneOverlayGfx.fillColor = color;
+      this.zoneOverlayGfx.strokeColor = new Color(color.r, color.g, color.b, Math.min(255, color.a + 80));
+      this.zoneOverlayGfx.lineWidth = 2;
+
+      // 将归一化多边形坐标转换为画板坐标
+      this.zoneOverlayGfx.moveTo(
+        zone.polygon[0].x * this.boardSize - halfBoard,
+        -(zone.polygon[0].y * this.boardSize - halfBoard),
+      );
+      for (let i = 1; i < zone.polygon.length; i++) {
+        this.zoneOverlayGfx.lineTo(
+          zone.polygon[i].x * this.boardSize - halfBoard,
+          -(zone.polygon[i].y * this.boardSize - halfBoard),
+        );
+      }
+      this.zoneOverlayGfx.close();
+      this.zoneOverlayGfx.fill();
+      this.zoneOverlayGfx.stroke();
+
+      // 保留区域额外画锁图标
+      if (zone.type === 'preserve') {
+        const cx = zone.polygon.reduce((s, p) => s + p.x, 0) / zone.polygon.length * this.boardSize - halfBoard;
+        const cy = -(zone.polygon.reduce((s, p) => s + p.y, 0) / zone.polygon.length * this.boardSize - halfBoard);
+        const labelNode = new Node(`Lock_${zone.id}`);
+        labelNode.layer = UI_2D_LAYER;
+        const label = labelNode.addComponent(Graphics);
+        label.fillColor = new Color(255, 215, 0, 200);
+        label.circle(cx, cy, 12);
+        label.fill();
+        labelNode.setParent(this.zoneOverlayGfx.node);
+      }
+    }
+
+    this.zoneOverlayGfx.markForUpdateRenderData();
+  }
+
+  private zoneColorForType(type: string): Color {
+    switch (type) {
+      case 'forbidden':
+        return new Color(255, 60, 60, 50);
+      case 'sensitive':
+        return new Color(255, 200, 50, 40);
+      case 'preserve':
+        return new Color(255, 180, 0, 60);
+      default:
+        return new Color(100, 100, 100, 30);
+    }
   }
 
   /**
@@ -397,10 +488,32 @@ export class ScratchBoard extends Component {
     }
 
     const points: StrokePoint[] = [{ x: nx, y: ny }];
-    const result = this.coverage.applyStroke(
+    const result = this.coverage.applyStrokeWithZones(
       points,
       this.currentTool.brushRadius * this.currentTool.erasePower,
     );
+
+    // 区域错误检测 — 拒绝刮擦，不改变覆盖率
+    if (result.zoneMistake) {
+      this.currentCombo = 0;
+      this.callbacks?.onMistake();
+      // 通知具体命中的错误区域
+      if (result.hitForbiddenZones.length > 0) {
+        this.callbacks?.onZoneMistake(result.hitForbiddenZones[0]);
+      }
+      this.context?.vibrate(80);
+      this.context?.playEffect('sfx-mistake', 0.5);
+      // 不更新覆盖率，不擦除视觉 — 完全拒绝
+      return;
+    }
+
+    // 敏感区域警告（不允许刮擦，但不算错误）
+    if (result.hitSensitiveZones.length > 0) {
+      this.context?.vibrate(20);
+      this.context?.playEffect('sfx-mistake', 0.3);
+      // 不更新覆盖率，不擦除视觉 — 警告性拒绝
+      return;
+    }
 
     if (result.changedCells > 0) {
       this.currentCombo++;
@@ -462,7 +575,7 @@ export class ScratchBoard extends Component {
   }
 
   getCoverage(): number {
-    return this.coverage.coverage;
+    return this.coverage.coverageRatio;
   }
 
   reset(): void {

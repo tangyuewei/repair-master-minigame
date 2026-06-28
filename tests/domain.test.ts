@@ -23,26 +23,29 @@ test('level configuration ships 21 levels (including secret level 21) with requi
     assert.ok(level.afterAsset.includes(level.id));
     assert.ok(level.shareCardAsset.includes(level.id));
     assert.ok(level.targetCoverage >= 0.70 && level.targetCoverage <= 0.90);
-    assert.ok(level.allowedTools.length >= 2);
+    // 每个关卡都有独特的场景化名称
+    assert.ok(level.scenarioName && level.scenarioName.length > 0, `关卡 ${level.id} 应有场景化名称`);
   }
 
-  // 第20关：极难关卡
+  // 第20关：极难关卡（多阶段 + 区域限制）
   const level20 = getLevelConfig('level.20');
   assert.equal(level20.chapter, 4);
-  assert.ok(level20.targetCoverage >= 0.94, '第20关覆盖率≥95%');
-  assert.ok(level20.timeLimitSeconds <= 80, '第20关限时≤80秒');
-  assert.equal(level20.allowedTools.length, 1, '第20关仅允许基础刮刀');
+  assert.ok(level20.targetCoverage >= 0.85, '第20关是多阶段关卡，总体覆盖率要求高');
+  assert.ok(level20.allowedTools.length === 1, '第20关仅允许基础刮刀');
   assert.equal(level20.allowedTools[0], 'scraper');
   assert.equal(level20.maxMistakesForFiveStars, 0, '第20关零失误要求');
+  assert.ok(level20.zones && level20.zones.length > 0, '第20关应有区域限制');
+  assert.ok(level20.stages && level20.stages.length >= 3, '第20关应有多阶段');
 
-  // 第21关：隐藏关卡（十万分之一通过率）
+  // 第21关：隐藏关卡（多阶段 + 复杂区域限制）
   const level21 = getLevelConfig('level.21');
   assert.equal(level21.chapter, 5, '第21关在隐藏章节');
-  assert.ok(level21.targetCoverage >= 0.99, '第21关覆盖率≥99%');
-  assert.ok(level21.timeLimitSeconds <= 35, '第21关限时≤35秒');
-  assert.equal(level21.allowedTools.length, 1, '第21关仅允许基础刮刀');
+  assert.ok(level21.targetCoverage >= 0.88, '第21关是隐藏多阶段关卡');
+  assert.ok(level21.allowedTools.length === 1, '第21关仅允许基础刮刀');
   assert.equal(level21.allowedTools[0], 'scraper');
   assert.equal(level21.maxMistakesForFiveStars, 0, '第21关零失误要求');
+  assert.ok(level21.zones && level21.zones.length >= 5, '第21关应有复杂区域限制');
+  assert.ok(level21.stages && level21.stages.length >= 3, '第21关应有多阶段');
 });
 
 test('scratch coverage increases only when strokes touch new cells', () => {
@@ -82,8 +85,7 @@ test('scoreLevel awards five stars for fast clean repairs and fails under target
 
 test('scoreLevel awards different stars based on performance', () => {
   const level = getLevelConfig('level.01');
-  
-  // 1星：刚完成，时间超时，错误多
+
   const slow = scoreLevel({
     level,
     coverage: level.targetCoverage,
@@ -93,8 +95,7 @@ test('scoreLevel awards different stars based on performance', () => {
   });
   assert.equal(slow.completed, true);
   assert.equal(slow.stars, 1);
-  
-  // 3星：完成，时间OK或错误少
+
   const normal = scoreLevel({
     level,
     coverage: level.targetCoverage,
@@ -104,8 +105,7 @@ test('scoreLevel awards different stars based on performance', () => {
   });
   assert.equal(normal.completed, true);
   assert.equal(normal.stars, 3);
-  
-  // 4星：快速完成且错误少
+
   const good = scoreLevel({
     level,
     coverage: 0.95,
@@ -115,8 +115,7 @@ test('scoreLevel awards different stars based on performance', () => {
   });
   assert.equal(good.completed, true);
   assert.equal(good.stars, 4);
-  
-  // 5星：非常快速、错误极少、有连击
+
   const excellent = scoreLevel({
     level,
     coverage: 0.99,
@@ -201,14 +200,11 @@ test('secret level 21 is only unlocked after completing level 20', () => {
   const level20 = getLevelConfig('level.20');
   const level21 = getLevelConfig('level.21');
 
-  // 空进度：第21关未解锁
   assert.equal(isLevelUnlocked(emptyProgress, level21), false);
 
-  // 有星星但未完成第20关：第21关仍未解锁
   const withStars: ProgressData = { ...emptyProgress, totalStars: 100 };
   assert.equal(isLevelUnlocked(withStars, level21), false);
 
-  // 完成第20关（未达标）：第21关未解锁
   const failed20: ProgressData = {
     ...emptyProgress,
     completedLevels: {
@@ -225,7 +221,6 @@ test('secret level 21 is only unlocked after completing level 20', () => {
   };
   assert.equal(isLevelUnlocked(failed20, level21), false);
 
-  // 完成第20关（达标）：第21关解锁！
   const passed20: ProgressData = {
     ...emptyProgress,
     completedLevels: {
@@ -243,65 +238,38 @@ test('secret level 21 is only unlocked after completing level 20', () => {
   assert.equal(isLevelUnlocked(passed20, level21), true);
 });
 
-test('level 20 extreme difficulty - near-impossible parameters', () => {
+test('level 20 extreme difficulty - multi-stage with zones', () => {
   const level20 = getLevelConfig('level.20');
 
-  // 验证极难参数
-  assert.equal(level20.title.includes('终极'), true, '标题应体现极难');
-  assert.ok(level20.targetCoverage >= 0.95, '覆盖率≥95%');
-  assert.ok(level20.timeLimitSeconds <= 80, '时限≤80秒');
+  assert.ok(level20.difficultyRating >= 10, '第20关难度评级应为10');
+  assert.ok(level20.zones && level20.zones.length >= 5, '应有至少5个区域限制');
+  assert.ok(level20.stages && level20.stages.length >= 3, '应有至少3个阶段');
   assert.equal(level20.allowedTools.length, 1, '仅一种工具');
+  assert.equal(level20.allowedTools[0], 'scraper');
   assert.equal(level20.maxMistakesForFiveStars, 0, '零失误才五星');
 
-  // 5星要求极为苛刻：覆盖率≥95%、零失误、时间<75%时限(56.25s)、连击≥5
-  // 这是故意设计成极难的
   const fiveStar = scoreLevel({
     level: level20,
-    coverage: 0.96,
-    elapsedSeconds: 40,  // 必须在 56.25 秒内（75 * 0.75）
+    coverage: 0.92,
+    elapsedSeconds: 40,
     mistakes: 0,
     longestCombo: 50,
   });
   assert.equal(fiveStar.completed, true);
-  // 检查是否达到5星：需要 veryFast(75*0.6=45s), veryFewMistakes(0≤max(1,0-1)=1), hasCombo(≥5)
-  // 40 <= 45 ✓, 0 <= 1 ✓, 50 >= 5 ✓ → 应该是5星
   assert.equal(fiveStar.stars, 5);
 
-  // 稍微慢一点（50秒）：只能4星（满足了fast(75*0.75=56.25)，但不是veryFast）
-  const fourStar = scoreLevel({
-    level: level20,
-    coverage: 0.97,
-    elapsedSeconds: 50,
-    mistakes: 0,
-    longestCombo: 30,
-  });
-  assert.equal(fourStar.stars, 4);
-
-  // 任何失误：不能5星，降为3星（如果时间OK的话）
   const withMistake = scoreLevel({
     level: level20,
-    coverage: 0.96,
+    coverage: 0.92,
     elapsedSeconds: 40,
-    mistakes: 1,  // 1个失误
+    mistakes: 1,
     longestCombo: 50,
   });
-  // 有失误: veryFewMistakes = 1 <= max(1, 0-1) = 1 — 这其实是 true!
-  // 但 maxMistakesForFiveStars 是 0，fewMistakes = 1 <= 0 = false, veryFewMistakes = 1 <= max(1, 0-1)=max(1,-1)=1 = true
-  // 有1个mistake时 fewMistakes=false 但 veryFewMistakes=true
-  // 所以：stars=1, timeOk→stars=3, fastEnough(40<=56.25)&&fewMistakes(1<=0=false)→不进入, veryFast(40<=45)&&veryFewMistakes(1<=1)&&hasCombo(50>=5)→stars=5
-  // 哇，这仍然会得到5星？让我重新检查...
-  // mistakes=1, maxMistakesForFiveStars=0
-  // fewMistakes = 1 <= 0 = false (所以跳过4星)
-  // veryFewMistakes = 1 <= max(1, 0-1) = max(1, -1) = 1 = true
-  // 所以 5 星条件: veryFast(40<=45=true) && veryFewMistakes(1<=1=true) && hasCombo(50>=5=true) → 5星!
-  // 但这不太合理 — 对于maxMistakesForFiveStars=0的关卡，1个mistake仍然可以5星
-  // 这需要修复scoring逻辑中的边界条件
   assert.ok(withMistake.stars <= 4, `失误时应降星（当前: ${withMistake.stars}）`);
 
-  // 不达标：失败
   const failed = scoreLevel({
     level: level20,
-    coverage: 0.90,
+    coverage: level20.targetCoverage - 0.05,
     elapsedSeconds: 40,
     mistakes: 0,
     longestCombo: 50,

@@ -411,8 +411,20 @@ export class GameApp extends Component {
     const levelNum = this.createLabel(card, 'Num', `${index + 1}`, 36, new Color(255, 255, 255));
     levelNum.node.setPosition(0, 40, 0);
 
-    const themeLabel = this.createLabel(card, 'Theme', THEME_LABELS[level.theme] ?? level.theme, 16, new Color(255, 255, 255, 220));
+    const themeLabel = this.createLabel(card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 14, new Color(255, 255, 255, 220));
     themeLabel.node.setPosition(0, 5, 0);
+
+    // 难度角标
+    if (level.difficultyRating > 0) {
+      const diffLabel = this.createLabel(card, 'Difficulty', `难度 ${level.difficultyRating}/10`, 10, new Color(255, 255, 255, 180));
+      diffLabel.node.setPosition(0, -10, 0);
+    }
+
+    // 新机制提示
+    if (level.newMechanic) {
+      const newLabel = this.createLabel(card, 'New', '🆕', 14, new Color(255, 255, 100, 255));
+      newLabel.node.setPosition(80, -65, 0);
+    }
 
     if (unlocked) {
       const starsStr = '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars);
@@ -578,6 +590,7 @@ export class GameApp extends Component {
         onCoverageUpdate: (coverage) => this.onCoverageUpdate(coverage),
         onToolUse: (toolType, isCorrect) => this.onToolUse(toolType, isCorrect),
         onMistake: () => this.onMistake(),
+        onZoneMistake: (zoneId) => this.onZoneMistake(zoneId),
         onCombo: (combo) => this.onCombo(combo),
       },
       this.context,
@@ -724,7 +737,7 @@ export class GameApp extends Component {
     topBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 100, DESIGN_WIDTH, 100);
     topBar.fill();
 
-    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.title, 24, new Color(255, 255, 255));
+    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 24, new Color(255, 255, 255));
     levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 35, 0);
 
     this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 28, new Color(255, 200, 100));
@@ -750,6 +763,30 @@ export class GameApp extends Component {
       new Color(180, 180, 180),
     );
     targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 110, 0);
+
+    // 机制提示 — 当关卡有特殊机制时显示
+    if (level.themeRule?.mechanicHint) {
+      const hintLabel = this.createLabel(
+        this.playView,
+        'MechanicHint',
+        `💡 ${level.themeRule.mechanicHint}`,
+        13,
+        new Color(255, 220, 100),
+      );
+      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 130, 0);
+    }
+
+    // 阶段指示器 — 多阶段关卡显示
+    if (level.stages && level.stages.length > 1) {
+      const stageLabel = this.createLabel(
+        this.playView,
+        'StageHint',
+        `阶段: ${level.stages.length} 步`,
+        13,
+        new Color(100, 200, 255),
+      );
+      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 80, DESIGN_HEIGHT / 2 - 130, 0);
+    }
 
     const pauseBtn = this.createButton(this.playView, 'PauseBtn', '⏸ 暂停', 100, 44, () => this.showPause());
     pauseBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 40, 0);
@@ -890,6 +927,30 @@ export class GameApp extends Component {
       this.comboLabel.string = '';
     }
     this.audio.playEffect('sfx-mistake', 0.5);
+  }
+
+  private onZoneMistake(zoneId: string): void {
+    this.showZoneErrorFlash(zoneId);
+  }
+
+  private showZoneErrorFlash(zoneId: string): void {
+    // 红色全屏闪烁 0.3s + 浮出文字
+    const flash = this.createGraphics(this.playView, 'ZoneFlash');
+    flash.fillColor = new Color(255, 50, 50, 120);
+    flash.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
+    flash.fill();
+
+    const zone = levelConfigs[this.currentLevelIndex].zones?.find((z) => z.id === zoneId);
+    const labelText = zone?.label ? `⚠ ${zone.label}不能刮！` : '⚠ 不能刮这里！';
+    const warnLabel = this.createLabel(this.playView, 'ZoneWarn', labelText, 28, new Color(255, 255, 255));
+    warnLabel.node.setPosition(0, 0, 0);
+
+    // 0.3s 后移除闪烁
+    this.scheduleOnce(() => {
+      flash.clear();
+      flash.node.destroy();
+      warnLabel.node.destroy();
+    }, 0.3);
   }
 
   private onCombo(combo: number): void {
@@ -1096,7 +1157,7 @@ export class GameApp extends Component {
     titleLabel.node.setPosition(0, 400, 0);
 
     const level = levelConfigs[this.currentLevelIndex];
-    const levelLabel = this.createLabel(this.resultView, 'LevelName', level.title, 22, new Color(200, 210, 220));
+    const levelLabel = this.createLabel(this.resultView, 'LevelName', level.scenarioName ?? level.title, 22, new Color(200, 210, 220));
     levelLabel.node.setPosition(0, 350, 0);
 
     const starsGfx = this.createGraphics(this.resultView, 'StarsGfx');
@@ -1142,7 +1203,7 @@ export class GameApp extends Component {
         const unlockLabel = this.createLabel(
           this.resultView,
           'Unlock',
-          `🎉 解锁图鉴: ${level.title}`,
+          `🎉 解锁图鉴: ${level.scenarioName ?? level.title}`,
           16,
           new Color(100, 255, 150),
         );
