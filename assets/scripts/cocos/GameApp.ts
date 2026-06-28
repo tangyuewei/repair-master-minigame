@@ -869,35 +869,35 @@ export class GameApp extends Component {
     const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 34, new Color(255, 255, 255));
     levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 20, 0);
 
-    // 计时器 — 左上
-    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 30, new Color(255, 200, 100));
-    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 55, DESIGN_HEIGHT / 2 - 20, 0);
+    // 计时器 — 左上（放大2倍）
+    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 60, new Color(255, 200, 100));
+    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 80, DESIGN_HEIGHT / 2 - 30, 0);
 
-    // 连击 — 左上角计时器下方（避免与暂停按钮重叠）
-    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 24, new Color(100, 255, 150));
-    this.comboLabel.node.setPosition(-DESIGN_WIDTH / 2 + 55, DESIGN_HEIGHT / 2 - 55, 0);
+    // 连击 — 左上角计时器下方（放大2倍）
+    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 48, new Color(100, 255, 150));
+    this.comboLabel.node.setPosition(-DESIGN_WIDTH / 2 + 80, DESIGN_HEIGHT / 2 - 90, 0);
 
     // 暂停按钮 — 右上角（下移，避免被屏幕边缘裁剪）
     const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 50, DESIGN_HEIGHT / 2 - 50, () => this.showPause());
 
-    // 进度条 — 在topBar下方 (y: 540-565)
+    // 进度条 — 放大2倍
     const targetLabel = this.createLabel(
       this.playView,
       'TargetLabel',
       `目标: ${Math.round(level.targetCoverage * 100)}%`,
-      12,
+      24,
       new Color(150, 160, 170),
     );
-    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 90, 0);
+    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 70, 0);
 
     const progressBarBg = this.createGraphics(this.playView, 'ProgressBg');
     progressBarBg.fillColor = new Color(50, 58, 65);
-    progressBarBg.roundRect(-300, DESIGN_HEIGHT / 2 - 115, 600, 20, 10);
+    progressBarBg.roundRect(-300, DESIGN_HEIGHT / 2 - 100, 600, 40, 20);
     progressBarBg.fill();
 
     this.coverageBar = this.createGraphics(this.playView, 'ProgressBar');
-    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 20, new Color(255, 255, 255));
-    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 105, 0);
+    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 40, new Color(255, 255, 255));
+    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 80, 0);
 
     // === 游戏板 (y: ~150-520, 居中) ===
     // ScratchBoard position is set below at y=60
@@ -1064,7 +1064,7 @@ export class GameApp extends Component {
                        coverage >= 0.25 ? new Color(249, 115, 22) :   // 25%+=橙色
                        new Color(100, 116, 139);                       // 初始=灰色
       this.coverageBar.fillColor = barColor;
-      this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 115, 600 * pct, 20, 10);
+      this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 100, 600 * pct, 40, 20);
       this.coverageBar.fill();
     }
     if (this.coverageLabel) {
