@@ -18,7 +18,7 @@ import {
 } from 'cc';
 import { levelConfigs } from '../config/levels.ts';
 import { toolConfigs } from '../config/tools.ts';
-import { applyLevelResult, isLevelUnlocked } from '../domain/progress.ts';
+import { applyLevelResult, getUnlockDescription, isLevelUnlocked } from '../domain/progress.ts';
 import { ScratchBoard } from './ScratchBoard.ts';
 import { GameContext, defaultSettings } from './GameContext.ts';
 import { AudioManager } from './AudioManager.ts';
@@ -438,8 +438,7 @@ export class GameApp extends Component {
     } else {
       const lockLabel = this.createLabel(card, 'Lock', '🔒', 28, new Color(255, 255, 255, 180));
       lockLabel.node.setPosition(0, -30, 0);
-      const reqStars = (level.chapter - 1) * 8;
-      const reqLabel = this.createLabel(card, 'Req', `需${reqStars}★`, 12, new Color(255, 255, 255, 160));
+      const reqLabel = this.createLabel(card, 'Req', getUnlockDescription(level), 11, new Color(255, 255, 255, 160));
       reqLabel.node.setPosition(0, -58, 0);
     }
 
@@ -732,81 +731,105 @@ export class GameApp extends Component {
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
+    // === 顶部区域 (y: 565-640) ===
     const topBar = this.createGraphics(this.playView, 'TopBar');
     topBar.fillColor = new Color(40, 48, 55);
-    topBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 100, DESIGN_WIDTH, 100);
+    topBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 75, DESIGN_WIDTH, 75);
     topBar.fill();
 
-    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 24, new Color(255, 255, 255));
-    levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 35, 0);
+    // 关卡标题 — 居中顶部
+    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 22, new Color(255, 255, 255));
+    levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 20, 0);
 
-    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 28, new Color(255, 200, 100));
-    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 60, DESIGN_HEIGHT / 2 - 35, 0);
+    // 计时器 — 左上
+    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 24, new Color(255, 200, 100));
+    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 55, DESIGN_HEIGHT / 2 - 20, 0);
 
-    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 20, new Color(100, 255, 150));
-    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 35, 0);
+    // 连击 — 右上
+    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 18, new Color(100, 255, 150));
+    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 55, DESIGN_HEIGHT / 2 - 20, 0);
 
-    const progressBarBg = this.createGraphics(this.playView, 'ProgressBg');
-    progressBarBg.fillColor = new Color(60, 68, 75);
-    progressBarBg.roundRect(-280, DESIGN_HEIGHT / 2 - 85, 560, 24, 12);
-    progressBarBg.fill();
+    // 暂停按钮 — 右上角落
+    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 30, DESIGN_HEIGHT / 2 - 20, () => this.showPause());
 
-    this.coverageBar = this.createGraphics(this.playView, 'ProgressBar');
-    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 16, new Color(255, 255, 255));
-    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 73, 0);
-
+    // 进度条 — 在topBar下方 (y: 540-565)
     const targetLabel = this.createLabel(
       this.playView,
       'TargetLabel',
       `目标: ${Math.round(level.targetCoverage * 100)}%`,
-      14,
-      new Color(180, 180, 180),
+      12,
+      new Color(150, 160, 170),
     );
-    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 110, 0);
+    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 90, 0);
 
-    // 机制提示 — 当关卡有特殊机制时显示
+    const progressBarBg = this.createGraphics(this.playView, 'ProgressBg');
+    progressBarBg.fillColor = new Color(50, 58, 65);
+    progressBarBg.roundRect(-300, DESIGN_HEIGHT / 2 - 115, 600, 20, 10);
+    progressBarBg.fill();
+
+    this.coverageBar = this.createGraphics(this.playView, 'ProgressBar');
+    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 14, new Color(255, 255, 255));
+    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 105, 0);
+
+    // === 游戏板 (y: ~150-520, 居中) ===
+    // ScratchBoard position is set below at y=60
+
+    // === 当前工具指示器 — 多阶段关卡显示当前可用工具 ===
+    if (level.stages && level.stages.length > 1) {
+      const currentToolType = level.stages[0].allowedTools[0];
+      const tool = toolConfigs.find(t => t.type === currentToolType);
+      const activeToolIndicator = this.createLabel(
+        this.playView,
+        'ActiveToolIndicator',
+        `${TOOL_ICONS[currentToolType]} 使用: ${tool?.displayName ?? currentToolType}`,
+        16,
+        new Color(16, 185, 129),
+      );
+      activeToolIndicator.node.setPosition(0, DESIGN_HEIGHT / 2 - 140, 0);
+    }
+
+    // 机制提示
     if (level.themeRule?.mechanicHint) {
       const hintLabel = this.createLabel(
         this.playView,
         'MechanicHint',
         `💡 ${level.themeRule.mechanicHint}`,
-        13,
-        new Color(255, 220, 100),
+        12,
+        new Color(200, 180, 100),
       );
-      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 130, 0);
+      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 160, 0);
     }
 
-    // 阶段指示器 — 多阶段关卡显示
+    // 阶段指示器
     if (level.stages && level.stages.length > 1) {
       const stageLabel = this.createLabel(
         this.playView,
         'StageHint',
-        `阶段: ${level.stages.length} 步`,
+        `阶段 1/${level.stages.length}`,
         13,
         new Color(100, 200, 255),
       );
-      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 80, DESIGN_HEIGHT / 2 - 130, 0);
+      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 160, 0);
     }
 
-    const pauseBtn = this.createButton(this.playView, 'PauseBtn', '⏸ 暂停', 100, 44, () => this.showPause());
-    pauseBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 40, 0);
-
-    // 撤销按钮
-    this.undoButton = this.createButton(this.playView, 'UndoBtn', `↩ 撤销 (${this.MAX_UNDOS})`, 120, 44, () => this.performUndo());
-    this.undoButton.setPosition(-150, -DESIGN_HEIGHT / 2 + 40, 0);
+    // === 底部操作区 (y: 0-120) ===
+    // 撤销按钮 — 左下
+    this.undoButton = this.createButton(this.playView, 'UndoBtn', `↩ 撤销 (${this.MAX_UNDOS})`, 110, 40, () => this.performUndo());
+    this.undoButton.setPosition(-200, -DESIGN_HEIGHT / 2 + 40, 0);
     const undoGfx = this.undoButton.getComponent(Graphics);
     if (undoGfx) {
-      undoGfx.fillColor = new Color(100, 100, 120);
-      undoGfx.roundRect(-60, -22, 120, 44, 22);
+      undoGfx.fillColor = new Color(80, 85, 95);
+      undoGfx.roundRect(-55, -20, 110, 40, 20);
       undoGfx.fill();
     }
 
-    const finishBtn = this.createButton(this.playView, 'FinishBtn', '完成修复', 200, 50, () => this.finishLevel());
-    finishBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 100, 0);
+    // 完成按钮 — 中下
+    const finishBtn = this.createButton(this.playView, 'FinishBtn', '完成修复', 160, 44, () => this.finishLevel());
+    finishBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 40, 0);
     const finishGfx = finishBtn.getComponent(Graphics);
     if (finishGfx) {
       finishGfx.fillColor = new Color(16, 185, 129);
-      finishGfx.roundRect(-100, -25, 200, 50, 25);
+      finishGfx.roundRect(-80, -22, 160, 44, 22);
       finishGfx.fill();
     }
 
@@ -899,7 +922,7 @@ export class GameApp extends Component {
       this.coverageBar.clear();
       const pct = Math.min(1, coverage);
       this.coverageBar.fillColor = new Color(16, 185, 129);
-      this.coverageBar.roundRect(-280, DESIGN_HEIGHT / 2 - 85, 560 * pct, 24, 12);
+      this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 115, 600 * pct, 20, 10);
       this.coverageBar.fill();
     }
     if (this.coverageLabel) {
@@ -1021,8 +1044,8 @@ export class GameApp extends Component {
   }
 
   /**
-   * 评分逻辑：与 domain/scoring.ts 中的 scoreLevel 保持一致，
-   * 使用真实的游戏状态数据而非 LevelRunner 的空覆盖率。
+   * 评分逻辑：与 domain/scoring.ts 保持一致，
+   * 使用真实的游戏状态数据，错误率直接限制最高星数。
    */
   private scoreLevelResult(input: {
     level: LevelConfig;
@@ -1046,21 +1069,43 @@ export class GameApp extends Component {
       };
     }
 
+    // 错误率计算
+    const maxAllowedMistakes = level.maxMistakesForFiveStars;
+    const mistakeRatio = maxAllowedMistakes > 0
+      ? mistakes / maxAllowedMistakes
+      : mistakes > 0 ? 999 : 0;
+
     let stars = 1;
+
+    // 3星条件：时间控制在限制内 且 错误不超过允许值的2倍
     const timeOk = elapsedSeconds <= level.timeLimitSeconds;
-    const mistakesOk = mistakes <= level.maxMistakesForFiveStars + 2;
-    if (timeOk || mistakesOk) stars = 3;
+    const mistakesOkFor3 = mistakes <= maxAllowedMistakes * 2 + 2;
+    if (timeOk && mistakesOkFor3) {
+      stars = 3;
+    }
 
-    const fastEnough = elapsedSeconds <= level.timeLimitSeconds * 0.75;
-    const fewMistakes = mistakes <= level.maxMistakesForFiveStars;
-    if (fastEnough && fewMistakes) stars = 4;
+    // 4星条件：快速完成 且 错误不超过允许值
+    if (mistakeRatio > 1.5) {
+      stars = Math.min(stars, 3);
+    } else {
+      const fastEnough = elapsedSeconds <= level.timeLimitSeconds * 0.75;
+      const fewMistakes = mistakes <= maxAllowedMistakes;
+      if (fastEnough && fewMistakes) {
+        stars = 4;
+      }
+    }
 
-    const veryFast = elapsedSeconds <= level.timeLimitSeconds * 0.6;
-    const veryFewMistakes = level.maxMistakesForFiveStars <= 0
-      ? mistakes === 0
-      : mistakes <= level.maxMistakesForFiveStars - 1;
-    const hasCombo = longestCombo >= 5;
-    if (veryFast && veryFewMistakes && hasCombo) stars = 5;
+    // 5星条件：极快完成 且 错误极少 且 有连击
+    if (mistakeRatio > 1.0) {
+      stars = Math.min(stars, 4);
+    } else {
+      const veryFast = elapsedSeconds <= level.timeLimitSeconds * 0.6;
+      const veryFewMistakes = mistakes <= maxAllowedMistakes;
+      const hasCombo = longestCombo >= 5;
+      if (veryFast && veryFewMistakes && hasCombo) {
+        stars = 5;
+      }
+    }
 
     return {
       levelId: level.id,
