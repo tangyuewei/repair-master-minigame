@@ -320,7 +320,7 @@ export class GameApp extends Component {
     const gapX = 20;
     const gapY = 20;
     const startX = -((cols * cardW + (cols - 1) * gapX) / 2) + cardW / 2;
-    const startY = 240;
+    const startY = 200;
 
     // 前20关（不含隐藏第21关）
     const visibleLevels = levelConfigs.filter((l) => l.id !== 'level.21');
