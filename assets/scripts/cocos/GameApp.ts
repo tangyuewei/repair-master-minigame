@@ -313,6 +313,7 @@ export class GameApp extends Component {
   }
 
   private menuPage = 0; // 当前页码
+  private lockInfoPopup: Node | null = null; // 解锁信息弹窗
 
   private buildMenuUI(): void {
     const progress = this.context.loadProgress();
@@ -381,33 +382,33 @@ export class GameApp extends Component {
     });
 
     // === 翻页导航 ===
-    const pageLabel = this.createLabel(this.menuView, 'PageLabel', `第 ${this.menuPage + 1} / ${totalPages} 章`, 24, new Color(80, 90, 100));
-    pageLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 120, 0);
+    const pageLabel = this.createLabel(this.menuView, 'PageLabel', `${this.menuPage + 1} / ${totalPages}`, 26, new Color(80, 90, 100));
+    pageLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 80, 0);
 
     if (this.menuPage > 0) {
-      const prevBtn = this.createButton(this.menuView, 'PrevBtn', '← 上一页', 180, 50, () => {
+      const prevBtn = this.createButton(this.menuView, 'PrevBtn', '← 上一页', 180, 56, () => {
         this.menuPage--;
         this.showMenu();
       });
-      prevBtn.setPosition(-140, -DESIGN_HEIGHT / 2 + 60, 0);
+      prevBtn.setPosition(-150, -DESIGN_HEIGHT / 2 + 120, 0);
       const prevGfx = prevBtn.getComponent(Graphics);
       if (prevGfx) {
         prevGfx.fillColor = new Color(60, 68, 75);
-        prevGfx.roundRect(-90, -25, 180, 50, 25);
+        prevGfx.roundRect(-90, -28, 180, 56, 28);
         prevGfx.fill();
       }
     }
 
     if (this.menuPage < totalPages - 1) {
-      const nextBtn = this.createButton(this.menuView, 'NextBtn', '下一页 →', 180, 50, () => {
+      const nextBtn = this.createButton(this.menuView, 'NextBtn', '下一页 →', 180, 56, () => {
         this.menuPage++;
         this.showMenu();
       });
-      nextBtn.setPosition(140, -DESIGN_HEIGHT / 2 + 60, 0);
+      nextBtn.setPosition(150, -DESIGN_HEIGHT / 2 + 120, 0);
       const nextGfx = nextBtn.getComponent(Graphics);
       if (nextGfx) {
         nextGfx.fillColor = new Color(16, 185, 129);
-        nextGfx.roundRect(-90, -25, 180, 50, 25);
+        nextGfx.roundRect(-90, -28, 180, 56, 28);
         nextGfx.fill();
       }
     }
@@ -486,8 +487,12 @@ export class GameApp extends Component {
     } else if (!unlocked) {
       const lockLabel = this.createLabel(card, 'Lock', '🔒', 32, new Color(255, 255, 255, 180));
       lockLabel.node.setPosition(0, -20, 0);
-      const reqLabel = this.createLabel(card, 'Req', getUnlockDescription(level), 18, new Color(255, 255, 255, 160));
+      const reqLabel = this.createLabel(card, 'Req', '未解锁', 18, new Color(255, 255, 255, 160));
       reqLabel.node.setPosition(0, halfH - 35, 0);
+      // 点击显示解锁详情
+      card.on(Node.EventType.TOUCH_END, () => {
+        this.showLockInfoPopup(level);
+      });
     }
 
     // 新机制提示
@@ -575,6 +580,62 @@ export class GameApp extends Component {
     }
 
     return card;
+  }
+
+  /**
+   * 显示解锁信息弹窗 — 点击未解锁卡片时弹出
+   */
+  private showLockInfoPopup(level: LevelConfig): void {
+    // 先关闭旧弹窗
+    if (this.lockInfoPopup) {
+      this.lockInfoPopup.destroy();
+      this.lockInfoPopup = null;
+    }
+
+    const popup = new Node('LockInfoPopup');
+    popup.setParent(this.menuView);
+    popup.layer = UI_2D_LAYER;
+    const popupUT = popup.addComponent(UITransform);
+    popupUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+    popup.setPosition(0, 0, 0);
+
+    // 半透明遮罩
+    const overlay = popup.addComponent(Graphics);
+    overlay.fillColor = new Color(0, 0, 0, 160);
+    overlay.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
+    overlay.fill();
+
+    // 弹窗面板
+    const panelW = 400;
+    const panelH = 200;
+    const panel = this.createGraphics(popup, 'Panel');
+    panel.fillColor = new Color(40, 48, 55);
+    panel.roundRect(-panelW / 2, -panelH / 2, panelW, panelH, 20);
+    panel.fill();
+
+    // 标题
+    const titleLabel = this.createLabel(popup, 'Title', '🔒 未解锁', 28, new Color(255, 255, 255));
+    titleLabel.node.setPosition(0, panelH / 2 - 35, 0);
+
+    // 解锁条件
+    const reqText = getUnlockDescription(level);
+    const reqLabel = this.createLabel(popup, 'Req', reqText, 22, new Color(180, 200, 255));
+    reqLabel.node.setPosition(0, 0, 0);
+
+    // 关闭按钮
+    const closeBtn = this.createButton(popup, 'CloseBtn', '知道了', 160, 44, () => {
+      popup.destroy();
+      this.lockInfoPopup = null;
+    });
+    closeBtn.setPosition(0, -panelH / 2 + 35, 0);
+    const closeGfx = closeBtn.getComponent(Graphics);
+    if (closeGfx) {
+      closeGfx.fillColor = new Color(60, 68, 75);
+      closeGfx.roundRect(-80, -22, 160, 44, 22);
+      closeGfx.fill();
+    }
+
+    this.lockInfoPopup = popup;
   }
 
   // ==================== Play View ====================
