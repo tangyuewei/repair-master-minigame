@@ -705,7 +705,7 @@ export class GameApp extends Component {
     boardNode.layer = UI_2D_LAYER;
     const boardUT = boardNode.addComponent(UITransform);
     boardUT.setContentSize(BOARD_SIZE, BOARD_SIZE);
-    boardNode.setPosition(0, 60, 0);
+    boardNode.setPosition(0, 30, 0);
 
     this.scratchBoard = boardNode.addComponent(ScratchBoard);
     this.scratchBoard.setup(
