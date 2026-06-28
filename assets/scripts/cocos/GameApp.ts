@@ -616,12 +616,11 @@ export class GameApp extends Component {
     const titleLabel = this.createLabel(popup, 'Title', '🔒 未解锁', 28, new Color(255, 255, 255));
     titleLabel.node.setPosition(0, panelH / 2 - 40, 0);
 
-    // 解锁条件 — 分多行手动渲染，避免 Overflow.RESIZE_HEIGHT 兼容性问题
+    // 解锁条件 — 分多行显示
     const reqText = getUnlockDescription(level);
-    // 按标点符号拆分，每行显示一段
     const lines = this.splitUnlockText(reqText);
-    const lineGap = 34;
-    const startY = 30;
+    const lineGap = 36;
+    const startY = 10 + (lines.length - 1) * lineGap / 2;
 
     lines.forEach((line, i) => {
       const lineLabel = this.createLabel(popup, `ReqLine${i}`, line, 20, new Color(180, 200, 255));

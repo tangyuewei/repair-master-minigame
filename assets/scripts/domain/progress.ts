@@ -122,7 +122,11 @@ export function getUnlockDescription(level: LevelConfig): string {
 
   const parts: string[] = [];
   if (req.levelIds.length > 0) {
-    const levelList = req.levelIds.map((id) => id.replace('level.', 'Lv')).join('、');
+    // 超过5个关卡时，使用范围简写（如 Lv1-Lv19）
+    const levelNums = req.levelIds.map((id) => parseInt(id.replace('level.', ''), 10)).sort((a, b) => a - b);
+    const levelList = levelNums.length > 5
+      ? `Lv${levelNums[0]}-Lv${levelNums[levelNums.length - 1]}`
+      : levelNums.map((n) => `Lv${n}`).join('、');
     parts.push(`${levelList}均≥${req.minStarsPerLevel}★`);
   }
   if (req.minTotalStars) {
