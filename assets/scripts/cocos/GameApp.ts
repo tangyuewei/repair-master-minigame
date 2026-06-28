@@ -315,12 +315,12 @@ export class GameApp extends Component {
     // 每页6关，2列×3行
     const LEVELS_PER_PAGE = 6;
     const cols = 2;
-    const cardW = 300;
-    const cardH = 240;
+    const cardW = 320;
+    const cardH = 260;
     const gapX = 20;
     const gapY = 20;
     const startX = -((cols * cardW + (cols - 1) * gapX) / 2) + cardW / 2;
-    const startY = 220;
+    const startY = 240;
 
     // 前20关（不含隐藏第21关）
     const visibleLevels = levelConfigs.filter((l) => l.id !== 'level.21');
@@ -334,20 +334,20 @@ export class GameApp extends Component {
     // === 顶部标题栏 ===
     const titleBar = this.createGraphics(this.menuView, 'TitleBar');
     titleBar.fillColor = new Color(16, 185, 129);
-    titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 120, DESIGN_WIDTH, 120);
+    titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 160, DESIGN_WIDTH, 160);
     titleBar.fill();
 
-    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 48, new Color(255, 255, 255));
-    titleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 60, 0);
+    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 60, new Color(255, 255, 255));
+    titleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 80, 0);
 
-    // 右上角设置按钮
-    this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 50, DESIGN_HEIGHT / 2 - 60, () => this.showSettings());
-    // 左上角图鉴按钮
-    this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 50, DESIGN_HEIGHT / 2 - 60, () => this.showCollection());
+    // 右上角设置按钮（增大）
+    this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 60, DESIGN_HEIGHT / 2 - 80, () => this.showSettings());
+    // 左上角图鉴按钮（增大）
+    this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
 
     // 星数显示
-    const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 30, new Color(245, 158, 11));
-    starsLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 150, 0);
+    const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 36, new Color(245, 158, 11));
+    starsLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 190, 0);
 
     // === 关卡卡片（当前页） ===
     const pageStart = this.menuPage * LEVELS_PER_PAGE;
@@ -376,33 +376,33 @@ export class GameApp extends Component {
     });
 
     // === 翻页导航 ===
-    const pageLabel = this.createLabel(this.menuView, 'PageLabel', `${this.menuPage + 1} / ${totalPages}`, 32, new Color(80, 90, 100));
-    pageLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 120, 0);
+    const pageLabel = this.createLabel(this.menuView, 'PageLabel', `${this.menuPage + 1} / ${totalPages}`, 40, new Color(80, 90, 100));
+    pageLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 100, 0);
 
     if (this.menuPage > 0) {
-      const prevBtn = this.createButton(this.menuView, 'PrevBtn', '← 上一页', 180, 56, () => {
+      const prevBtn = this.createButton(this.menuView, 'PrevBtn', '← 上一页', 220, 64, () => {
         this.menuPage--;
         this.showMenu();
       });
-      prevBtn.setPosition(-150, -DESIGN_HEIGHT / 2 + 120, 0);
+      prevBtn.setPosition(-170, -DESIGN_HEIGHT / 2 + 100, 0);
       const prevGfx = prevBtn.getComponent(Graphics);
       if (prevGfx) {
         prevGfx.fillColor = new Color(60, 68, 75);
-        prevGfx.roundRect(-90, -28, 180, 56, 28);
+        prevGfx.roundRect(-110, -32, 220, 64, 32);
         prevGfx.fill();
       }
     }
 
     if (this.menuPage < totalPages - 1) {
-      const nextBtn = this.createButton(this.menuView, 'NextBtn', '下一页 →', 180, 56, () => {
+      const nextBtn = this.createButton(this.menuView, 'NextBtn', '下一页 →', 220, 64, () => {
         this.menuPage++;
         this.showMenu();
       });
-      nextBtn.setPosition(150, -DESIGN_HEIGHT / 2 + 120, 0);
+      nextBtn.setPosition(170, -DESIGN_HEIGHT / 2 + 100, 0);
       const nextGfx = nextBtn.getComponent(Graphics);
       if (nextGfx) {
         nextGfx.fillColor = new Color(16, 185, 129);
-        nextGfx.roundRect(-90, -28, 180, 56, 28);
+        nextGfx.roundRect(-110, -32, 220, 64, 32);
         nextGfx.fill();
       }
     }
@@ -1972,7 +1972,7 @@ export class GameApp extends Component {
     gfx.roundRect(-w / 2, -h / 2, w, h, h / 2);
     gfx.fill();
 
-    const label = this.createLabel(node, 'Label', text, 18, new Color(255, 255, 255));
+    const label = this.createLabel(node, 'Label', text, 26, new Color(255, 255, 255));
     label.node.setPosition(0, 0, 0);
 
     node.on(Node.EventType.TOUCH_END, onClick);
@@ -1984,15 +1984,15 @@ export class GameApp extends Component {
     node.setParent(parent);
     node.layer = UI_2D_LAYER;
     const ut = node.addComponent(UITransform);
-    ut.setContentSize(60, 60);
+    ut.setContentSize(80, 80);
     node.setPosition(x, y, 0);
 
     const gfx = node.addComponent(Graphics);
     gfx.fillColor = new Color(255, 255, 255, 60);
-    gfx.roundRect(-30, -30, 60, 60, 30);
+    gfx.roundRect(-40, -40, 80, 80, 40);
     gfx.fill();
 
-    const label = this.createLabel(node, 'Icon', icon, 28, new Color(255, 255, 255));
+    const label = this.createLabel(node, 'Icon', icon, 40, new Color(255, 255, 255));
     label.node.setPosition(0, 0, 0);
 
     node.on(Node.EventType.TOUCH_END, onClick);
