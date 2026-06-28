@@ -859,62 +859,49 @@ export class GameApp extends Component {
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
-    // === 顶部区域 (y: 565-640) ===
+    // === 顶部区域 ===
+    // 深色背景条 (y: 540-640, 高度100px)
     const topBar = this.createGraphics(this.playView, 'TopBar');
     topBar.fillColor = new Color(40, 48, 55);
-    topBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 75, DESIGN_WIDTH, 75);
+    topBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 100, DESIGN_WIDTH, 100);
     topBar.fill();
 
-    // 关卡标题 — 居中顶部（加粗放大0.2倍）
-    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 34, new Color(255, 255, 255));
-    levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 30, 0);
+    // 计时器 — 左侧
+    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 40, new Color(255, 200, 100));
+    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 100, DESIGN_HEIGHT / 2 - 50, 0);
 
-    // 计时器 — 左上（放大2倍）
-    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 60, new Color(255, 200, 100));
-    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 90, DESIGN_HEIGHT / 2 - 30, 0);
+    // 关卡标题 — 居中
+    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 30, new Color(255, 255, 255));
+    levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 50, 0);
 
-    // 连击 — 右上角（暂停按钮左侧，避免重叠）
-    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 48, new Color(100, 255, 150));
-    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 120, DESIGN_HEIGHT / 2 - 30, 0);
+    // 连击 — 右侧（暂停按钮左边）
+    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 36, new Color(100, 255, 150));
+    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 180, DESIGN_HEIGHT / 2 - 50, 0);
 
-    // 暂停按钮 — 右上角（下移，避免被屏幕边缘裁剪）
-    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 50, DESIGN_HEIGHT / 2 - 50, () => this.showPause());
+    // 暂停按钮 — 右上角
+    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 50, () => this.showPause());
 
-    // 进度条 — 放大2倍，放在关卡标题下方
+    // === 进度条区域 ===
+    const progressBarBg = this.createGraphics(this.playView, 'ProgressBg');
+    progressBarBg.fillColor = new Color(50, 58, 65);
+    progressBarBg.roundRect(-300, DESIGN_HEIGHT / 2 - 130, 600, 30, 15);
+    progressBarBg.fill();
+
+    this.coverageBar = this.createGraphics(this.playView, 'ProgressBar');
+    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 28, new Color(255, 255, 255));
+    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 115, 0);
+
     const targetLabel = this.createLabel(
       this.playView,
       'TargetLabel',
       `目标: ${Math.round(level.targetCoverage * 100)}%`,
-      24,
+      20,
       new Color(150, 160, 170),
     );
-    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 90, 0);
-
-    const progressBarBg = this.createGraphics(this.playView, 'ProgressBg');
-    progressBarBg.fillColor = new Color(50, 58, 65);
-    progressBarBg.roundRect(-300, DESIGN_HEIGHT / 2 - 120, 600, 40, 20);
-    progressBarBg.fill();
-
-    this.coverageBar = this.createGraphics(this.playView, 'ProgressBar');
-    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 40, new Color(255, 255, 255));
-    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 100, 0);
+    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 155, 0);
 
     // === 游戏板 (y: ~150-520, 居中) ===
     // ScratchBoard position is set below at y=60
-
-    // === 当前工具指示器 — 多阶段关卡显示当前可用工具 ===
-    if (level.stages && level.stages.length > 1) {
-      const currentToolType = level.stages[0].allowedTools[0];
-      const tool = toolConfigs.find(t => t.type === currentToolType);
-      const activeToolIndicator = this.createLabel(
-        this.playView,
-        'ActiveToolIndicator',
-        `${TOOL_ICONS[currentToolType]} 使用: ${tool?.displayName ?? currentToolType}`,
-        16,
-        new Color(16, 185, 129),
-      );
-      activeToolIndicator.node.setPosition(0, DESIGN_HEIGHT / 2 - 140, 0);
-    }
 
     // 机制提示 — 字体放大
     if (level.themeRule?.mechanicHint) {
@@ -925,7 +912,7 @@ export class GameApp extends Component {
         24,
         new Color(200, 180, 100),
       );
-      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 160, 0);
+      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 185, 0);
     }
 
     // 阶段指示器
@@ -937,7 +924,7 @@ export class GameApp extends Component {
         22,
         new Color(100, 200, 255),
       );
-      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 160, 0);
+      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 185, 0);
     }
 
     // === 底部操作区 (y: 0-120) ===
@@ -1064,7 +1051,7 @@ export class GameApp extends Component {
                        coverage >= 0.25 ? new Color(249, 115, 22) :   // 25%+=橙色
                        new Color(100, 116, 139);                       // 初始=灰色
       this.coverageBar.fillColor = barColor;
-      this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 100, 600 * pct, 40, 20);
+      this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 130, 600 * pct, 30, 15);
       this.coverageBar.fill();
     }
     if (this.coverageLabel) {
