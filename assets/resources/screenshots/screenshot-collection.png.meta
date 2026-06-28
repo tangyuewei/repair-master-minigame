@@ -1,14 +1,22 @@
 {
-  "ver": "1.1.0",
+  "ver": "1.0.22",
   "importer": "texture",
   "imported": true,
   "uuid": "5e57d24e-5be0-4435-b2e2-8dde62da8d4a",
-  "files": [],
+  "files": [
+    ".json"
+  ],
   "subMetas": {},
   "userData": {
     "wrapMode": "clamp",
     "premultiplyAlpha": true,
     "flipVertical": false,
-    "preset": "default"
+    "preset": "default",
+    "wrapModeS": "repeat",
+    "wrapModeT": "repeat",
+    "minfilter": "linear",
+    "magfilter": "linear",
+    "mipfilter": "none",
+    "anisotropy": 0
   }
 }
