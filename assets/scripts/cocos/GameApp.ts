@@ -80,6 +80,7 @@ export class GameApp extends Component {
   private lastResult: LevelResult | null = null;
   private doubledStars = false;
   private pauseStartTime = 0; // 暂停开始时间
+  private lastCoverageMilestone = 0; // 已触发的覆盖率里程碑
 
   private themeTextures = new Map<string, SpriteFrame>();
   private texturesLoaded = false;
@@ -552,6 +553,7 @@ export class GameApp extends Component {
     this.longestCombo = 0;
     this.currentCombo = 0;
     this._lastComboFlash = 0;
+    this.lastCoverageMilestone = 0;
     this.doubledStars = false;
     this.undoStack = [];
     this.undoCount = 0;
@@ -746,9 +748,9 @@ export class GameApp extends Component {
     this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 24, new Color(255, 200, 100));
     this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 55, DESIGN_HEIGHT / 2 - 20, 0);
 
-    // 连击 — 右上（远离暂停按钮）
+    // 连击 — 左上角计时器下方（避免与暂停按钮重叠）
     this.comboLabel = this.createLabel(this.playView, 'Combo', '', 18, new Color(100, 255, 150));
-    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 100, DESIGN_HEIGHT / 2 - 20, 0);
+    this.comboLabel.node.setPosition(-DESIGN_WIDTH / 2 + 55, DESIGN_HEIGHT / 2 - 55, 0);
 
     // 暂停按钮 — 右上角
     const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 35, DESIGN_HEIGHT / 2 - 15, () => this.showPause());
@@ -882,9 +884,12 @@ export class GameApp extends Component {
       const nameLabel = this.createLabel(btn, 'Name', tool.displayName, 10, new Color(255, 255, 255, 200));
       nameLabel.node.setPosition(0, -12, 0);
 
-      // 显示工具效果半径 — 让玩家直观看到差异
+      // 显示工具效果半径和特性 — 让玩家直观看到差异
       const effectiveRadius = Math.round(tool.brushRadius * tool.erasePower * 1000);
-      const effectLabel = this.createLabel(btn, 'Effect', `半径${effectiveRadius}`, 9, new Color(180, 220, 200));
+      const toolTag = tool.type === 'scraper' ? '精准' :
+                      tool.type === 'brush' ? '适中' :
+                      tool.type === 'sponge' ? '大面积' : '超大';
+      const effectLabel = this.createLabel(btn, 'Effect', `${toolTag} ${effectiveRadius}`, 9, new Color(180, 220, 200));
       effectLabel.node.setPosition(0, -30, 0);
 
       btn.on(Node.EventType.TOUCH_END, () => {
@@ -927,12 +932,34 @@ export class GameApp extends Component {
     if (this.coverageBar) {
       this.coverageBar.clear();
       const pct = Math.min(1, coverage);
-      this.coverageBar.fillColor = new Color(16, 185, 129);
+      // 进度条颜色随状态变化
+      const barColor = coverage >= 1.0 ? new Color(16, 185, 129) :    // 完成=绿色
+                       coverage >= 0.75 ? new Color(34, 197, 94) :    // 75%+=亮绿
+                       coverage >= 0.50 ? new Color(234, 179, 8) :    // 50%+=黄色
+                       coverage >= 0.25 ? new Color(249, 115, 22) :   // 25%+=橙色
+                       new Color(100, 116, 139);                       // 初始=灰色
+      this.coverageBar.fillColor = barColor;
       this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 115, 600 * pct, 20, 10);
       this.coverageBar.fill();
     }
     if (this.coverageLabel) {
       this.coverageLabel.string = `${Math.round(coverage * 100)}%`;
+    }
+
+    // 覆盖率里程碑提示
+    const milestonePct = Math.floor(coverage * 100);
+    if (milestonePct >= 25 && this.lastCoverageMilestone < 25) {
+      this.lastCoverageMilestone = 25;
+      this.showMilestoneToast('💪 25% 完成！继续加油');
+    } else if (milestonePct >= 50 && this.lastCoverageMilestone < 50) {
+      this.lastCoverageMilestone = 50;
+      this.showMilestoneToast('🔥 一半完成了！过半了！');
+    } else if (milestonePct >= 75 && this.lastCoverageMilestone < 75) {
+      this.lastCoverageMilestone = 75;
+      this.showMilestoneToast('⚡ 75%！即将完成！');
+    } else if (milestonePct >= 90 && this.lastCoverageMilestone < 90) {
+      this.lastCoverageMilestone = 90;
+      this.showMilestoneToast('🎯 90%！最后冲刺！');
     }
 
     const level = levelConfigs[this.currentLevelIndex];
@@ -985,9 +1012,41 @@ export class GameApp extends Component {
   private comboFlashNode: Node | null = null;
   private comboFlashLabel: Label | null = null;
 
+  /**
+   * 覆盖率里程碑提示 — 在画板中央短暂显示文字
+   */
+  private showMilestoneToast(text: string): void {
+    // 清理旧的toast
+    this.playView.getChildByName('MilestoneToast')?.destroy();
+
+    const toast = new Node('MilestoneToast');
+    toast.setParent(this.playView);
+    toast.layer = UI_2D_LAYER;
+    const toastUT = toast.addComponent(UITransform);
+    toastUT.setContentSize(DESIGN_WIDTH, 200);
+    toast.setPosition(0, 80, 0);
+
+    // 半透明背景条
+    const bg = toast.addComponent(Graphics);
+    bg.fillColor = new Color(0, 0, 0, 100);
+    bg.roundRect(-180, -30, 360, 60, 30);
+    bg.fill();
+
+    const label = this.createLabel(toast, 'ToastText', text, 24, new Color(255, 255, 255));
+    label.node.setPosition(0, 0, 0);
+
+    // 1.5秒后自动清理
+    this.scheduleOnce(() => {
+      toast.destroy();
+    }, 1.5);
+  }
+
   private onCombo(combo: number): void {
     this.currentCombo = combo;
-    this.longestCombo = Math.max(this.longestCombo, combo);
+    // 只更新最长连击记录，不做连击累加
+    if (combo > this.longestCombo) {
+      this.longestCombo = combo;
+    }
 
     if (this.comboLabel) {
       if (combo >= 3) {
@@ -1276,7 +1335,28 @@ export class GameApp extends Component {
       starsGfx.fillColor = i < result.stars
         ? new Color(245, 158, 11)
         : new Color(70, 75, 80);
-      this.drawStar(starsGfx, x, 280, starSize / 2);
+      // 已获得的星星更大
+      const r = i < result.stars ? starSize / 2 + 3 : starSize / 2;
+      this.drawStar(starsGfx, x, 280, r);
+    }
+
+    // 表现评语 — 根据星级给出评语
+    if (result.completed && result.stars > 0) {
+      const comments: Record<number, string> = {
+        1: '😅 勉强完成，继续加油',
+        2: '🙂 不错，还有提升空间',
+        3: '😊 干得漂亮！',
+        4: '🤩 技术精湛！',
+        5: '🏆 大师级修复！完美！',
+      };
+      const commentLabel = this.createLabel(
+        this.resultView,
+        'PerformanceComment',
+        comments[result.stars] ?? '',
+        18,
+        new Color(245, 158, 11),
+      );
+      commentLabel.node.setPosition(0, 220, 0);
     }
 
     const statsY = 190;

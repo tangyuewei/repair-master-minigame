@@ -16,6 +16,14 @@ import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig, ScratchZone 
 
 const { ccclass } = _decorator;
 
+/** 撤销快照 — 保存视觉网格和覆盖率状态 */
+interface UndoSnapshot {
+  readonly visualGrid: Uint8Array;
+  readonly stainColors: Uint8Array[];
+  readonly coverage: number;
+  readonly dirtyCells: ReadonlySet<number>; // 被此次刮擦影响的格子索引
+}
+
 const MASK_CELLS = 96; // 域逻辑精度：96x96
 const VISUAL_GRID = 54; // 视觉渲染精度：54x54（每格约 11px，2916 格，兼具精细度与性能）
 const UI_2D_LAYER = 1 << 25;
@@ -64,6 +72,9 @@ export class ScratchBoard extends Component {
   private availableTools: ToolConfig[] = [];
   private currentTool!: ToolConfig;
   private currentCombo = 0;
+  private lastScratchTimestamp = 0;
+  private readonly COMBO_TIME_WINDOW_MS = 2000; // 连击时间窗口：2秒
+  private readonly MIN_CELLS_FOR_COMBO = 5; // 最小连击面积：5个格子(从3提高到5)
   private isTouching = false;
   private lastTouchPos: { x: number; y: number } | null = null;
   private callbacks: ScratchBoardCallbacks | null = null;
@@ -87,6 +98,10 @@ export class ScratchBoard extends Component {
 
   // ---- 渲染缓存 ----
   private needFullRedraw = true;
+
+  // ---- 撤销系统 ----
+  private undoStack: UndoSnapshot[] = [];
+  private readonly MAX_UNDO_STACK = 10; // 最多保存10个撤销点
 
   setup(
     level: LevelConfig,
@@ -559,9 +574,20 @@ export class ScratchBoard extends Component {
     this.lastCursorPos = { x: nx, y: ny };
     this.updateToolCursor();
 
+    const now = Date.now();
+
+    // 检查连击时间窗口 — 超过2秒未刮擦,连击归零
+    if (now - this.lastScratchTimestamp > this.COMBO_TIME_WINDOW_MS) {
+      if (this.currentCombo > 0) {
+        this.currentCombo = 0;
+        this.callbacks?.onCombo(0);
+      }
+    }
+
     const isCorrectTool = this.level.allowedTools.includes(this.currentTool.type);
     if (!isCorrectTool) {
       this.currentCombo = 0;
+      this.lastScratchTimestamp = 0; // 重置时间窗口
       this.callbacks?.onMistake();
       this.callbacks?.onToolUse(this.currentTool.type, false);
       this.context?.vibrate(50);
@@ -577,6 +603,7 @@ export class ScratchBoard extends Component {
     // 区域错误检测 — 拒绝刮擦，不改变覆盖率
     if (result.zoneMistake) {
       this.currentCombo = 0;
+      this.lastScratchTimestamp = 0;
       this.callbacks?.onMistake();
       // 通知具体命中的错误区域
       if (result.hitForbiddenZones.length > 0) {
@@ -588,22 +615,36 @@ export class ScratchBoard extends Component {
       return;
     }
 
-    // 敏感区域警告（不允许刮擦，但不算错误 — 不重置连击）
+    // 敏感区域警告 — 允许刮擦但重置连击(警告性惩罚)
     if (result.hitSensitiveZones.length > 0) {
-      this.currentCombo = 0; // 敏感区域刮擦应重置连击（警告性惩罚）
+      this.currentCombo = 0;
+      this.lastScratchTimestamp = now; // 记录时间但重置连击
       this.callbacks?.onCombo(0);
       this.context?.vibrate(20);
       this.context?.playEffect('sfx-mistake', 0.3);
-      // 不更新覆盖率，不擦除视觉 — 警告性拒绝
+      // 保存撤销快照（敏感区域刮擦也应可撤销）
+      const affectedCells = this.collectAffectedCells(nx, ny, this.currentTool.brushRadius * this.currentTool.erasePower);
+      if (affectedCells.size > 0) {
+        this.saveUndoSnapshot(affectedCells);
+        this.eraseCells(affectedCells);
+      }
+      this.callbacks?.onCoverageUpdate(result.coverage);
+      this.callbacks?.onToolUse(this.currentTool.type, true);
       return;
     }
 
     if (result.changedCells > 0) {
-      // 连击判定：只有连续有效刮擦且有一定面积才计入连击
-      // 在54x54网格中，工具半径约2-5格，单次刮擦应覆盖多个格子
+      this.lastScratchTimestamp = now;
+
+      // 保存撤销快照（在视觉擦除之前）
+      const affectedCells = this.collectAffectedCells(nx, ny, this.currentTool.brushRadius * this.currentTool.erasePower);
+      if (affectedCells.size > 0) {
+        this.saveUndoSnapshot(affectedCells);
+      }
+
+      // 连击判定: 连续有效刮擦 + 有足够面积 + 在时间窗口内
       // changedCells 过少说明只是蹭到边缘或手抖，不计入连击
-      const minCellsForCombo = 3; // 至少覆盖3个新格子才算有效连击
-      if (result.changedCells >= minCellsForCombo) {
+      if (result.changedCells >= this.MIN_CELLS_FOR_COMBO) {
         this.currentCombo++;
         this.callbacks?.onCombo(this.currentCombo);
       }
@@ -614,7 +655,7 @@ export class ScratchBoard extends Component {
       this.context?.playEffect('sfx-scratch', 0.4);
 
       // 视觉擦除：标记视觉网格并重绘（使用 brushRadius * erasePower 确保视觉与覆盖率一致）
-      this.eraseAt(nx, ny, this.currentTool.brushRadius * this.currentTool.erasePower);
+      this.eraseCells(affectedCells);
     }
     // 注意：刮到已清理区域（changedCells === 0）不重置连击
     // 这是正常操作，不是错误 — 只有 mistakes 才会重置连击
@@ -623,10 +664,9 @@ export class ScratchBoard extends Component {
   }
 
   /**
-   * 视觉擦除：标记视觉网格中的受影响格子为 clean，重绘污渍层
+   * 收集指定区域影响的格子索引（不执行擦除，仅收集）
    */
-  private eraseAt(nx: number, ny: number, radius: number): void {
-    // 将画笔圆形映射到视觉网格
+  private collectAffectedCells(nx: number, ny: number, radius: number): ReadonlySet<number> {
     const centerGX = nx * VISUAL_GRID;
     const centerGY = ny * VISUAL_GRID;
     const radiusG = Math.max(1, Math.ceil(radius * VISUAL_GRID));
@@ -636,25 +676,60 @@ export class ScratchBoard extends Component {
     const minGY = Math.max(0, Math.floor(centerGY - radiusG));
     const maxGY = Math.min(VISUAL_GRID - 1, Math.ceil(centerGY + radiusG));
 
-    let anyChange = false;
+    const affected = new Set<number>();
 
     for (let gy = minGY; gy <= maxGY; gy++) {
       for (let gx = minGX; gx <= maxGX; gx++) {
         const dx = (gx - centerGX) / radiusG;
         const dy = (gy - centerGY) / radiusG;
-        if (dx * dx + dy * dy > 1) continue; // 圆形外，跳过
+        if (dx * dx + dy * dy > 1) continue;
 
         const idx = gy * VISUAL_GRID + gx;
         if (this.visualGrid[idx] === 1) {
-          this.visualGrid[idx] = 0;
-          anyChange = true;
+          affected.add(idx);
         }
       }
     }
 
-    // 有变化时立即重绘污渍层（露出底部 CleanLayer）
-    if (anyChange) {
-      this.redrawDirtyCells();
+    return affected;
+  }
+
+  /**
+   * 擦除指定的格子（由 collectAffectedCells 返回的索引集合）
+   */
+  private eraseCells(cells: ReadonlySet<number>): void {
+    if (cells.size === 0) return;
+
+    for (const idx of cells) {
+      this.visualGrid[idx] = 0;
+    }
+
+    this.redrawDirtyCells();
+  }
+
+  /**
+   * 保存撤销快照 — 深拷贝当前视觉网格和污渍颜色
+   */
+  private saveUndoSnapshot(dirtyCells: ReadonlySet<number>): void {
+    if (dirtyCells.size === 0) return;
+
+    const visualGridCopy = new Uint8Array(this.visualGrid);
+    const stainColorsCopy = this.stainColors.map(c => {
+      const copy = new Uint8Array(4);
+      copy.set(c);
+      return copy;
+    });
+
+    const snapshot: UndoSnapshot = {
+      visualGrid: visualGridCopy,
+      stainColors: stainColorsCopy,
+      coverage: this.coverage.coverageRatio,
+      dirtyCells,
+    };
+
+    this.undoStack.push(snapshot);
+    if (this.undoStack.length > this.MAX_UNDO_STACK) {
+      this.undoStack.shift();
     }
   }
 
@@ -663,9 +738,12 @@ export class ScratchBoard extends Component {
   switchTool(tool: ToolConfig): void {
     this.currentTool = tool;
     this.updateToolCursor();
-    // 切换工具时给一个震动反馈，让玩家感知到变化
-    this.context?.vibrate(tool.vibrationMs * 3); // 切换震动是正常使用的3倍
-    this.context?.playEffect(tool.soundAsset, 0.3);
+    // 切换工具时给一个明显的震动反馈 + 连击归零(切换工具打断连击节奏)
+    this.currentCombo = 0;
+    this.lastScratchTimestamp = 0;
+    this.callbacks?.onCombo(0);
+    this.context?.vibrate(tool.vibrationMs * 4); // 切换震动是正常使用的4倍
+    this.context?.playEffect(tool.soundAsset, 0.5);
   }
 
   getCoverage(): number {
@@ -675,6 +753,8 @@ export class ScratchBoard extends Component {
   reset(): void {
     this.coverage.reset();
     this.currentCombo = 0;
+    this.lastScratchTimestamp = 0;
+    this.undoStack = [];
     this.lastCursorPos = null;
 
     // 重建污渍网格
@@ -689,6 +769,20 @@ export class ScratchBoard extends Component {
   }
 
   undo(): boolean {
-    return false;
+    if (this.undoStack.length === 0) return false;
+
+    const snapshot = this.undoStack.pop()!;
+
+    // 恢复视觉网格
+    this.visualGrid = new Uint8Array(snapshot.visualGrid);
+    this.stainColors = snapshot.stainColors;
+
+    // 重绘污渍层
+    this.redrawDirtyCells();
+
+    // 同步回调通知（让GameApp更新撤销按钮UI）
+    this.callbacks?.onCoverageUpdate(snapshot.coverage);
+
+    return true;
   }
 }
