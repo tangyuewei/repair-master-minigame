@@ -1438,34 +1438,35 @@ export class GameApp extends Component {
     panel.roundRect(-320, -480, 640, 960, 20);
     panel.fill();
 
+    // 标题
     const titleLabel = this.createLabel(
       this.resultView,
       'ResultTitle',
       result.completed ? '修复完成!' : '修复失败',
-      36,
+      52,
       result.completed ? new Color(16, 185, 129) : new Color(239, 68, 68),
     );
-    titleLabel.node.setPosition(0, 400, 0);
+    titleLabel.node.setPosition(0, 420, 0);
 
     const level = levelConfigs[this.currentLevelIndex];
-    const levelLabel = this.createLabel(this.resultView, 'LevelName', level.scenarioName ?? level.title, 28, new Color(220, 230, 240));
-    levelLabel.node.setPosition(0, 350, 0);
+    const levelLabel = this.createLabel(this.resultView, 'LevelName', level.scenarioName ?? level.title, 36, new Color(220, 230, 240));
+    levelLabel.node.setPosition(0, 365, 0);
 
+    // 星星 — 放大2倍
     const starsGfx = this.createGraphics(this.resultView, 'StarsGfx');
-    const starSize = 50;
-    const starGap = 15;
+    const starSize = 80;
+    const starGap = 20;
     const starTotal = 5 * starSize + 4 * starGap;
     for (let i = 0; i < 5; i++) {
       const x = -starTotal / 2 + i * (starSize + starGap) + starSize / 2;
       starsGfx.fillColor = i < result.stars
         ? new Color(245, 158, 11)
         : new Color(70, 75, 80);
-      // 已获得的星星更大
-      const r = i < result.stars ? starSize / 2 + 3 : starSize / 2;
-      this.drawStar(starsGfx, x, 280, r);
+      const r = i < result.stars ? starSize / 2 + 5 : starSize / 2;
+      this.drawStar(starsGfx, x, 270, r);
     }
 
-    // 表现评语 — 根据星级给出评语
+    // 表现评语
     if (result.completed && result.stars > 0) {
       const comments: Record<number, string> = {
         1: '😅 勉强完成，继续加油',
@@ -1478,14 +1479,15 @@ export class GameApp extends Component {
         this.resultView,
         'PerformanceComment',
         comments[result.stars] ?? '',
-        18,
+        32,
         new Color(245, 158, 11),
       );
-      commentLabel.node.setPosition(0, 220, 0);
+      commentLabel.node.setPosition(0, 190, 0);
     }
 
-    const statsY = 190;
-    const lineHeight = 45;
+    // 统计数据 — 字体放大2倍
+    const statsY = 120;
+    const lineHeight = 60;
     const stats = [
       ['覆盖率', `${Math.round(result.coverage * 100)}%`],
       ['通关时间', `${result.elapsedSeconds}秒`],
@@ -1495,14 +1497,14 @@ export class GameApp extends Component {
 
     stats.forEach((stat, index) => {
       const y = statsY - index * lineHeight;
-      const keyLabel = this.createLabel(this.resultView, `StatKey${index}`, stat[0], 18, new Color(160, 170, 180));
+      const keyLabel = this.createLabel(this.resultView, `StatKey${index}`, stat[0], 32, new Color(160, 170, 180));
       keyLabel.node.setPosition(-120, y, 0);
-      keyLabel.node.getComponent(UITransform)!.contentSize = new Size(200, 30);
+      keyLabel.node.getComponent(UITransform)!.contentSize = new Size(200, 50);
       keyLabel.horizontalAlign = HorizontalTextAlignment.LEFT;
 
-      const valLabel = this.createLabel(this.resultView, `StatVal${index}`, stat[1], 20, new Color(255, 255, 255));
-      valLabel.node.setPosition(120, y, 0);
-      valLabel.node.getComponent(UITransform)!.contentSize = new Size(200, 30);
+      const valLabel = this.createLabel(this.resultView, `StatVal${index}`, stat[1], 36, new Color(255, 255, 255));
+      valLabel.node.setPosition(140, y, 0);
+      valLabel.node.getComponent(UITransform)!.contentSize = new Size(200, 50);
       valLabel.horizontalAlign = HorizontalTextAlignment.RIGHT;
     });
 
@@ -1516,10 +1518,10 @@ export class GameApp extends Component {
           this.resultView,
           'Unlock',
           `🎉 解锁图鉴: ${level.scenarioName ?? level.title}`,
-          16,
+          28,
           new Color(100, 255, 150),
         );
-        unlockLabel.node.setPosition(0, -10, 0);
+        unlockLabel.node.setPosition(0, -130, 0);
         unlocks.newAlbumEntries.forEach((entry) => {
           this.context.analytics.track('collection_unlock', { type: 'album', id: entry });
         });
@@ -1530,10 +1532,10 @@ export class GameApp extends Component {
           this.resultView,
           'SkinUnlock',
           `🎨 解锁工具皮肤!`,
-          16,
+          28,
           new Color(100, 200, 255),
         );
-        skinLabel.node.setPosition(0, -40, 0);
+        skinLabel.node.setPosition(0, -160, 0);
         unlocks.newToolSkins.forEach((skin) => {
           this.context.analytics.track('collection_unlock', { type: 'toolSkin', id: skin });
         });
@@ -1564,7 +1566,7 @@ export class GameApp extends Component {
       this.audio.playEffect('sfx-lose', 0.6);
     }
 
-    // 双倍星星广告按钮（仅当广告开启且本关3星以上）
+    // 双倍星星广告按钮
     const canDoubleStars = result.completed && result.stars >= 1 && !this.doubledStars &&
       this.context.ads.canShowRewardedVideo('doubleStars');
     if (canDoubleStars) {
@@ -1572,15 +1574,15 @@ export class GameApp extends Component {
         this.resultView,
         'AdBtn',
         '📺 看广告双倍星星',
-        280,
-        50,
+        360,
+        64,
         () => this.watchAdForDoubleStars(),
       );
-      adBtn.setPosition(0, -110, 0);
+      adBtn.setPosition(0, -220, 0);
       const adGfx = adBtn.getComponent(Graphics);
       if (adGfx) {
         adGfx.fillColor = new Color(245, 158, 11);
-        adGfx.roundRect(-140, -25, 280, 50, 25);
+        adGfx.roundRect(-180, -32, 360, 64, 32);
         adGfx.fill();
       }
     }
@@ -1590,24 +1592,25 @@ export class GameApp extends Component {
       this.resultView,
       'ShareBtn',
       '📤 分享战绩',
-      280,
-      44,
+      360,
+      56,
       () => this.shareResult(),
     );
-    shareBtn.setPosition(0, -170, 0);
+    shareBtn.setPosition(0, canDoubleStars ? -280 : -220, 0);
     const shareGfx = shareBtn.getComponent(Graphics);
     if (shareGfx) {
       shareGfx.fillColor = new Color(59, 130, 246);
-      shareGfx.roundRect(-140, -22, 280, 44, 22);
+      shareGfx.roundRect(-180, -28, 360, 56, 28);
       shareGfx.fill();
     }
 
+    // 下一关/重试按钮
     const nextBtn = this.createButton(
       this.resultView,
       'NextBtn',
       result.completed ? '下一关' : '重试',
-      200,
-      50,
+      280,
+      64,
       () => {
         if (result.completed && this.currentLevelIndex < levelConfigs.length - 1) {
           this.currentLevelIndex++;
@@ -1615,27 +1618,28 @@ export class GameApp extends Component {
         this.showPlay();
       },
     );
-    nextBtn.setPosition(0, -240, 0);
+    nextBtn.setPosition(-100, canDoubleStars ? -350 : -290, 0);
     const nextGfx = nextBtn.getComponent(Graphics);
     if (nextGfx) {
       nextGfx.fillColor = new Color(16, 185, 129);
-      nextGfx.roundRect(-100, -25, 200, 50, 25);
+      nextGfx.roundRect(-140, -32, 280, 64, 32);
       nextGfx.fill();
     }
 
+    // 返回主页按钮
     const menuBtn = this.createButton(
       this.resultView,
       'MenuBtn',
       '返回主页',
-      200,
-      44,
+      280,
+      56,
       () => this.showMenu(),
     );
-    menuBtn.setPosition(0, -310, 0);
+    menuBtn.setPosition(100, canDoubleStars ? -350 : -290, 0);
     const menuGfx = menuBtn.getComponent(Graphics);
     if (menuGfx) {
       menuGfx.fillColor = new Color(60, 68, 75);
-      menuGfx.roundRect(-100, -22, 200, 44, 22);
+      menuGfx.roundRect(-140, -28, 280, 56, 28);
       menuGfx.fill();
     }
   }
