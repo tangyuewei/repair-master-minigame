@@ -215,12 +215,11 @@ export class ZoneScratchCoverage {
     }
 
     // 命中 sensitive → 允许刮擦但记录警告
-    // 不执行刮擦，只记录敏感区命中（算作"警告"但不增加错误计数）
+    // 修复：先执行刮擦，再返回敏感区警告（之前的实现不执行刮擦导致大面积工具无效）
+    const baseResult = this.coverage.applyStroke(points, normalizedRadius);
     if (hitSensitiveZones.size > 0) {
       return {
-        changedCells: 0,
-        totalCoveredCells: this.coverage.covered,
-        coverage: this.coverage.coverage,
+        ...baseResult,
         zoneMistake: false,
         hitForbiddenZones: [],
         hitSensitiveZones: Array.from(hitSensitiveZones),
@@ -228,8 +227,7 @@ export class ZoneScratchCoverage {
       };
     }
 
-    // 正常刮擦
-    const baseResult = this.coverage.applyStroke(points, normalizedRadius);
+    // 正常刮擦（无区域命中）
     return {
       ...baseResult,
       zoneMistake: false,

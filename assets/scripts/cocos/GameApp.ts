@@ -551,6 +551,7 @@ export class GameApp extends Component {
     this.mistakes = 0;
     this.longestCombo = 0;
     this.currentCombo = 0;
+    this._lastComboFlash = 0;
     this.doubledStars = false;
     this.undoStack = [];
     this.undoCount = 0;
@@ -745,12 +746,12 @@ export class GameApp extends Component {
     this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 24, new Color(255, 200, 100));
     this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 55, DESIGN_HEIGHT / 2 - 20, 0);
 
-    // 连击 — 右上
+    // 连击 — 右上（远离暂停按钮）
     this.comboLabel = this.createLabel(this.playView, 'Combo', '', 18, new Color(100, 255, 150));
-    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 55, DESIGN_HEIGHT / 2 - 20, 0);
+    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 100, DESIGN_HEIGHT / 2 - 20, 0);
 
-    // 暂停按钮 — 右上角落
-    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 30, DESIGN_HEIGHT / 2 - 20, () => this.showPause());
+    // 暂停按钮 — 右上角
+    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 35, DESIGN_HEIGHT / 2 - 15, () => this.showPause());
 
     // 进度条 — 在topBar下方 (y: 540-565)
     const targetLabel = this.createLabel(
@@ -875,11 +876,16 @@ export class GameApp extends Component {
         gfx.fill();
       }
 
-      const iconLabel = this.createLabel(btn, 'Icon', TOOL_ICONS[tool.type] ?? '?', 32, new Color(255, 255, 255));
-      iconLabel.node.setPosition(0, 8, 0);
+      const iconLabel = this.createLabel(btn, 'Icon', TOOL_ICONS[tool.type] ?? '?', 28, new Color(255, 255, 255));
+      iconLabel.node.setPosition(0, 12, 0);
 
-      const nameLabel = this.createLabel(btn, 'Name', tool.displayName, 11, new Color(255, 255, 255, 200));
-      nameLabel.node.setPosition(0, -22, 0);
+      const nameLabel = this.createLabel(btn, 'Name', tool.displayName, 10, new Color(255, 255, 255, 200));
+      nameLabel.node.setPosition(0, -12, 0);
+
+      // 显示工具效果半径 — 让玩家直观看到差异
+      const effectiveRadius = Math.round(tool.brushRadius * tool.erasePower * 1000);
+      const effectLabel = this.createLabel(btn, 'Effect', `半径${effectiveRadius}`, 9, new Color(180, 220, 200));
+      effectLabel.node.setPosition(0, -30, 0);
 
       btn.on(Node.EventType.TOUCH_END, () => {
         this.selectedToolIndex = index;
@@ -976,17 +982,73 @@ export class GameApp extends Component {
     }, 0.3);
   }
 
+  private comboFlashNode: Node | null = null;
+  private comboFlashLabel: Label | null = null;
+
   private onCombo(combo: number): void {
     this.currentCombo = combo;
     this.longestCombo = Math.max(this.longestCombo, combo);
-    if (this.comboLabel && combo >= 3) {
-      this.comboLabel.string = `连击 x${combo}`;
-      if (combo === 3 || combo === 5 || combo === 10) {
-        this.audio.playEffect('sfx-combo', 0.6);
+
+    if (this.comboLabel) {
+      if (combo >= 3) {
+        this.comboLabel.string = `🔥 x${combo}`;
+        // 里程碑连击特效：只在达到新里程碑时触发
+        if ((combo === 3 || combo === 5 || combo === 10 || combo === 15 || combo === 20) && combo > (this._lastComboFlash || 0)) {
+          this._lastComboFlash = combo;
+          this.audio.playEffect('sfx-combo', 0.6);
+          this.showComboFlash(combo);
+        }
+      } else if (combo === 0) {
+        // 只有连击归零时才清空显示（被错误重置时）
+        this.comboLabel.string = '';
       }
-    } else if (this.comboLabel) {
-      this.comboLabel.string = '';
+      // combo 为 1 或 2 时保持当前显示不变，不闪烁
     }
+  }
+
+  private _lastComboFlash = 0;
+
+  /**
+   * 连击特效：顶部区域金色闪光文字（不遮挡整个屏幕）
+   */
+  private showComboFlash(combo: number): void {
+    // 先清理旧的特效节点
+    if (this.comboFlashNode) {
+      this.comboFlashNode.destroy();
+      this.comboFlashNode = null;
+      this.comboFlashLabel = null;
+    }
+
+    const comboText = combo >= 20 ? `🔥🔥🔥 ${combo}连击！` :
+                      combo >= 10 ? `🔥🔥 ${combo}连击！` :
+                      combo >= 5 ? `🔥 ${combo}连击！` :
+                      `${combo}连击！`;
+
+    // 只在顶部区域显示，不全屏遮罩
+    this.comboFlashNode = new Node('ComboFlash');
+    this.comboFlashNode.layer = UI_2D_LAYER;
+    const flashUT = this.comboFlashNode.addComponent(UITransform);
+    flashUT.setContentSize(DESIGN_WIDTH, 200);
+    this.comboFlashNode.setPosition(0, DESIGN_HEIGHT / 2 - 200, 0);
+    this.comboFlashNode.setParent(this.playView);
+
+    // 半透明金色背景条
+    const bg = this.comboFlashNode.addComponent(Graphics);
+    bg.fillColor = new Color(255, 200, 50, 60);
+    bg.roundRect(-DESIGN_WIDTH / 2 + 20, -100, DESIGN_WIDTH - 40, 100, 20);
+    bg.fill();
+
+    this.comboFlashLabel = this.createLabel(this.comboFlashNode, 'ComboText', comboText, 36, new Color(255, 220, 80));
+    this.comboFlashLabel.node.setPosition(0, -50, 0);
+
+    // 1秒后自动清理
+    this.scheduleOnce(() => {
+      if (this.comboFlashNode) {
+        this.comboFlashNode.destroy();
+        this.comboFlashNode = null;
+        this.comboFlashLabel = null;
+      }
+    }, 1.0);
   }
 
   private performUndo(): void {

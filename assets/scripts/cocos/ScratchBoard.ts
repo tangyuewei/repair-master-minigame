@@ -81,6 +81,10 @@ export class ScratchBoard extends Component {
   // ---- 区域渲染 ----
   private zoneOverlayGfx!: Graphics;
 
+  // ---- 工具光标渲染 ----
+  private toolCursorGfx!: Graphics;
+  private lastCursorPos: { x: number; y: number } | null = null;
+
   // ---- 渲染缓存 ----
   private needFullRedraw = true;
 
@@ -135,10 +139,13 @@ export class ScratchBoard extends Component {
     // 2. 区域覆盖层（forbidden/sensitive/preserve 区域可视化）
     this.createZoneOverlayLayer();
 
-    // 3. 中层：污渍覆盖层（网格绘制，替换原 Mask 方案）
+    // 3. 污渍覆盖层（网格绘制，替换原 Mask 方案）
     this.createDirtRenderLayer();
 
-    // 4. 顶层：触摸层（接收触摸事件）
+    // 4. 工具光标层（显示当前工具的作用范围，在污渍层之上）
+    this.createToolCursorLayer();
+
+    // 5. 顶层：触摸层（接收触摸事件）
     this.createTouchLayer();
   }
 
@@ -279,6 +286,74 @@ export class ScratchBoard extends Component {
     this.redrawDirtyCells();
   }
 
+  /**
+   * 工具光标层 — 显示当前工具的刮除范围圆圈
+   * 让玩家直观看到不同工具的效果差异
+   */
+  private createToolCursorLayer(): void {
+    const cursorNode = new Node('ToolCursorLayer');
+    cursorNode.layer = UI_2D_LAYER;
+    const cursorTransform = cursorNode.addComponent(UITransform);
+    cursorTransform.setContentSize(this.boardSize, this.boardSize);
+
+    this.toolCursorGfx = cursorNode.addComponent(Graphics);
+
+    cursorNode.setParent(this.node);
+    cursorNode.setSiblingIndex(3); // 在污渍层之上，触摸层之下
+
+    this.updateToolCursor();
+  }
+
+  /**
+   * 更新工具光标 — 在当前位置显示当前工具的刮除半径
+   * 如果正在触摸，光标跟随触摸位置；否则显示在画板中心
+   */
+  private updateToolCursor(): void {
+    if (!this.toolCursorGfx) return;
+
+    this.toolCursorGfx.clear();
+    const effectiveRadius = this.currentTool.brushRadius * this.currentTool.erasePower;
+    const radiusPixels = effectiveRadius * this.boardSize;
+
+    // 光标位置：跟随触摸位置或在中心
+    const cx = this.lastCursorPos ? (this.lastCursorPos.x - 0.5) * this.boardSize : 0;
+    const cy = this.lastCursorPos ? -(this.lastCursorPos.y - 0.5) * this.boardSize : 0;
+
+    // 外圈：工具颜色
+    const cursorColor = this.getToolCursorColor();
+    this.toolCursorGfx.strokeColor = new Color(cursorColor.r, cursorColor.g, cursorColor.b, 150);
+    this.toolCursorGfx.lineWidth = 2;
+    this.toolCursorGfx.circle(cx, cy, radiusPixels);
+    this.toolCursorGfx.stroke();
+
+    // 内圈：半透明填充
+    this.toolCursorGfx.fillColor = new Color(cursorColor.r, cursorColor.g, cursorColor.b, 25);
+    this.toolCursorGfx.circle(cx, cy, radiusPixels);
+    this.toolCursorGfx.fill();
+
+    // 中心点
+    this.toolCursorGfx.fillColor = new Color(255, 255, 255, 120);
+    this.toolCursorGfx.circle(cx, cy, 2);
+    this.toolCursorGfx.fill();
+
+    this.toolCursorGfx.markForUpdateRenderData();
+  }
+
+  private getToolCursorColor(): Color {
+    switch (this.currentTool.type) {
+      case 'scraper':
+        return new Color(200, 200, 200, 180);  // 白色/金属色
+      case 'brush':
+        return new Color(180, 140, 100, 180);  // 棕色/毛刷色
+      case 'sponge':
+        return new Color(100, 200, 180, 180);  // 青绿色/海绵色
+      case 'roller':
+        return new Color(180, 100, 200, 180);  // 紫色/滚筒色
+      default:
+        return new Color(255, 255, 255, 180);
+    }
+  }
+
   private createTouchLayer(): void {
     const touchNode = new Node('TouchLayer');
     touchNode.layer = UI_2D_LAYER;
@@ -289,7 +364,7 @@ export class ScratchBoard extends Component {
     touchNode.on(Node.EventType.TOUCH_END, this.onTouchEnd, this);
     touchNode.on(Node.EventType.TOUCH_CANCEL, this.onTouchEnd, this);
     touchNode.setParent(this.node);
-    touchNode.setSiblingIndex(2);
+    touchNode.setSiblingIndex(4); // 最高层
   }
 
   // ============ 污渍网格生成 ============
@@ -461,6 +536,8 @@ export class ScratchBoard extends Component {
   private onTouchEnd(): void {
     this.isTouching = false;
     this.lastTouchPos = null;
+    this.lastCursorPos = null;
+    this.updateToolCursor(); // 回到中心光标
   }
 
   private interpolatePoints(from: { x: number; y: number }, to: { x: number; y: number }): void {
@@ -478,6 +555,10 @@ export class ScratchBoard extends Component {
   // ============ 核心刮除逻辑 ============
 
   private processScratch(nx: number, ny: number): void {
+    // 更新光标位置
+    this.lastCursorPos = { x: nx, y: ny };
+    this.updateToolCursor();
+
     const isCorrectTool = this.level.allowedTools.includes(this.currentTool.type);
     if (!isCorrectTool) {
       this.currentCombo = 0;
@@ -507,8 +588,10 @@ export class ScratchBoard extends Component {
       return;
     }
 
-    // 敏感区域警告（不允许刮擦，但不算错误）
+    // 敏感区域警告（不允许刮擦，但不算错误 — 不重置连击）
     if (result.hitSensitiveZones.length > 0) {
+      this.currentCombo = 0; // 敏感区域刮擦应重置连击（警告性惩罚）
+      this.callbacks?.onCombo(0);
       this.context?.vibrate(20);
       this.context?.playEffect('sfx-mistake', 0.3);
       // 不更新覆盖率，不擦除视觉 — 警告性拒绝
@@ -516,18 +599,25 @@ export class ScratchBoard extends Component {
     }
 
     if (result.changedCells > 0) {
-      this.currentCombo++;
-      this.callbacks?.onCombo(this.currentCombo);
+      // 连击判定：只有连续有效刮擦且有一定面积才计入连击
+      // 在54x54网格中，工具半径约2-5格，单次刮擦应覆盖多个格子
+      // changedCells 过少说明只是蹭到边缘或手抖，不计入连击
+      const minCellsForCombo = 3; // 至少覆盖3个新格子才算有效连击
+      if (result.changedCells >= minCellsForCombo) {
+        this.currentCombo++;
+        this.callbacks?.onCombo(this.currentCombo);
+      }
+      // 小面积刮擦不重置连击，也不增加 — 保持当前连击状态
       this.callbacks?.onToolUse(this.currentTool.type, true);
 
       this.context?.vibrate(this.currentTool.vibrationMs);
       this.context?.playEffect('sfx-scratch', 0.4);
 
-      // 视觉擦除：标记视觉网格并重绘
-      this.eraseAt(nx, ny, this.currentTool.brushRadius);
-    } else {
-      this.currentCombo = 0;
+      // 视觉擦除：标记视觉网格并重绘（使用 brushRadius * erasePower 确保视觉与覆盖率一致）
+      this.eraseAt(nx, ny, this.currentTool.brushRadius * this.currentTool.erasePower);
     }
+    // 注意：刮到已清理区域（changedCells === 0）不重置连击
+    // 这是正常操作，不是错误 — 只有 mistakes 才会重置连击
 
     this.callbacks?.onCoverageUpdate(result.coverage);
   }
@@ -572,6 +662,10 @@ export class ScratchBoard extends Component {
 
   switchTool(tool: ToolConfig): void {
     this.currentTool = tool;
+    this.updateToolCursor();
+    // 切换工具时给一个震动反馈，让玩家感知到变化
+    this.context?.vibrate(tool.vibrationMs * 3); // 切换震动是正常使用的3倍
+    this.context?.playEffect(tool.soundAsset, 0.3);
   }
 
   getCoverage(): number {
@@ -581,6 +675,7 @@ export class ScratchBoard extends Component {
   reset(): void {
     this.coverage.reset();
     this.currentCombo = 0;
+    this.lastCursorPos = null;
 
     // 重建污渍网格
     this.visualGrid = new Uint8Array(VISUAL_GRID * VISUAL_GRID);

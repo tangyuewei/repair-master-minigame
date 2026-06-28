@@ -182,21 +182,21 @@ test('ZoneScratchCoverage multiple zone hits — forbidden blocks entire stroke'
   assert.equal(result.changedCells, 0, '命中 forbidden 不应有任何覆盖变化');
 });
 
-test('ZoneScratchCoverage sensitive-only stroke passes with warning', () => {
+test('ZoneScratchCoverage sensitive-only stroke allows erase with warning', () => {
   const coverage = new ZoneScratchCoverage({
     widthCells: 20,
     heightCells: 20,
     zones: [sensitiveZone],
   });
 
-  // 只命中敏感区域 — 不允许刮擦，但算警告不算错误
+  // 只命中敏感区域 — 允许刮擦，但记录警告
   const result = coverage.applyStrokeWithZones([
     { x: 0.05, y: 0.5 },
   ], 0.15);
 
   assert.equal(result.zoneMistake, false);
   assert.ok(result.hitSensitiveZones.includes('sensitive-edge'));
-  assert.equal(result.changedCells, 0, '敏感区域不应刮除');
+  assert.ok(result.changedCells > 0, '敏感区域应允许刮擦但记录警告');
 });
 
 test('ZoneScratchCoverage coverage calculation works independently of zones', () => {
