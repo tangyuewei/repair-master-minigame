@@ -1180,7 +1180,7 @@ export class GameApp extends Component {
   private _lastComboFlash = 0;
 
   /**
-   * 连击特效：顶部区域金色闪光文字（不遮挡整个屏幕）
+   * 连击特效：纯文字提示，无背景遮罩
    */
   private showComboFlash(combo: number): void {
     // 先清理旧的特效节点
@@ -1195,31 +1195,25 @@ export class GameApp extends Component {
                       combo >= 5 ? `🔥 ${combo}连击！` :
                       `${combo}连击！`;
 
-    // 只在顶部区域显示，不全屏遮罩
+    // 纯文字，无背景 —— 在游戏板上方居中显示
     this.comboFlashNode = new Node('ComboFlash');
     this.comboFlashNode.layer = UI_2D_LAYER;
     const flashUT = this.comboFlashNode.addComponent(UITransform);
-    flashUT.setContentSize(DESIGN_WIDTH, 200);
-    this.comboFlashNode.setPosition(0, DESIGN_HEIGHT / 2 - 200, 0);
+    flashUT.setContentSize(DESIGN_WIDTH, 80);
+    this.comboFlashNode.setPosition(0, DESIGN_HEIGHT / 2 - 175, 0);
     this.comboFlashNode.setParent(this.playView);
 
-    // 半透明金色背景条
-    const bg = this.comboFlashNode.addComponent(Graphics);
-    bg.fillColor = new Color(255, 200, 50, 60);
-    bg.roundRect(-DESIGN_WIDTH / 2 + 20, -100, DESIGN_WIDTH - 40, 100, 20);
-    bg.fill();
+    this.comboFlashLabel = this.createLabel(this.comboFlashNode, 'ComboText', comboText, 48, new Color(255, 220, 80));
+    this.comboFlashLabel.node.setPosition(0, 0, 0);
 
-    this.comboFlashLabel = this.createLabel(this.comboFlashNode, 'ComboText', comboText, 36, new Color(255, 220, 80));
-    this.comboFlashLabel.node.setPosition(0, -50, 0);
-
-    // 1秒后自动清理
+    // 1.2秒后自动清理
     this.scheduleOnce(() => {
       if (this.comboFlashNode) {
         this.comboFlashNode.destroy();
         this.comboFlashNode = null;
         this.comboFlashLabel = null;
       }
-    }, 1.0);
+    }, 1.2);
   }
 
   private performUndo(): void {
