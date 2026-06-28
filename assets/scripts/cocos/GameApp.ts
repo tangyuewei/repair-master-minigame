@@ -1486,8 +1486,8 @@ export class GameApp extends Component {
     }
 
     // 统计数据 — 字体放大2倍
-    const statsY = 120;
-    const lineHeight = 60;
+    const statsY = 80;
+    const lineHeight = 55;
     const stats = [
       ['覆盖率', `${Math.round(result.coverage * 100)}%`],
       ['通关时间', `${result.elapsedSeconds}秒`],
@@ -1521,7 +1521,7 @@ export class GameApp extends Component {
           28,
           new Color(100, 255, 150),
         );
-        unlockLabel.node.setPosition(0, -130, 0);
+        unlockLabel.node.setPosition(0, -160, 0);
         unlocks.newAlbumEntries.forEach((entry) => {
           this.context.analytics.track('collection_unlock', { type: 'album', id: entry });
         });
@@ -1570,7 +1570,7 @@ export class GameApp extends Component {
     const canDoubleStars = result.completed && result.stars >= 1 && !this.doubledStars &&
       this.context.ads.canShowRewardedVideo('doubleStars');
 
-    let btnY = -100;
+    let btnY = -220;
 
     if (canDoubleStars) {
       const adBtn = this.createButton(
