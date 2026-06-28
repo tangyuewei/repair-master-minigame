@@ -867,20 +867,20 @@ export class GameApp extends Component {
 
     // 关卡标题 — 居中顶部（加粗放大0.2倍）
     const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 34, new Color(255, 255, 255));
-    levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 20, 0);
+    levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 30, 0);
 
     // 计时器 — 左上（放大2倍）
     this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 60, new Color(255, 200, 100));
-    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 80, DESIGN_HEIGHT / 2 - 30, 0);
+    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 90, DESIGN_HEIGHT / 2 - 30, 0);
 
-    // 连击 — 左上角计时器下方（放大2倍）
+    // 连击 — 右上角（暂停按钮左侧，避免重叠）
     this.comboLabel = this.createLabel(this.playView, 'Combo', '', 48, new Color(100, 255, 150));
-    this.comboLabel.node.setPosition(-DESIGN_WIDTH / 2 + 80, DESIGN_HEIGHT / 2 - 90, 0);
+    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 120, DESIGN_HEIGHT / 2 - 30, 0);
 
     // 暂停按钮 — 右上角（下移，避免被屏幕边缘裁剪）
     const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 50, DESIGN_HEIGHT / 2 - 50, () => this.showPause());
 
-    // 进度条 — 放大2倍
+    // 进度条 — 放大2倍，放在关卡标题下方
     const targetLabel = this.createLabel(
       this.playView,
       'TargetLabel',
@@ -888,16 +888,16 @@ export class GameApp extends Component {
       24,
       new Color(150, 160, 170),
     );
-    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 70, 0);
+    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 90, 0);
 
     const progressBarBg = this.createGraphics(this.playView, 'ProgressBg');
     progressBarBg.fillColor = new Color(50, 58, 65);
-    progressBarBg.roundRect(-300, DESIGN_HEIGHT / 2 - 100, 600, 40, 20);
+    progressBarBg.roundRect(-300, DESIGN_HEIGHT / 2 - 120, 600, 40, 20);
     progressBarBg.fill();
 
     this.coverageBar = this.createGraphics(this.playView, 'ProgressBar');
     this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 40, new Color(255, 255, 255));
-    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 80, 0);
+    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 100, 0);
 
     // === 游戏板 (y: ~150-520, 居中) ===
     // ScratchBoard position is set below at y=60
