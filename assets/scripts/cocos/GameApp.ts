@@ -198,7 +198,7 @@ export class GameApp extends Component {
     title.node.setPosition(0, 100, 0);
 
     const subtitle = this.createLabel(this.loadingView, 'Sub', 'Repair Master', 28, new Color(120, 130, 140));
-    tipLabel.node.setPosition(0, 50, 0);
+    subtitle.node.setPosition(0, 50, 0);
 
     const tipLabel = this.createLabel(this.loadingView, 'Tip', '正在准备修复工具...', 24, new Color(140, 145, 150));
     tipLabel.node.setPosition(0, -100, 0);
