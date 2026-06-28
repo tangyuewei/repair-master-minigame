@@ -20,7 +20,7 @@ export const toolConfigs: readonly ToolConfig[] = [
     erasePower: 0.9,
     vibrationMs: 8,
     soundAsset: 'audio/tools/brush-light',
-    unlockStars: 8,
+    unlockStars: 5,
     skinId: 'tool.brush.default',
   },
   {
@@ -31,7 +31,7 @@ export const toolConfigs: readonly ToolConfig[] = [
     erasePower: 0.85,
     vibrationMs: 10,
     soundAsset: 'audio/tools/sponge-wipe',
-    unlockStars: 18,
+    unlockStars: 12,
     skinId: 'tool.sponge.default',
   },
   {
@@ -42,7 +42,7 @@ export const toolConfigs: readonly ToolConfig[] = [
     erasePower: 0.75,
     vibrationMs: 14,
     soundAsset: 'audio/tools/roller-paint',
-    unlockStars: 32,
+    unlockStars: 20,
     skinId: 'tool.roller.default',
   },
 ];

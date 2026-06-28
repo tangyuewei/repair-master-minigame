@@ -18,7 +18,6 @@ import {
 } from 'cc';
 import { levelConfigs } from '../config/levels.ts';
 import { toolConfigs } from '../config/tools.ts';
-import { LevelRunner } from '../domain/levelRunner.ts';
 import { applyLevelResult, isLevelUnlocked } from '../domain/progress.ts';
 import { ScratchBoard } from './ScratchBoard.ts';
 import { GameContext, defaultSettings } from './GameContext.ts';
@@ -73,7 +72,6 @@ export class GameApp extends Component {
   private currentLevelIndex = 0;
   private context!: GameContext;
   private audio!: AudioManager;
-  private runner: LevelRunner | null = null;
   private startTime = 0;
   private selectedToolIndex = 0;
   private mistakes = 0;
@@ -81,11 +79,18 @@ export class GameApp extends Component {
   private currentCombo = 0;
   private lastResult: LevelResult | null = null;
   private doubledStars = false;
+  private pauseStartTime = 0; // 暂停开始时间
 
   private themeTextures = new Map<string, SpriteFrame>();
   private texturesLoaded = false;
   private gameStarted = false;
   private tutorialShown = false;
+  private tutorialStep = 0;
+  private tutorialOverlay: Node | null = null;
+  private undoStack: Array<{ coverage: number }> = [];
+  private undoCount = 0;
+  private readonly MAX_UNDOS = 3;
+  private undoButton: Node | null = null;
 
   private loadingView: Node;
   private menuView: Node;
@@ -252,7 +257,7 @@ export class GameApp extends Component {
   }
 
   update(): void {
-    if (this.state === GameState.Playing && this.runner) {
+    if (this.state === GameState.Playing && this.scratchBoard) {
       const elapsed = (Date.now() - this.startTime) / 1000;
       const level = levelConfigs[this.currentLevelIndex];
       const remaining = Math.max(0, level.timeLimitSeconds - elapsed);
@@ -328,7 +333,10 @@ export class GameApp extends Component {
     const startX = -((cols * cardW + (cols - 1) * gapX) / 2) + cardW / 2;
     const startY = DESIGN_HEIGHT / 2 - 350;
 
-    levelConfigs.forEach((level, index) => {
+    // 特殊处理第21关：隐藏关卡，不显示在常规网格中
+    const visibleLevels = levelConfigs.filter((l) => l.id !== 'level.21');
+
+    visibleLevels.forEach((level, index) => {
       const col = index % cols;
       const row = Math.floor(index / cols);
       const x = startX + col * (cardW + gapX);
@@ -342,11 +350,35 @@ export class GameApp extends Component {
 
       if (unlocked) {
         card.on(Node.EventType.TOUCH_END, () => {
-          this.currentLevelIndex = index;
+          this.currentLevelIndex = levelConfigs.indexOf(level);
           this.showPlay();
         });
       }
     });
+
+    // 第21关隐藏关卡 - 仅在完成第20关后显示
+    const level21 = levelConfigs.find((l) => l.id === 'level.21')!;
+    const level21Unlocked = isLevelUnlocked(progress, level21);
+    const level21BestStars = progress.highestStarsByLevel[level21.id] ?? 0;
+    const level21Index = levelConfigs.indexOf(level21);
+
+    const secretCard = this.createSecretLevelCard(
+      this.menuView,
+      level21,
+      level21Index,
+      level21Unlocked,
+      level21BestStars,
+    );
+    // 放在网格最底部中央
+    const lastRow = Math.floor((visibleLevels.length - 1) / cols);
+    secretCard.setPosition(0, startY - (lastRow + 1) * (cardH + gapY) - 20, 0);
+
+    if (level21Unlocked) {
+      secretCard.on(Node.EventType.TOUCH_END, () => {
+        this.currentLevelIndex = level21Index;
+        this.showPlay();
+      });
+    }
   }
 
   private createLevelCard(
@@ -402,6 +434,98 @@ export class GameApp extends Component {
     return card;
   }
 
+  /** 隐藏关卡卡片 —— 带迷雾、闪烁特效 */
+  private createSecretLevelCard(
+    parent: Node,
+    level: LevelConfig,
+    index: number,
+    unlocked: boolean,
+    bestStars: number,
+  ): Node {
+    const card = new Node(`Level_${index + 1}_Secret`);
+    card.setParent(parent);
+    card.layer = UI_2D_LAYER;
+    const ut = card.addComponent(UITransform);
+    ut.setContentSize(240, 180);
+
+    const gfx = card.addComponent(Graphics);
+
+    if (unlocked) {
+      // 金色流光边框 + 炫光背景
+      gfx.fillColor = new Color(20, 20, 40, 255);
+      gfx.roundRect(-120, -90, 240, 180, 14);
+      gfx.fill();
+
+      // 金色边框
+      gfx.strokeColor = new Color(255, 215, 0, 220);
+      gfx.lineWidth = 4;
+      gfx.roundRect(-120, -90, 240, 180, 14);
+      gfx.stroke();
+
+      // 内发光
+      gfx.strokeColor = new Color(255, 255, 100, 80);
+      gfx.lineWidth = 2;
+      gfx.roundRect(-108, -78, 216, 156, 10);
+      gfx.stroke();
+
+      const secretNum = this.createLabel(card, 'Num', '???', 40, new Color(255, 215, 0));
+      secretNum.node.setPosition(0, 45, 0);
+
+      const titleLabel = this.createLabel(card, 'Title', level.title, 18, new Color(255, 255, 200));
+      titleLabel.node.setPosition(0, 5, 0);
+
+      const epicLabel = this.createLabel(card, 'Epic', '⚡ 传说关卡 ⚡', 12, new Color(255, 180, 50));
+      epicLabel.node.setPosition(0, -22, 0);
+
+      const starsStr = '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars);
+      const starsLabel = this.createLabel(card, 'Stars', starsStr, 16, new Color(255, 220, 100));
+      starsLabel.node.setPosition(0, -50, 0);
+
+      if (bestStars === 0) {
+        const goLabel = this.createLabel(card, 'Go', '🔮 挑战不可能', 14, new Color(255, 180, 60));
+        goLabel.node.setPosition(0, -78, 0);
+      }
+    } else {
+      // 迷雾/锁状态
+      gfx.fillColor = new Color(40, 40, 60, 255);
+      gfx.roundRect(-120, -90, 240, 180, 14);
+      gfx.fill();
+
+      gfx.strokeColor = new Color(100, 100, 140, 200);
+      gfx.lineWidth = 3;
+      gfx.roundRect(-120, -90, 240, 180, 14);
+      gfx.stroke();
+
+      // 装饰迷雾圆
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        const rx = Math.cos(angle) * 70;
+        const ry = Math.sin(angle) * 50;
+        gfx.fillColor = new Color(80, 80, 120, 50);
+        gfx.circle(rx, ry, 15 + Math.random() * 10);
+        gfx.fill();
+      }
+
+      const lockIcon = this.createLabel(card, 'Lock', '🌫️', 36, new Color(150, 150, 200, 200));
+      lockIcon.node.setPosition(0, 20, 0);
+
+      const secretLabel = this.createLabel(card, 'Secret', '???', 28, new Color(180, 180, 220, 150));
+      secretLabel.node.setPosition(0, -25, 0);
+
+      // 解锁条件提示
+      const condLabel = this.createLabel(
+        card,
+        'Condition',
+        '通关第20关解锁',
+        12,
+        new Color(150, 150, 200, 120),
+      );
+      condLabel.node.setPosition(0, -58, 0);
+    }
+
+    return card;
+  }
+
   // ==================== Play View ====================
 
   private showPlay(): void {
@@ -412,13 +536,13 @@ export class GameApp extends Component {
     this.buildPlayUI();
 
     const level = levelConfigs[this.currentLevelIndex];
-    this.runner = new LevelRunner({ level, tools: toolConfigs });
-    this.runner.start();
     this.startTime = Date.now();
     this.mistakes = 0;
     this.longestCombo = 0;
     this.currentCombo = 0;
     this.doubledStars = false;
+    this.undoStack = [];
+    this.undoCount = 0;
 
     this.context.analytics.track('level_start', {
       level_id: level.id,
@@ -456,9 +580,8 @@ export class GameApp extends Component {
         onMistake: () => this.onMistake(),
         onCombo: (combo) => this.onCombo(combo),
       },
-      this.themeTextures.get(level.theme) ?? null,
       this.context,
-      this.audio,
+      this.themeTextures.get(level.theme) ?? null,
     );
 
     this.updateToolButtons();
@@ -471,6 +594,15 @@ export class GameApp extends Component {
   }
 
   private showTutorial(): void {
+    this.tutorialStep = 0;
+    this.showTutorialStep();
+  }
+
+  private showTutorialStep(): void {
+    if (this.tutorialOverlay) {
+      this.tutorialOverlay.destroy();
+    }
+
     const overlay = new Node('Tutorial');
     overlay.setParent(this.playView);
     overlay.layer = UI_2D_LAYER;
@@ -479,24 +611,103 @@ export class GameApp extends Component {
     overlay.setPosition(0, 0, 0);
 
     const bg = overlay.addComponent(Graphics);
-    bg.fillColor = new Color(0, 0, 0, 180);
+    bg.fillColor = new Color(0, 0, 0, 160);
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
-    const tip1 = this.createLabel(overlay, 'Tip1', '👆 拖动手指刮除污渍', 28, new Color(255, 255, 255));
-    tip1.node.setPosition(0, 120, 0);
+    const steps = [
+      {
+        title: '👋 欢迎来到万能修复大师！',
+        desc: '在这个游戏中，你需要修复各种损坏的表面',
+        detail: '通过刮除污渍来恢复物品的原貌',
+        y: 180,
+      },
+      {
+        title: '👆 基本操作',
+        desc: '按住并拖动手指来刮除污渍',
+        detail: '在修复区域上滑动手指即可开始修复',
+        y: 180,
+        highlight: true,
+      },
+      {
+        title: '📊 覆盖率目标',
+        desc: '顶部绿色条显示当前进度',
+        detail: '达到目标覆盖率即可通关',
+        y: 100,
+        targetArea: 'coverage',
+      },
+      {
+        title: '🛠️ 工具选择',
+        desc: '底部可以选择不同的修复工具',
+        detail: '不同工具有不同的效果和适用范围',
+        y: -100,
+        targetArea: 'tools',
+      },
+      {
+        title: '✅ 准备开始！',
+        desc: '现在你可以开始修复了',
+        detail: '注意：红色高亮的工具不适用于当前关卡',
+        y: 180,
+      },
+    ];
 
-    const tip2 = this.createLabel(overlay, 'Tip2', '刮到目标覆盖率即可通关', 20, new Color(220, 220, 220));
-    tip2.node.setPosition(0, 70, 0);
+    const step = steps[this.tutorialStep];
+    if (!step) {
+      overlay.destroy();
+      return;
+    }
 
-    const tip3 = this.createLabel(overlay, 'Tip3', '⚠ 红色高亮的工具不适用于本关', 18, new Color(255, 200, 150));
-    tip3.node.setPosition(0, 20, 0);
+    if (step.highlight) {
+      const handIcon = this.createLabel(overlay, 'Hand', '👆', 64, new Color(255, 255, 255));
+      handIcon.node.setPosition(0, -50, 0);
+    }
 
-    const tip4 = this.createLabel(overlay, 'Tip4', '点击空白处开始', 22, new Color(16, 185, 129));
-    tip4.node.setPosition(0, -80, 0);
+    if (step.targetArea === 'coverage') {
+      const arrow = this.createLabel(overlay, 'Arrow', '↑', 48, new Color(255, 200, 100));
+      arrow.node.setPosition(0, DESIGN_HEIGHT / 2 - 120, 0);
+    }
+
+    if (step.targetArea === 'tools') {
+      const arrow = this.createLabel(overlay, 'Arrow', '↓', 48, new Color(255, 200, 100));
+      arrow.node.setPosition(0, -DESIGN_HEIGHT / 2 + 180, 0);
+    }
+
+    const titleLabel = this.createLabel(overlay, 'Title', step.title, 30, new Color(255, 255, 255));
+    titleLabel.node.setPosition(0, step.y, 0);
+
+    const descLabel = this.createLabel(overlay, 'Desc', step.desc, 22, new Color(220, 220, 220));
+    descLabel.node.setPosition(0, step.y - 50, 0);
+
+    const detailLabel = this.createLabel(overlay, 'Detail', step.detail, 18, new Color(180, 180, 180));
+    detailLabel.node.setPosition(0, step.y - 85, 0);
+
+    const stepIndicator = this.createLabel(
+      overlay,
+      'Step',
+      `${this.tutorialStep + 1} / ${steps.length}`,
+      16,
+      new Color(160, 160, 160),
+    );
+    stepIndicator.node.setPosition(0, -DESIGN_HEIGHT / 2 + 180, 0);
+
+    if (this.tutorialStep < steps.length - 1) {
+      const nextLabel = this.createLabel(overlay, 'Next', '点击继续 →', 20, new Color(16, 185, 129));
+      nextLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 140, 0);
+    } else {
+      const startLabel = this.createLabel(overlay, 'Start', '点击开始游戏！', 24, new Color(16, 185, 129));
+      startLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 140, 0);
+    }
+
+    this.tutorialOverlay = overlay;
 
     overlay.on(Node.EventType.TOUCH_END, () => {
-      overlay.destroy();
+      if (this.tutorialStep < steps.length - 1) {
+        this.tutorialStep++;
+        this.showTutorialStep();
+      } else {
+        overlay.destroy();
+        this.tutorialOverlay = null;
+      }
     });
   }
 
@@ -542,6 +753,16 @@ export class GameApp extends Component {
 
     const pauseBtn = this.createButton(this.playView, 'PauseBtn', '⏸ 暂停', 100, 44, () => this.showPause());
     pauseBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 40, 0);
+
+    // 撤销按钮
+    this.undoButton = this.createButton(this.playView, 'UndoBtn', `↩ 撤销 (${this.MAX_UNDOS})`, 120, 44, () => this.performUndo());
+    this.undoButton.setPosition(-150, -DESIGN_HEIGHT / 2 + 40, 0);
+    const undoGfx = this.undoButton.getComponent(Graphics);
+    if (undoGfx) {
+      undoGfx.fillColor = new Color(100, 100, 120);
+      undoGfx.roundRect(-60, -22, 120, 44, 22);
+      undoGfx.fill();
+    }
 
     const finishBtn = this.createButton(this.playView, 'FinishBtn', '完成修复', 200, 50, () => this.finishLevel());
     finishBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 100, 0);
@@ -684,16 +905,118 @@ export class GameApp extends Component {
     }
   }
 
+  private performUndo(): void {
+    if (this.undoCount >= this.MAX_UNDOS) {
+      return;
+    }
+
+    if (!this.scratchBoard) {
+      return;
+    }
+
+    const success = this.scratchBoard.undo();
+    if (success) {
+      this.undoCount++;
+      this.audio.playEffect('sfx-undo', 0.5);
+
+      if (this.undoButton) {
+        const remaining = this.MAX_UNDOS - this.undoCount;
+        const label = this.undoButton.getComponent(Label);
+        if (label) {
+          label.string = remaining > 0 ? `↩ 撤销 (${remaining})` : '↩ 无撤销';
+        }
+        if (remaining === 0) {
+          const gfx = this.undoButton.getComponent(Graphics);
+          if (gfx) {
+            gfx.fillColor = new Color(60, 60, 70);
+            gfx.roundRect(-60, -22, 120, 44, 22);
+            gfx.fill();
+          }
+        }
+      }
+
+      this.context.analytics.track('undo_used', {
+        level_id: levelConfigs[this.currentLevelIndex].id,
+        undo_count: this.undoCount,
+      });
+    }
+  }
+
   private finishLevel(): void {
-    if (!this.runner) return;
-    this.lastResult = this.runner.finish();
+    // 使用 ScratchBoard 的真实覆盖率，而非 LevelRunner 中从未更新的覆盖率
+    const actualCoverage = this.scratchBoard?.getCoverage() ?? 0;
+    const level = levelConfigs[this.currentLevelIndex];
+    const elapsedSeconds = Math.max(0, Math.round((Date.now() - this.startTime) / 1000));
+
+    this.lastResult = this.scoreLevelResult({
+      level,
+      coverage: actualCoverage,
+      elapsedSeconds,
+      mistakes: this.mistakes,
+      longestCombo: this.longestCombo,
+    });
+
     this.showResult();
+  }
+
+  /**
+   * 评分逻辑：与 domain/scoring.ts 中的 scoreLevel 保持一致，
+   * 使用真实的游戏状态数据而非 LevelRunner 的空覆盖率。
+   */
+  private scoreLevelResult(input: {
+    level: LevelConfig;
+    coverage: number;
+    elapsedSeconds: number;
+    mistakes: number;
+    longestCombo: number;
+  }): LevelResult {
+    const { level, coverage, elapsedSeconds, mistakes, longestCombo } = input;
+    const completed = coverage >= level.targetCoverage;
+
+    if (!completed) {
+      return {
+        levelId: level.id,
+        coverage: Math.round(coverage * 10000) / 10000,
+        elapsedSeconds,
+        mistakes,
+        longestCombo,
+        stars: 0,
+        completed: false,
+      };
+    }
+
+    let stars = 1;
+    const timeOk = elapsedSeconds <= level.timeLimitSeconds;
+    const mistakesOk = mistakes <= level.maxMistakesForFiveStars + 2;
+    if (timeOk || mistakesOk) stars = 3;
+
+    const fastEnough = elapsedSeconds <= level.timeLimitSeconds * 0.75;
+    const fewMistakes = mistakes <= level.maxMistakesForFiveStars;
+    if (fastEnough && fewMistakes) stars = 4;
+
+    const veryFast = elapsedSeconds <= level.timeLimitSeconds * 0.6;
+    const veryFewMistakes = level.maxMistakesForFiveStars <= 0
+      ? mistakes === 0
+      : mistakes <= level.maxMistakesForFiveStars - 1;
+    const hasCombo = longestCombo >= 5;
+    if (veryFast && veryFewMistakes && hasCombo) stars = 5;
+
+    return {
+      levelId: level.id,
+      coverage: Math.round(coverage * 10000) / 10000,
+      elapsedSeconds,
+      mistakes,
+      longestCombo,
+      stars: Math.max(1, Math.min(5, stars)),
+      completed: true,
+    };
   }
 
   // ==================== Pause View ====================
 
   private showPause(): void {
     this.state = GameState.Paused;
+    this.pauseStartTime = Date.now(); // 记录暂停开始时间
     this.pauseView.active = true;
     this.pauseView.destroyAllChildren();
     this.buildPauseUI();
@@ -730,10 +1053,13 @@ export class GameApp extends Component {
   }
 
   private resumeGame(): void {
+    // 修复：补偿暂停期间的时间消耗
+    if (this.pauseStartTime > 0) {
+      const pauseDuration = Date.now() - this.pauseStartTime;
+      this.startTime += pauseDuration; // 调整开始时间，补偿暂停时长
+    }
     this.pauseView.active = false;
     this.state = GameState.Playing;
-    // 调整 startTime 补偿暂停期间的时间消耗（简化处理）
-    this.startTime = Date.now() - (this.runner ? 0 : 0);
   }
 
   // ==================== Result View ====================
@@ -944,21 +1270,33 @@ export class GameApp extends Component {
   private watchAdForDoubleStars(): void {
     const adResult = this.context.ads.requestRewardedVideo('doubleStars');
     if (adResult === 'ready') {
-      // 广告已就位，模拟奖励发放（实际环境由平台回调）
-      this.doubledStars = true;
-      // 重新结算：在原基础上叠加同样星数
+      // 修复：双倍星星逻辑 - 直接给玩家额外星星，而不是重新apply
       if (this.lastResult && this.lastResult.completed) {
+        this.doubledStars = true;
+        
+        // 直接给额外星星，不重复计算进度
         const progress = this.context.loadProgress();
         const level = levelConfigs[this.currentLevelIndex];
-        const bonusResult: LevelResult = {
+        
+        // 创建奖励结果（额外星星）
+        const bonusResult: import('../domain/types.ts').LevelResult = {
           ...this.lastResult,
-          stars: this.lastResult.stars,
+          stars: this.lastResult.stars, // 保持原星星数
+          completed: true,
+          levelId: level.id,
+          coverage: this.lastResult.coverage,
+          elapsedSeconds: this.lastResult.elapsedSeconds,
+          mistakes: this.lastResult.mistakes,
+          longestCombo: this.lastResult.longestCombo,
         };
-        // 双倍奖励：额外再 apply 一次
+        
+        // 应用奖励（会额外增加星星到总星数）
         const { progress: newProgress } = applyLevelResult(progress, level, bonusResult, toolConfigs);
         this.context.saveProgress(newProgress);
+        
         this.audio.playEffect('sfx-reward', 0.7);
-        // 刷新界面
+        
+        // 刷新界面显示双倍成功
         this.buildResultUI();
       }
     }

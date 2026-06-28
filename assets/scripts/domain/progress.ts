@@ -76,6 +76,12 @@ export function applyLevelResult(
 }
 
 export function isLevelUnlocked(progress: ProgressData, level: LevelConfig): boolean {
+  // 隐藏关卡：必须完成第 20 关才能解锁
+  if (level.id === 'level.21') {
+    const level20Result = progress.completedLevels['level.20'];
+    return level20Result !== undefined && level20Result.completed;
+  }
+
   if (level.chapter === 1) {
     return true;
   }

@@ -145,7 +145,7 @@ test('tool configs define distinct brush radii and progressive unlock thresholds
   assert.equal(unlocks[0], 0);
 });
 
-test('level configs cover all 6 themes across 20 levels with progressive difficulty', () => {
+test('level configs cover all 6 themes across 21 levels with progressive difficulty', () => {
   const themes = new Set<string>();
   for (const level of [getLevelConfig('level.01'), getLevelConfig('level.02'), getLevelConfig('level.03'), getLevelConfig('level.04'), getLevelConfig('level.05'), getLevelConfig('level.06')]) {
     themes.add(level.theme);
@@ -154,9 +154,19 @@ test('level configs cover all 6 themes across 20 levels with progressive difficu
 
   // 难度递增：目标覆盖率
   const l1 = getLevelConfig('level.01');
+  const l19 = getLevelConfig('level.19');
   const l20 = getLevelConfig('level.20');
-  assert.ok(l20.targetCoverage >= l1.targetCoverage, 'later levels should have >= target coverage');
+  const l21 = getLevelConfig('level.21');
 
-  // 时间限制随章节增加
-  assert.ok(l20.timeLimitSeconds > l1.timeLimitSeconds, 'later levels should have more time');
+  // 前19关难度递增
+  assert.ok(l19.targetCoverage >= l1.targetCoverage, 'later standard levels should have >= target coverage');
+
+  // 第20关极难
+  assert.ok(l20.targetCoverage > 0.90, 'level 20 should be extreme (>90%)');
+  assert.ok(l20.timeLimitSeconds < l19.timeLimitSeconds, 'level 20 should be tighter on time than lv19');
+
+  // 第21关不可能级别
+  assert.ok(l21.targetCoverage >= 0.99, 'secret level should require near-perfection');
+  assert.ok(l21.timeLimitSeconds < l20.timeLimitSeconds, 'secret level should be even tighter on time');
+  assert.ok(l21.allowedTools.length === 1, 'secret level only allows one tool');
 });

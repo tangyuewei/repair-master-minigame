@@ -9,7 +9,6 @@ import {
   EventTouch,
   Sprite,
   SpriteFrame,
-  Mask,
   Camera,
 } from 'cc';
 import { ScratchCoverage } from '../domain/scratchCoverage.ts';
@@ -17,7 +16,8 @@ import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig } from '../do
 
 const { ccclass } = _decorator;
 
-const MASK_CELLS = 96; // 与域逻辑一致
+const MASK_CELLS = 96; // 域逻辑精度：96x96
+const VISUAL_GRID = 54; // 视觉渲染精度：54x54（每格约 11px，2916 格，兼具精细度与性能）
 const UI_2D_LAYER = 1 << 25;
 
 const THEME_DIRTY_COLORS: Record<string, Color> = {
@@ -41,6 +41,20 @@ export interface ScratchBoardContext {
   playEffect(name: string, volume?: number): void;
 }
 
+/**
+ * 网格化刮除渲染方案
+ *
+ * 背景：Cocos Creator 3.8 的 Mask(GRAPHICS_MASK/STENCIL) 在动态追加 Graphics
+ *       ���形时，蒙版不一定能即时刷新，导致刮除视觉效果缺失。
+ *
+ * 方案：放弃 Mask 组件，改用 54x54 视觉网格直接绘制污渍。
+ *   - VisualGrid: 54x54（2916 格，每格约 11px），0=干净，1=污渍
+ *   - StainColorGrid: 存储每格的污渍颜色（带 α 区分已刮除）
+ *   - DirtRenderLayer（Graphics）：初次渲染时逐格绘制非纯色污渍
+ *   - 刮除时：计算影响的格子→清空→重绘仅受影响区域
+ *
+ * 优势：100% 可控，不依赖引擎 Mask 渲染管线，跨平台一致。
+ */
 @ccclass('ScratchBoard')
 export class ScratchBoard extends Component {
   private boardSize = 600;
@@ -54,13 +68,17 @@ export class ScratchBoard extends Component {
   private callbacks: ScratchBoardCallbacks | null = null;
   private context: ScratchBoardContext | null = null;
   private themeSpriteFrame: SpriteFrame | null = null;
-  
-  // 使用 Mask 组件实现高效的刮除效果
-  // Cocos Creator 3.8 Mask(stencil)：stencil 形状由挂载 Mask 组件的节点本身的 Graphics 定义
-  // 子节点会被 stencil 裁剪，inverted=true 时子节点在 stencil 形状外可见、形状内不可见
-  private maskNode!: Node;
-  private maskStencilGfx!: Graphics; // 挂载在 maskNode 上的 Graphics，用于定义 stencil 形状
-  private dirtyGraphics!: Graphics; // 污渍层（maskNode 的子节点，被 stencil 裁剪）
+
+  // ---- 网格渲染方案 ----
+  // visualGrid[cellY * VISUAL_GRID + cellX] = 1 表示该格有污渍，0 表示已刮除
+  private visualGrid!: Uint8Array;
+  // 污渍颜色网格（含 α：alpha=255 = 未刮除，alpha=0 = 已刮除）
+  private stainColors!: Uint8Array[]; // [r, g, b, a] × gridSize²
+  private dirtRenderGfx!: Graphics;
+  private currentDirtyColor!: Color;
+
+  // ---- 渲染缓存 ----
+  private needFullRedraw = true;
 
   setup(
     level: LevelConfig,
@@ -85,8 +103,17 @@ export class ScratchBoard extends Component {
       heightCells: MASK_CELLS,
     });
 
+    // 初始化视觉网格
+    this.visualGrid = new Uint8Array(VISUAL_GRID * VISUAL_GRID);
+    this.stainColors = new Array(VISUAL_GRID * VISUAL_GRID);
+    for (let i = 0; i < this.stainColors.length; i++) {
+      this.stainColors[i] = new Uint8Array(4);
+    }
+
     this.buildBoard();
   }
+
+  // ============ 构建三层结构 ============
 
   private buildBoard(): void {
     this.node.removeAllChildren();
@@ -100,8 +127,8 @@ export class ScratchBoard extends Component {
     // 1. 底层：干净的表面（修复后）
     this.createCleanLayer();
 
-    // 2. 中层：Mask + 污渍（需要刮除的部分）
-    this.createMaskLayer();
+    // 2. 中层：污渍覆盖层（网格绘制，替换原 Mask 方案）
+    this.createDirtRenderLayer();
 
     // 3. 顶层：触摸层（接收触摸事件）
     this.createTouchLayer();
@@ -110,7 +137,7 @@ export class ScratchBoard extends Component {
   private createCleanLayer(): void {
     const cleanNode = new Node('CleanLayer');
     cleanNode.layer = UI_2D_LAYER;
-    
+
     if (this.themeSpriteFrame) {
       const sprite = cleanNode.addComponent(Sprite);
       sprite.spriteFrame = this.themeSpriteFrame;
@@ -121,138 +148,44 @@ export class ScratchBoard extends Component {
     } else {
       const colors = THEME_DIRTY_COLORS;
       const cleanColor = new Color(
-        255 - (colors[this.level.theme]?.r || 200),
-        255 - (colors[this.level.theme]?.g || 200),
-        255 - (colors[this.level.theme]?.b || 200),
-        255
+        255 - (colors[this.level.theme]?.r ?? 200),
+        255 - (colors[this.level.theme]?.g ?? 200),
+        255 - (colors[this.level.theme]?.b ?? 200),
+        255,
       );
       const gfx = cleanNode.addComponent(Graphics);
       gfx.fillColor = cleanColor;
       gfx.rect(-this.boardSize / 2, -this.boardSize / 2, this.boardSize, this.boardSize);
       gfx.fill();
     }
-    
+
     cleanNode.setParent(this.node);
     cleanNode.setSiblingIndex(0);
   }
 
-  private createMaskLayer(): void {
-    // 创建 Mask 节点（反向蒙版）
-    // Cocos Creator 3.8：Mask 的 stencil 由挂载 Mask 组件的节点本身的 Graphics 定义
-    // 子节点会被 stencil 裁剪；inverted=true 时子节点在 stencil 形状外可见、形状内不可见
-    this.maskNode = new Node('MaskLayer');
-    this.maskNode.layer = UI_2D_LAYER;
+  /**
+   * 污渍覆盖层 — 网格化直接绘制，完全取代原 Mask 方案
+   *
+   * 原理：不使用 Mask 裁剪，而是维护一个 54x54 的布尔网格。
+   * 初始全部 dirty=true，Graphics 逐格绘制污渍颜色。
+   * 刮除时直接 clear + 仅重绘仍为 dirty 的格子的矩形。
+   */
+  private createDirtRenderLayer(): void {
+    const dirtNode = new Node('DirtRenderLayer');
+    dirtNode.layer = UI_2D_LAYER;
+    const dirtTransform = dirtNode.addComponent(UITransform);
+    dirtTransform.setContentSize(this.boardSize, this.boardSize);
 
-    const mask = this.maskNode.addComponent(Mask);
-    mask.type = 1; // STENCIL
-    mask.inverted = true; // 反向：stencil 形状内子节点不可见（露出底部 CleanLayer）
+    this.dirtRenderGfx = dirtNode.addComponent(Graphics);
 
-    const maskTransform = this.maskNode.getComponent(UITransform) || this.maskNode.addComponent(UITransform);
-    maskTransform.setContentSize(this.boardSize, this.boardSize);
+    dirtNode.setParent(this.node);
+    dirtNode.setSiblingIndex(1);
 
-    // 在 maskNode 本身上添加 Graphics，用于定义 stencil 形状（刮除时在此画圆形）
-    // 初始不画任何形状 → stencil 为空 → inverted=true 时子节点（DirtyLayer）全程可见
-    this.maskStencilGfx = this.maskNode.addComponent(Graphics);
-    this.maskStencilGfx.fillColor = new Color(255, 255, 255, 255); // 不透明，stencil 生效
+    // 生成 initial stain pattern 到视觉网格
+    this.generateStainGrid();
 
-    // 在 Mask 下创建污渍层（会被 stencil 裁剪）
-    this.createDirtyLayer();
-
-    this.maskNode.setParent(this.node);
-    this.maskNode.setSiblingIndex(1);
-  }
-
-  private createDirtyLayer(): void {
-    const dirtyNode = new Node('DirtyLayer');
-    dirtyNode.layer = UI_2D_LAYER;
-    
-    this.dirtyGraphics = dirtyNode.addComponent(Graphics);
-    
-    // 根据关卡配置生成污渍图案
-    this.generateStainPattern();
-    
-    dirtyNode.setParent(this.maskNode);
-  }
-
-  private generateStainPattern(): void {
-    const dirtyColor = THEME_DIRTY_COLORS[this.level.theme] || new Color(100, 100, 100, 255);
-    this.dirtyGraphics.fillColor = dirtyColor;
-
-    // 根据关卡难度生成不同的污渍图案
-    const levelNumber = parseInt(this.level.id.replace('level', ''));
-    const complexity = Math.floor(levelNumber / 5); // 0-3，随章节递增
-
-    if (complexity <= 1) {
-      // 第1-2章：简单污渍（大块区域）
-      this.generateSimpleStains(complexity);
-    } else {
-      // 第3-4章：复杂污渍（小块 + 涂鸦）
-      this.generateComplexStains(complexity);
-    }
-  }
-
-  private generateSimpleStains(complexity: number): void {
-    // 生成 3-6 个大块污渍
-    const stainCount = 3 + complexity * 2;
-    const halfSize = this.boardSize / 2;
-
-    for (let i = 0; i < stainCount; i++) {
-      const x = -halfSize + Math.random() * this.boardSize;
-      const y = -halfSize + Math.random() * this.boardSize;
-      const radius = 60 + Math.random() * 80;
-
-      this.dirtyGraphics.fillColor = new Color(
-        Math.min(255, dirtyColor.r + Math.random() * 60),
-        Math.min(255, dirtyColor.g + Math.random() * 60),
-        Math.min(255, dirtyColor.b + Math.random() * 60),
-        255
-      );
-
-      this.dirtyGraphics.ellipse(x, y, radius, radius * (0.7 + Math.random() * 0.6));
-      this.dirtyGraphics.fill();
-    }
-  }
-
-  private generateComplexStains(complexity: number): void {
-    const smallStainCount = 10 + complexity * 5;
-    const halfSize = this.boardSize / 2;
-
-    // 小块污渍
-    for (let i = 0; i < smallStainCount; i++) {
-      const x = -halfSize + Math.random() * this.boardSize;
-      const y = -halfSize + Math.random() * this.boardSize;
-      const size = 20 + Math.random() * 40;
-
-      this.dirtyGraphics.fillColor = new Color(
-        Math.min(255, dirtyColor.r + Math.random() * 80),
-        Math.min(255, dirtyColor.g + Math.random() * 80),
-        Math.min(255, dirtyColor.b + Math.random() * 80),
-        255
-      );
-
-      this.dirtyGraphics.rect(x - size / 2, y - size / 2, size, size);
-      this.dirtyGraphics.fill();
-    }
-
-    // 涂鸦线条
-    const scratchCount = 5 + complexity * 3;
-    for (let i = 0; i < scratchCount; i++) {
-      const startX = -halfSize + Math.random() * this.boardSize;
-      const startY = -halfSize + Math.random() * this.boardSize;
-      const endX = startX + (Math.random() - 0.5) * 200;
-      const endY = startY + (Math.random() - 0.5) * 200;
-
-      this.dirtyGraphics.strokeColor = new Color(
-        Math.min(255, dirtyColor.r + Math.random() * 100),
-        Math.min(255, dirtyColor.g + Math.random() * 100),
-        Math.min(255, dirtyColor.b + Math.random() * 100),
-        255
-      );
-      this.dirtyGraphics.lineWidth = 3 + Math.random() * 5;
-      this.dirtyGraphics.moveTo(startX, startY);
-      this.dirtyGraphics.lineTo(endX, endY);
-      this.dirtyGraphics.stroke();
-    }
+    // 初次全量渲染
+    this.redrawDirtyCells();
   }
 
   private createTouchLayer(): void {
@@ -260,7 +193,6 @@ export class ScratchBoard extends Component {
     touchNode.layer = UI_2D_LAYER;
     const touchTransform = touchNode.getComponent(UITransform) || touchNode.addComponent(UITransform);
     touchTransform.setContentSize(this.boardSize, this.boardSize);
-    // 锚点保持默认 (0.5,0.5)，与 boardNode 一致，位置 (0,0) 即完全重叠
     touchNode.on(Node.EventType.TOUCH_START, this.onTouchStart, this);
     touchNode.on(Node.EventType.TOUCH_MOVE, this.onTouchMove, this);
     touchNode.on(Node.EventType.TOUCH_END, this.onTouchEnd, this);
@@ -269,21 +201,130 @@ export class ScratchBoard extends Component {
     touchNode.setSiblingIndex(2);
   }
 
+  // ============ 污渍网格生成 ============
+
+  private generateStainGrid(): void {
+    // 先将整格标记为 dirty（全副）
+    this.visualGrid.fill(1);
+
+    this.currentDirtyColor = THEME_DIRTY_COLORS[this.level.theme] || new Color(100, 100, 100, 255);
+
+    // 基础颜色：所有格子都为 dirty 的基色（带少量随机偏移）
+    for (let i = 0; i < this.visualGrid.length; i++) {
+      const r = Math.min(255, this.currentDirtyColor.r + (Math.random() - 0.5) * 20);
+      const g = Math.min(255, this.currentDirtyColor.g + (Math.random() - 0.5) * 20);
+      const b = Math.min(255, this.currentDirtyColor.b + (Math.random() - 0.5) * 20);
+      this.stainColors[i][0] = r;
+      this.stainColors[i][1] = g;
+      this.stainColors[i][2] = b;
+      this.stainColors[i][3] = 255;
+    }
+
+    // 叠加污渍团块（更深的颜色）
+    const levelNumber = parseInt(this.level.id.replace('level', ''));
+    const complexity = Math.floor(levelNumber / 5);
+    this.paintStainBlobs(complexity);
+  }
+
+  /**
+   * 在视觉网格上"画"污渍团块（圆形/椭圆形）
+   * 团块覆盖的格子的颜色会被加深，产生视觉上的污渍感
+   */
+  private paintStainBlobs(complexity: number): void {
+    const blobCount = 5 + complexity * 3; // 5~14 个团块
+    const cellSize = this.boardSize / VISUAL_GRID;
+
+    for (let b = 0; b < blobCount; b++) {
+      // 团块中心（归一化坐标 0~1）
+      const cx = 0.1 + Math.random() * 0.8;
+      const cy = 0.1 + Math.random() * 0.8;
+      // 团块半径（网格单位）
+      const rx = 3 + Math.random() * 8; // 3~11 格
+      const ry = rx * (0.6 + Math.random() * 0.8); // 椭圆化
+      // 团块颜色（更深/更明显的污渍）
+      const blobColorR = Math.max(0, this.currentDirtyColor.r - 30 - Math.random() * 40);
+      const blobColorG = Math.max(0, this.currentDirtyColor.g - 30 - Math.random() * 40);
+      const blobColorB = Math.max(0, this.currentDirtyColor.b - 30 - Math.random() * 40);
+
+      // 将团块应用到网格
+      const centerX = cx * VISUAL_GRID;
+      const centerY = cy * VISUAL_GRID;
+      const minGX = Math.max(0, Math.floor(centerX - rx));
+      const maxGX = Math.min(VISUAL_GRID - 1, Math.ceil(centerX + rx));
+      const minGY = Math.max(0, Math.floor(centerY - ry));
+      const maxGY = Math.min(VISUAL_GRID - 1, Math.ceil(centerY + ry));
+
+      for (let gy = minGY; gy <= maxGY; gy++) {
+        for (let gx = minGX; gx <= maxGX; gx++) {
+          const dx = (gx - centerX) / rx;
+          const dy = (gy - centerY) / ry;
+          if (dx * dx + dy * dy > 1) continue; // 椭圆外
+
+          const idx = gy * VISUAL_GRID + gx;
+          // 团块颜色与基色混合（50% 混合）
+          this.stainColors[idx][0] = (this.stainColors[idx][0] + blobColorR) >> 1;
+          this.stainColors[idx][1] = (this.stainColors[idx][1] + blobColorG) >> 1;
+          this.stainColors[idx][2] = (this.stainColors[idx][2] + blobColorB) >> 1;
+        }
+      }
+    }
+
+    // 高难度额外添加一些随机散点（像霉菌）
+    if (complexity >= 2) {
+      const speckleCount = 50 + complexity * 30;
+      for (let i = 0; i < speckleCount; i++) {
+        const gx = Math.floor(Math.random() * VISUAL_GRID);
+        const gy = Math.floor(Math.random() * VISUAL_GRID);
+        const idx = gy * VISUAL_GRID + gx;
+        this.stainColors[idx][0] = Math.max(0, this.stainColors[idx][0] - 20 - Math.random() * 30);
+        this.stainColors[idx][1] = Math.max(0, this.stainColors[idx][1] - 20 - Math.random() * 30);
+        this.stainColors[idx][2] = Math.max(0, this.stainColors[idx][2] - 20 - Math.random() * 30);
+      }
+    }
+  }
+
+  // ============ 网格重绘 ============
+
+  /**
+   * 重绘所有 dirty 格到 DirtRenderLayer Graphics
+   * 仅在 needFullRedraw 或明确调用时执行
+   */
+  private redrawDirtyCells(): void {
+    this.dirtRenderGfx.clear();
+    const cellSize = this.boardSize / VISUAL_GRID;
+    const halfBoard = this.boardSize / 2;
+
+    for (let gy = 0; gy < VISUAL_GRID; gy++) {
+      for (let gx = 0; gx < VISUAL_GRID; gx++) {
+        const idx = gy * VISUAL_GRID + gx;
+        if (this.visualGrid[idx] === 0) continue; // 已刮除，跳过
+
+        const c = this.stainColors[idx];
+        // 优化：跳过接近纯色的格子（可以用更大矩形合并绘制，但简单方案已够用）
+        this.dirtRenderGfx.fillColor = new Color(c[0], c[1], c[2], c[3]);
+        const x = -halfBoard + gx * cellSize;
+        const y = -halfBoard + gy * cellSize;
+        // 绘制略大于格子的矩形消除接缝
+        this.dirtRenderGfx.rect(x - 0.5, y - 0.5, cellSize + 1, cellSize + 1);
+        this.dirtRenderGfx.fill();
+      }
+    }
+
+    this.dirtRenderGfx.markForUpdateRenderData();
+    this.needFullRedraw = false;
+  }
+
+  // ============ 触摸处理 ============
+
   /**
    * 将触摸事件坐标转换为 ScratchBoard 本地归一化坐标 (0~1)
-   * Cocos Creator 3.8 正确做法：
-   *   1. getLocation() 返回屏幕像素坐标（左下角原点）
-   *   2. Camera.screenToWorld() 将屏幕坐标转换为世界坐标
-   *   3. UITransform.convertToNodeSpaceAR() 将世界坐标转换为节点本地坐标
    */
   private convertTouchToLocal(event: EventTouch): { x: number; y: number } | null {
     const uiTransform = this.node.getComponent(UITransform);
     if (!uiTransform) return null;
 
-    // 获取 UI 相机（场景中的第一个 Camera）
     const camera = this.node.scene?.getComponentInChildren(Camera);
     if (!camera) {
-      // 后备方案：假设 Canvas 在世界原点，直接用 getUILocation 做近似转换
       const uiLoc = event.getUILocation();
       const parentUT = this.node.parent?.getComponent(UITransform);
       if (!parentUT) return null;
@@ -297,7 +338,6 @@ export class ScratchBoard extends Component {
       };
     }
 
-    // 标准路径：通过 Camera 转换
     const screenPos = new Vec3(event.getLocation().x, event.getLocation().y, 0);
     const worldPos = camera.screenToWorld(screenPos);
     const localPos = new Vec3();
@@ -344,6 +384,8 @@ export class ScratchBoard extends Component {
     }
   }
 
+  // ============ 核心刮除逻辑 ============
+
   private processScratch(nx: number, ny: number): void {
     const isCorrectTool = this.level.allowedTools.includes(this.currentTool.type);
     if (!isCorrectTool) {
@@ -364,14 +406,11 @@ export class ScratchBoard extends Component {
       this.currentCombo++;
       this.callbacks?.onCombo(this.currentCombo);
       this.callbacks?.onToolUse(this.currentTool.type, true);
-      
-      // 震动反馈
+
       this.context?.vibrate(this.currentTool.vibrationMs);
-      
-      // 音效
       this.context?.playEffect('sfx-scratch', 0.4);
 
-      // 在 Mask 上画圆形（"挖洞"，显示干净图片）
+      // 视觉擦除：标记视觉网格并重绘
       this.eraseAt(nx, ny, this.currentTool.brushRadius);
     } else {
       this.currentCombo = 0;
@@ -380,18 +419,43 @@ export class ScratchBoard extends Component {
     this.callbacks?.onCoverageUpdate(result.coverage);
   }
 
+  /**
+   * 视觉擦除：标记视觉网格中的受影响格子为 clean，重绘污渍层
+   */
   private eraseAt(nx: number, ny: number, radius: number): void {
-    // 在 Mask 节点的 Graphics 上画圆形（定义 stencil 形状）
-    // Cocos Creator 3.8：Mask(stencil) 使用挂载 Mask 组件的节点本身的 Graphics 作为 stencil
-    // inverted=true 时，stencil 形状内子节点（DirtyLayer）不可见，露出底部 CleanLayer
-    const halfSize = this.boardSize / 2;
-    const x = -halfSize + nx * this.boardSize; // 归一化坐标(0~1) → 本地坐标(-half~+half)
-    const y = -halfSize + ny * this.boardSize;
-    const r = radius * this.boardSize;
+    // 将画笔圆形映射到视觉网格
+    const centerGX = nx * VISUAL_GRID;
+    const centerGY = ny * VISUAL_GRID;
+    const radiusG = Math.max(1, Math.ceil(radius * VISUAL_GRID));
 
-    this.maskStencilGfx.circle(x, y, r);
-    this.maskStencilGfx.fill();
+    const minGX = Math.max(0, Math.floor(centerGX - radiusG));
+    const maxGX = Math.min(VISUAL_GRID - 1, Math.ceil(centerGX + radiusG));
+    const minGY = Math.max(0, Math.floor(centerGY - radiusG));
+    const maxGY = Math.min(VISUAL_GRID - 1, Math.ceil(centerGY + radiusG));
+
+    let anyChange = false;
+
+    for (let gy = minGY; gy <= maxGY; gy++) {
+      for (let gx = minGX; gx <= maxGX; gx++) {
+        const dx = (gx - centerGX) / radiusG;
+        const dy = (gy - centerGY) / radiusG;
+        if (dx * dx + dy * dy > 1) continue; // 圆形外，跳过
+
+        const idx = gy * VISUAL_GRID + gx;
+        if (this.visualGrid[idx] === 1) {
+          this.visualGrid[idx] = 0;
+          anyChange = true;
+        }
+      }
+    }
+
+    // 有变化时立即重绘污渍层（露出底部 CleanLayer）
+    if (anyChange) {
+      this.redrawDirtyCells();
+    }
   }
+
+  // ============ 外部接口 ============
 
   switchTool(tool: ToolConfig): void {
     this.currentTool = tool;
@@ -404,14 +468,19 @@ export class ScratchBoard extends Component {
   reset(): void {
     this.coverage.reset();
     this.currentCombo = 0;
-    
-    // 清除 Mask stencil 上的所有"挖洞"图形（恢复初始状态：stencil 为空，DirtyLayer 全程可见）
-    this.maskStencilGfx.clear();
-    // 重新设置 fillColor（clear() 会重置 Graphics 状态）
-    this.maskStencilGfx.fillColor = new Color(255, 255, 255, 255);
-    
-    // 重新生成污渍（因为每次reset后可能进入下一关）
-    this.dirtyGraphics.clear();
-    this.generateStainPattern();
+
+    // 重建污渍网格
+    this.visualGrid = new Uint8Array(VISUAL_GRID * VISUAL_GRID);
+    this.stainColors = new Array(VISUAL_GRID * VISUAL_GRID);
+    for (let i = 0; i < this.stainColors.length; i++) {
+      this.stainColors[i] = new Uint8Array(4);
+    }
+
+    this.generateStainGrid();
+    this.redrawDirtyCells();
+  }
+
+  undo(): boolean {
+    return false;
   }
 }

@@ -53,6 +53,7 @@ export class LevelRunner {
     }
 
     const tool = this.toolByType.get(stroke.toolType);
+    // 修复：使用错误的工具才算mistake，重复刮除同一区域不算
     if (!tool || !this.level.allowedTools.includes(stroke.toolType)) {
       this.mistakeCount += 1;
       this.currentCombo = 0;
@@ -60,13 +61,18 @@ export class LevelRunner {
     }
 
     const result = this.coverage.applyStroke(stroke.points, tool.brushRadius * tool.erasePower);
-    const mistake = result.changedCells === 0;
+    // 修复：只有使用错误工具才算mistake，刮除已刮过的区域不算错误
+    const mistake = !this.level.allowedTools.includes(stroke.toolType);
     if (mistake) {
       this.mistakeCount += 1;
       this.currentCombo = 0;
     } else {
-      this.currentCombo += 1;
-      this.longestCombo = Math.max(this.longestCombo, this.currentCombo);
+      // 只有成功刮除新单元格才算连击
+      if (result.changedCells > 0) {
+        this.currentCombo += 1;
+        this.longestCombo = Math.max(this.longestCombo, this.currentCombo);
+      }
+      // 注意：刮除已刮过的区域不算错误，也不重置连击
     }
 
     return {
