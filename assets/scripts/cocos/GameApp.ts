@@ -155,10 +155,20 @@ export class GameApp extends Component {
       canvas.cameraComponent = camera;
       canvas.fitWidth = true;
       canvas.fitHeight = true;
-      canvas.alignMode = 1; // ON_RESIZE — 屏幕变化时重新适配
+      canvas.alignMode = 1; // ON_RESIZE
       const canvasUT = canvasNode.addComponent(UITransform);
       canvasUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
       canvasNode.setParent(scene);
+    } else {
+      // Canvas 已存在（从场景文件创建），确保全屏适配
+      const canvas = canvasNode.getComponent(Canvas);
+      if (canvas) {
+        canvas.fitWidth = true;
+        canvas.fitHeight = true;
+        canvas.alignMode = 1;
+      }
+      const canvasUT = canvasNode.getComponent(UITransform) || canvasNode.addComponent(UITransform);
+      canvasUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
     }
 
     if (this.node.parent !== canvasNode) {
@@ -302,54 +312,64 @@ export class GameApp extends Component {
     this.audio.playMusic('bgm-menu');
   }
 
+  private menuPage = 0; // 当前页码
+
   private buildMenuUI(): void {
     const progress = this.context.loadProgress();
+
+    // 每页6关，2列×3行
+    const LEVELS_PER_PAGE = 6;
+    const cols = 2;
+    const cardW = 260;
+    const cardH = 200;
+    const gapX = 20;
+    const gapY = 20;
+    const startX = -((cols * cardW + (cols - 1) * gapX) / 2) + cardW / 2;
+    const startY = 200;
+
+    // 前20关（不含隐藏第21关）
+    const visibleLevels = levelConfigs.filter((l) => l.id !== 'level.21');
+    const totalPages = Math.ceil(visibleLevels.length / LEVELS_PER_PAGE);
 
     const bg = this.createGraphics(this.menuView, 'Bg');
     bg.fillColor = new Color(245, 240, 232);
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
+    // === 顶部标题栏 ===
     const titleBar = this.createGraphics(this.menuView, 'TitleBar');
     titleBar.fillColor = new Color(16, 185, 129);
-    titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 180, DESIGN_WIDTH, 180);
+    titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 120, DESIGN_WIDTH, 120);
     titleBar.fill();
 
-    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 42, new Color(255, 255, 255));
-    titleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 90, 0);
-
-    const subtitleLabel = this.createLabel(this.menuView, 'Subtitle', 'Repair Master', 20, new Color(200, 255, 230));
-    subtitleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 130, 0);
-
-    const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 24, new Color(245, 158, 11));
-    starsLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 200, 0);
+    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 36, new Color(255, 255, 255));
+    titleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 60, 0);
 
     // 右上角设置按钮
-    const settingsBtn = this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 50, DESIGN_HEIGHT / 2 - 90, () => this.showSettings());
+    this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 50, DESIGN_HEIGHT / 2 - 60, () => this.showSettings());
     // 左上角图鉴按钮
-    const collectionBtn = this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 50, DESIGN_HEIGHT / 2 - 90, () => this.showCollection());
+    this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 50, DESIGN_HEIGHT / 2 - 60, () => this.showCollection());
 
-    const cols = 3;
-    const cardW = 200;
-    const cardH = 160;
-    const gapX = 15;
-    const gapY = 15;
-    const startX = -((cols * cardW + (cols - 1) * gapX) / 2) + cardW / 2;
-    const startY = DESIGN_HEIGHT / 2 - 350;
+    // 星数显示
+    const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 24, new Color(245, 158, 11));
+    starsLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 150, 0);
 
-    // 特殊处理第21关：隐藏关卡，不显示在常规网格中
-    const visibleLevels = levelConfigs.filter((l) => l.id !== 'level.21');
+    // === 关卡卡片（当前页） ===
+    const pageStart = this.menuPage * LEVELS_PER_PAGE;
+    const pageEnd = Math.min(pageStart + LEVELS_PER_PAGE, visibleLevels.length);
+    const pageLevels = visibleLevels.slice(pageStart, pageEnd);
 
-    visibleLevels.forEach((level, index) => {
-      const col = index % cols;
-      const row = Math.floor(index / cols);
+    pageLevels.forEach((level, pageIndex) => {
+      const col = pageIndex % cols;
+      const row = Math.floor(pageIndex / cols);
       const x = startX + col * (cardW + gapX);
       const y = startY - row * (cardH + gapY);
 
+      const globalIndex = pageStart + pageIndex;
       const unlocked = isLevelUnlocked(progress, level);
       const bestStars = progress.highestStarsByLevel[level.id] ?? 0;
 
-      const card = this.createLevelCard(this.menuView, level, index, unlocked, bestStars);
+      const card = this.createLevelCard(this.menuView, level, globalIndex, unlocked, bestStars, cardW, cardH);
       card.setPosition(x, y, 0);
 
       if (unlocked) {
@@ -360,24 +380,55 @@ export class GameApp extends Component {
       }
     });
 
-    // 第21关隐藏关卡 - 仅在完成第20关后显示
+    // === 翻页导航 ===
+    const pageLabel = this.createLabel(this.menuView, 'PageLabel', `第 ${this.menuPage + 1} / ${totalPages} 章`, 24, new Color(80, 90, 100));
+    pageLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 120, 0);
+
+    if (this.menuPage > 0) {
+      const prevBtn = this.createButton(this.menuView, 'PrevBtn', '← 上一页', 180, 50, () => {
+        this.menuPage--;
+        this.showMenu();
+      });
+      prevBtn.setPosition(-140, -DESIGN_HEIGHT / 2 + 60, 0);
+      const prevGfx = prevBtn.getComponent(Graphics);
+      if (prevGfx) {
+        prevGfx.fillColor = new Color(60, 68, 75);
+        prevGfx.roundRect(-90, -25, 180, 50, 25);
+        prevGfx.fill();
+      }
+    }
+
+    if (this.menuPage < totalPages - 1) {
+      const nextBtn = this.createButton(this.menuView, 'NextBtn', '下一页 →', 180, 50, () => {
+        this.menuPage++;
+        this.showMenu();
+      });
+      nextBtn.setPosition(140, -DESIGN_HEIGHT / 2 + 60, 0);
+      const nextGfx = nextBtn.getComponent(Graphics);
+      if (nextGfx) {
+        nextGfx.fillColor = new Color(16, 185, 129);
+        nextGfx.roundRect(-90, -25, 180, 50, 25);
+        nextGfx.fill();
+      }
+    }
+
+    // 隐藏关卡第21关 - 仅在解锁后在最后一页显示
     const level21 = levelConfigs.find((l) => l.id === 'level.21')!;
     const level21Unlocked = isLevelUnlocked(progress, level21);
-    const level21BestStars = progress.highestStarsByLevel[level21.id] ?? 0;
-    const level21Index = levelConfigs.indexOf(level21);
-
-    const secretCard = this.createSecretLevelCard(
-      this.menuView,
-      level21,
-      level21Index,
-      level21Unlocked,
-      level21BestStars,
-    );
-    // 放在网格最底部中央
-    const lastRow = Math.floor((visibleLevels.length - 1) / cols);
-    secretCard.setPosition(0, startY - (lastRow + 1) * (cardH + gapY) - 20, 0);
 
     if (level21Unlocked) {
+      const level21Index = levelConfigs.indexOf(level21);
+      const level21BestStars = progress.highestStarsByLevel[level21.id] ?? 0;
+      // 在最后一页底部显示
+      const secretCard = this.createSecretLevelCard(
+        this.menuView,
+        level21,
+        level21Index,
+        level21Unlocked,
+        level21BestStars,
+      );
+      secretCard.setPosition(0, -DESIGN_HEIGHT / 2 + 180, 0);
+
       secretCard.on(Node.EventType.TOUCH_END, () => {
         this.currentLevelIndex = level21Index;
         this.showPlay();
@@ -391,12 +442,14 @@ export class GameApp extends Component {
     index: number,
     unlocked: boolean,
     bestStars: number,
+    cardW: number = 260,
+    cardH: number = 200,
   ): Node {
     const card = new Node(`Level_${index + 1}`);
     card.setParent(parent);
     card.layer = UI_2D_LAYER;
     const ut = card.addComponent(UITransform);
-    ut.setContentSize(200, 160);
+    ut.setContentSize(cardW, cardH);
 
     const gfx = card.addComponent(Graphics);
     if (unlocked) {
@@ -404,46 +457,43 @@ export class GameApp extends Component {
     } else {
       gfx.fillColor = new Color(180, 180, 180);
     }
-    gfx.roundRect(-100, -80, 200, 160, 12);
+    gfx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 16);
     gfx.fill();
 
     gfx.strokeColor = new Color(255, 255, 255, 80);
     gfx.lineWidth = 3;
-    gfx.roundRect(-100, -80, 200, 160, 12);
+    gfx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 16);
     gfx.stroke();
 
-    const levelNum = this.createLabel(card, 'Num', `${index + 1}`, 36, new Color(255, 255, 255));
-    levelNum.node.setPosition(0, 40, 0);
+    const halfH = cardH / 2;
 
-    const themeLabel = this.createLabel(card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 18, new Color(255, 255, 255, 220));
-    themeLabel.node.setPosition(0, 5, 0);
+    // 关卡编号 — 大字居中
+    const levelNum = this.createLabel(card, 'Num', `${index + 1}`, 44, new Color(255, 255, 255));
+    levelNum.node.setPosition(0, 10, 0);
 
-    // 难度角标
-    if (level.difficultyRating > 0) {
-      const diffLabel = this.createLabel(card, 'Difficulty', `难度 ${level.difficultyRating}/10`, 16, new Color(255, 255, 255, 180));
-      diffLabel.node.setPosition(0, -10, 0);
+    // 场景名称 — 编号下方
+    const themeLabel = this.createLabel(card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 20, new Color(255, 255, 255, 220));
+    themeLabel.node.setPosition(0, -halfH + 35, 0);
+
+    // 星星显示
+    const starsStr = unlocked ? '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars) : '☆☆☆☆☆';
+    const starsLabel = this.createLabel(card, 'Stars', starsStr, 22, new Color(255, 220, 100));
+    starsLabel.node.setPosition(0, -halfH + 65, 0);
+
+    if (unlocked && bestStars === 0) {
+      const playLabel = this.createLabel(card, 'Play', '点击开始', 20, new Color(255, 255, 255, 200));
+      playLabel.node.setPosition(0, halfH - 30, 0);
+    } else if (!unlocked) {
+      const lockLabel = this.createLabel(card, 'Lock', '🔒', 32, new Color(255, 255, 255, 180));
+      lockLabel.node.setPosition(0, -20, 0);
+      const reqLabel = this.createLabel(card, 'Req', getUnlockDescription(level), 18, new Color(255, 255, 255, 160));
+      reqLabel.node.setPosition(0, halfH - 35, 0);
     }
 
     // 新机制提示
     if (level.newMechanic) {
-      const newLabel = this.createLabel(card, 'New', '🆕', 18, new Color(255, 255, 100, 255));
-      newLabel.node.setPosition(80, -65, 0);
-    }
-
-    if (unlocked) {
-      const starsStr = '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars);
-      const starsLabel = this.createLabel(card, 'Stars', starsStr, 20, new Color(255, 220, 100));
-      starsLabel.node.setPosition(0, -30, 0);
-
-      if (bestStars === 0) {
-        const playLabel = this.createLabel(card, 'Play', '点击开始', 18, new Color(255, 255, 255, 200));
-        playLabel.node.setPosition(0, -58, 0);
-      }
-    } else {
-      const lockLabel = this.createLabel(card, 'Lock', '🔒', 28, new Color(255, 255, 255, 180));
-      lockLabel.node.setPosition(0, -30, 0);
-      const reqLabel = this.createLabel(card, 'Req', getUnlockDescription(level), 16, new Color(255, 255, 255, 160));
-      reqLabel.node.setPosition(0, -58, 0);
+      const newLabel = this.createLabel(card, 'New', '🆕 新机制', 18, new Color(255, 255, 100, 255));
+      newLabel.node.setPosition(cardW / 2 - 40, halfH - 25, 0);
     }
 
     return card;
@@ -457,85 +507,71 @@ export class GameApp extends Component {
     unlocked: boolean,
     bestStars: number,
   ): Node {
+    const cardW = 280;
+    const cardH = 200;
     const card = new Node(`Level_${index + 1}_Secret`);
     card.setParent(parent);
     card.layer = UI_2D_LAYER;
     const ut = card.addComponent(UITransform);
-    ut.setContentSize(240, 180);
+    ut.setContentSize(cardW, cardH);
 
     const gfx = card.addComponent(Graphics);
+    const halfW = cardW / 2;
+    const halfH = cardH / 2;
 
     if (unlocked) {
       // 金色流光边框 + 炫光背景
       gfx.fillColor = new Color(20, 20, 40, 255);
-      gfx.roundRect(-120, -90, 240, 180, 14);
+      gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
       gfx.fill();
 
-      // 金色边框
       gfx.strokeColor = new Color(255, 215, 0, 220);
       gfx.lineWidth = 4;
-      gfx.roundRect(-120, -90, 240, 180, 14);
+      gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
       gfx.stroke();
 
-      // 内发光
-      gfx.strokeColor = new Color(255, 255, 100, 80);
-      gfx.lineWidth = 2;
-      gfx.roundRect(-108, -78, 216, 156, 10);
-      gfx.stroke();
+      const secretNum = this.createLabel(card, 'Num', '???', 48, new Color(255, 215, 0));
+      secretNum.node.setPosition(0, 20, 0);
 
-      const secretNum = this.createLabel(card, 'Num', '???', 40, new Color(255, 215, 0));
-      secretNum.node.setPosition(0, 45, 0);
+      const titleLabel = this.createLabel(card, 'Title', level.title, 22, new Color(255, 255, 200));
+      titleLabel.node.setPosition(0, -30, 0);
 
-      const titleLabel = this.createLabel(card, 'Title', level.title, 18, new Color(255, 255, 200));
-      titleLabel.node.setPosition(0, 5, 0);
+      const epicLabel = this.createLabel(card, 'Epic', '⚡ 传说关卡 ⚡', 20, new Color(255, 180, 50));
+      epicLabel.node.setPosition(0, -60, 0);
 
-      const epicLabel = this.createLabel(card, 'Epic', '⚡ 传说关卡 ⚡', 12, new Color(255, 180, 50));
-      epicLabel.node.setPosition(0, -22, 0);
-
-      const starsStr = '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars);
-      const starsLabel = this.createLabel(card, 'Stars', starsStr, 16, new Color(255, 220, 100));
-      starsLabel.node.setPosition(0, -50, 0);
-
-      if (bestStars === 0) {
-        const goLabel = this.createLabel(card, 'Go', '🔮 挑战不可能', 14, new Color(255, 180, 60));
-        goLabel.node.setPosition(0, -78, 0);
+      if (bestStars > 0) {
+        const starsStr = '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars);
+        const starsLabel = this.createLabel(card, 'Stars', starsStr, 22, new Color(255, 220, 100));
+        starsLabel.node.setPosition(0, halfH - 30, 0);
+      } else {
+        const goLabel = this.createLabel(card, 'Go', '🔮 点击挑战', 22, new Color(255, 180, 60));
+        goLabel.node.setPosition(0, halfH - 30, 0);
       }
     } else {
       // 迷雾/锁状态
       gfx.fillColor = new Color(40, 40, 60, 255);
-      gfx.roundRect(-120, -90, 240, 180, 14);
+      gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
       gfx.fill();
 
       gfx.strokeColor = new Color(100, 100, 140, 200);
       gfx.lineWidth = 3;
-      gfx.roundRect(-120, -90, 240, 180, 14);
+      gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
       gfx.stroke();
 
-      // 装饰迷雾圆
-      for (let i = 0; i < 6; i++) {
-        const angle = (i / 6) * Math.PI * 2;
-        const rx = Math.cos(angle) * 70;
-        const ry = Math.sin(angle) * 50;
-        gfx.fillColor = new Color(80, 80, 120, 50);
-        gfx.circle(rx, ry, 15 + Math.random() * 10);
-        gfx.fill();
-      }
+      const lockIcon = this.createLabel(card, 'Lock', '🌫️', 40, new Color(150, 150, 200, 200));
+      lockIcon.node.setPosition(0, 10, 0);
 
-      const lockIcon = this.createLabel(card, 'Lock', '🌫️', 36, new Color(150, 150, 200, 200));
-      lockIcon.node.setPosition(0, 20, 0);
+      const secretLabel = this.createLabel(card, 'Secret', '???', 32, new Color(180, 180, 220, 150));
+      secretLabel.node.setPosition(0, -30, 0);
 
-      const secretLabel = this.createLabel(card, 'Secret', '???', 28, new Color(180, 180, 220, 150));
-      secretLabel.node.setPosition(0, -25, 0);
-
-      // 解锁条件提示
       const condLabel = this.createLabel(
         card,
         'Condition',
         '通关第20关解锁',
-        12,
+        18,
         new Color(150, 150, 200, 120),
       );
-      condLabel.node.setPosition(0, -58, 0);
+      condLabel.node.setPosition(0, halfH - 30, 0);
     }
 
     return card;
