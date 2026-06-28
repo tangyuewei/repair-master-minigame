@@ -603,9 +603,9 @@ export class GameApp extends Component {
     overlay.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     overlay.fill();
 
-    // 面板 — 固定宽度，高度根据内容调整
+    // 面板
     const panelW = 440;
-    const panelH = 240;
+    const panelH = 280;
 
     const panel = this.createGraphics(popup, 'Panel');
     panel.fillColor = new Color(40, 48, 55);
@@ -616,24 +616,17 @@ export class GameApp extends Component {
     const titleLabel = this.createLabel(popup, 'Title', '🔒 未解锁', 28, new Color(255, 255, 255));
     titleLabel.node.setPosition(0, panelH / 2 - 40, 0);
 
-    // 解锁条件 — 使用 RESIZE_HEIGHT 自动换行
-    const reqNode = new Node('ReqNode');
-    reqNode.setParent(popup);
-    reqNode.layer = UI_2D_LAYER;
-    const reqUT = reqNode.addComponent(UITransform);
-    reqUT.setContentSize(panelW - 40, 100);
-    reqUT.setPosition(0, -10, 0);
-
+    // 解锁条件 — 分多行手动渲染，避免 Overflow.RESIZE_HEIGHT 兼容性问题
     const reqText = getUnlockDescription(level);
-    const reqLabel = reqNode.addComponent(Label);
-    reqLabel.string = reqText;
-    reqLabel.fontSize = 20;
-    reqLabel.color = new Color(180, 200, 255);
-    reqLabel.overflow = Overflow.RESIZE_HEIGHT;
-    reqLabel.horizontalAlign = HorizontalTextAlignment.CENTER;
-    reqLabel.verticalAlign = VerticalTextAlignment.TOP;
-    reqLabel.lineHeight = 32;
-    reqLabel.enableWrap = true;
+    // 按标点符号拆分，每行显示一段
+    const lines = this.splitUnlockText(reqText);
+    const lineGap = 34;
+    const startY = 30;
+
+    lines.forEach((line, i) => {
+      const lineLabel = this.createLabel(popup, `ReqLine${i}`, line, 20, new Color(180, 200, 255));
+      lineLabel.node.setPosition(0, startY - i * lineGap, 0);
+    });
 
     // 关闭按钮
     const closeBtn = this.createButton(popup, 'CloseBtn', '知道了', 160, 44, () => {
@@ -649,6 +642,32 @@ export class GameApp extends Component {
     }
 
     this.lockInfoPopup = popup;
+  }
+
+  /**
+   * 拆分解锁文字为多行（按逗号、句号、顿号拆分）
+   */
+  private splitUnlockText(text: string): string[] {
+    // 如果有"，"或"、"，按标点拆分成短句
+    const parts = text.split(/[,、，]/);
+    if (parts.length <= 1) return [text];
+
+    // 将最后一段（通常是"均≥X★"）合并到前一段
+    const result: string[] = [];
+    let current = '';
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      if (current.length + trimmed.length < 14) {
+        current += (current ? '、' : '') + trimmed;
+      } else {
+        result.push(current);
+        current = trimmed;
+      }
+    }
+    if (current) result.push(current);
+
+    return result.length > 0 ? result : [text];
   }
 
   // ==================== Play View ====================
