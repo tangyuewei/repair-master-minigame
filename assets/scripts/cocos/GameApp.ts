@@ -971,14 +971,14 @@ export class GameApp extends Component {
 
     const toolbarBg = this.createGraphics(this.playView, 'ToolbarBg');
     toolbarBg.fillColor = new Color(40, 48, 55);
-    toolbarBg.roundRect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, 140, 20);
+    toolbarBg.roundRect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, 180, 20);
     toolbarBg.fill();
 
-    const toolbarLabel = this.createLabel(this.playView, 'ToolbarLabel', '工具', 20, new Color(200, 210, 220));
-    toolbarLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 115, 0);
+    const toolbarLabel = this.createLabel(this.playView, 'ToolbarLabel', '工具', 28, new Color(200, 210, 220));
+    toolbarLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 150, 0);
 
     this.toolButtons = [];
-    const btnSize = 80;
+    const btnSize = 120;
     const gap = 20;
     const totalW = availableTools.length * btnSize + (availableTools.length - 1) * gap;
     const startX = -totalW / 2 + btnSize / 2;
@@ -990,32 +990,32 @@ export class GameApp extends Component {
       btn.layer = UI_2D_LAYER;
       const ut = btn.addComponent(UITransform);
       ut.setContentSize(btnSize, btnSize);
-      btn.setPosition(startX + index * (btnSize + gap), -DESIGN_HEIGHT / 2 + 60, 0);
+      btn.setPosition(startX + index * (btnSize + gap), -DESIGN_HEIGHT / 2 + 80, 0);
 
       const gfx = btn.addComponent(Graphics);
       gfx.fillColor = index === 0 ? new Color(16, 185, 129) : new Color(60, 68, 75);
-      gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 10);
+      gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 14);
       gfx.fill();
 
       if (!isAllowed) {
         gfx.fillColor = new Color(255, 100, 100, 60);
-        gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 10);
+        gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 14);
         gfx.fill();
       }
 
-      const iconLabel = this.createLabel(btn, 'Icon', TOOL_ICONS[tool.type] ?? '?', 28, new Color(255, 255, 255));
-      iconLabel.node.setPosition(0, 12, 0);
+      const iconLabel = this.createLabel(btn, 'Icon', TOOL_ICONS[tool.type] ?? '?', 48, new Color(255, 255, 255));
+      iconLabel.node.setPosition(0, 18, 0);
 
-      const nameLabel = this.createLabel(btn, 'Name', tool.displayName, 16, new Color(255, 255, 255));
-      nameLabel.node.setPosition(0, -12, 0);
+      const nameLabel = this.createLabel(btn, 'Name', tool.displayName, 22, new Color(255, 255, 255));
+      nameLabel.node.setPosition(0, -18, 0);
 
       // 显示工具效果半径和特性 — 让玩家直观看到差异
       const effectiveRadius = Math.round(tool.brushRadius * tool.erasePower * 1000);
       const toolTag = tool.type === 'scraper' ? '精准' :
                       tool.type === 'brush' ? '适中' :
                       tool.type === 'sponge' ? '大面积' : '超大';
-      const effectLabel = this.createLabel(btn, 'Effect', `${toolTag} ${effectiveRadius}`, 14, new Color(200, 240, 220));
-      effectLabel.node.setPosition(0, -30, 0);
+      const effectLabel = this.createLabel(btn, 'Effect', `${toolTag} ${effectiveRadius}`, 18, new Color(200, 240, 220));
+      effectLabel.node.setPosition(0, -40, 0);
 
       btn.on(Node.EventType.TOUCH_END, () => {
         this.selectedToolIndex = index;
@@ -2069,15 +2069,15 @@ export class GameApp extends Component {
     node.setParent(parent);
     node.layer = UI_2D_LAYER;
     const ut = node.addComponent(UITransform);
-    ut.setContentSize(80, 80);
+    ut.setContentSize(100, 100);
     node.setPosition(x, y, 0);
 
     const gfx = node.addComponent(Graphics);
     gfx.fillColor = new Color(255, 255, 255, 60);
-    gfx.roundRect(-40, -40, 80, 80, 40);
+    gfx.roundRect(-50, -50, 100, 100, 50);
     gfx.fill();
 
-    const label = this.createLabel(node, 'Icon', icon, 40, new Color(255, 255, 255));
+    const label = this.createLabel(node, 'Icon', icon, 50, new Color(255, 255, 255));
     label.node.setPosition(0, 0, 0);
 
     node.on(Node.EventType.TOUCH_END, onClick);
