@@ -865,8 +865,8 @@ export class GameApp extends Component {
     topBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 75, DESIGN_WIDTH, 75);
     topBar.fill();
 
-    // 关卡标题 — 居中顶部
-    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 28, new Color(255, 255, 255));
+    // 关卡标题 — 居中顶部（加粗放大0.2倍）
+    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 34, new Color(255, 255, 255));
     levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 20, 0);
 
     // 计时器 — 左上
@@ -916,13 +916,13 @@ export class GameApp extends Component {
       activeToolIndicator.node.setPosition(0, DESIGN_HEIGHT / 2 - 140, 0);
     }
 
-    // 机制提示
+    // 机制提示 — 字体放大
     if (level.themeRule?.mechanicHint) {
       const hintLabel = this.createLabel(
         this.playView,
         'MechanicHint',
         `💡 ${level.themeRule.mechanicHint}`,
-        12,
+        24,
         new Color(200, 180, 100),
       );
       hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 160, 0);
@@ -934,7 +934,7 @@ export class GameApp extends Component {
         this.playView,
         'StageHint',
         `阶段 1/${level.stages.length}`,
-        13,
+        22,
         new Color(100, 200, 255),
       );
       stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 160, 0);
