@@ -877,8 +877,8 @@ export class GameApp extends Component {
     this.comboLabel = this.createLabel(this.playView, 'Combo', '', 24, new Color(100, 255, 150));
     this.comboLabel.node.setPosition(-DESIGN_WIDTH / 2 + 55, DESIGN_HEIGHT / 2 - 55, 0);
 
-    // 暂停按钮 — 右上角
-    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 35, DESIGN_HEIGHT / 2 - 15, () => this.showPause());
+    // 暂停按钮 — 右上角（下移，避免被屏幕边缘裁剪）
+    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 50, DESIGN_HEIGHT / 2 - 50, () => this.showPause());
 
     // 进度条 — 在topBar下方 (y: 540-565)
     const targetLabel = this.createLabel(
@@ -971,7 +971,7 @@ export class GameApp extends Component {
 
     const toolbarBg = this.createGraphics(this.playView, 'ToolbarBg');
     toolbarBg.fillColor = new Color(40, 48, 55);
-    toolbarBg.roundRect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, 180, 20);
+    toolbarBg.roundRect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, 220, 20);
     toolbarBg.fill();
 
     const toolbarLabel = this.createLabel(this.playView, 'ToolbarLabel', '工具', 28, new Color(200, 210, 220));
