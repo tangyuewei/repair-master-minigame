@@ -705,7 +705,7 @@ export class GameApp extends Component {
     boardNode.layer = UI_2D_LAYER;
     const boardUT = boardNode.addComponent(UITransform);
     boardUT.setContentSize(BOARD_SIZE, BOARD_SIZE);
-    boardNode.setPosition(0, 80, 0);
+    boardNode.setPosition(0, -20, 0);
 
     this.scratchBoard = boardNode.addComponent(ScratchBoard);
     this.scratchBoard.setup(
@@ -912,7 +912,7 @@ export class GameApp extends Component {
         24,
         new Color(200, 180, 100),
       );
-      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 185, 0);
+      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 210, 0);
     }
 
     // 阶段指示器
@@ -924,7 +924,7 @@ export class GameApp extends Component {
         22,
         new Color(100, 200, 255),
       );
-      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 185, 0);
+      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 210, 0);
     }
 
     // === 底部操作区 (y: 0-120) ===
@@ -1200,7 +1200,7 @@ export class GameApp extends Component {
     this.comboFlashNode.layer = UI_2D_LAYER;
     const flashUT = this.comboFlashNode.addComponent(UITransform);
     flashUT.setContentSize(DESIGN_WIDTH, 80);
-    this.comboFlashNode.setPosition(0, DESIGN_HEIGHT / 2 - 175, 0);
+    this.comboFlashNode.setPosition(0, 0, 0); // 居中显示，与游戏板重叠但在文字层
     this.comboFlashNode.setParent(this.playView);
 
     this.comboFlashLabel = this.createLabel(this.comboFlashNode, 'ComboText', comboText, 48, new Color(255, 220, 80));
