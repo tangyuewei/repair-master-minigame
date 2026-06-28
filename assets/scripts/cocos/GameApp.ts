@@ -586,7 +586,6 @@ export class GameApp extends Component {
    * 显示解锁信息弹窗 — 点击未解锁卡片时弹出
    */
   private showLockInfoPopup(level: LevelConfig): void {
-    // 先关闭旧弹窗
     if (this.lockInfoPopup) {
       this.lockInfoPopup.destroy();
       this.lockInfoPopup = null;
@@ -599,15 +598,15 @@ export class GameApp extends Component {
     popupUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
     popup.setPosition(0, 0, 0);
 
-    // 半透明遮罩
     const overlay = popup.addComponent(Graphics);
     overlay.fillColor = new Color(0, 0, 0, 160);
     overlay.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     overlay.fill();
 
-    // 弹窗面板
-    const panelW = 400;
-    const panelH = 200;
+    // 面板 — 固定宽度，高度根据内容调整
+    const panelW = 440;
+    const panelH = 240;
+
     const panel = this.createGraphics(popup, 'Panel');
     panel.fillColor = new Color(40, 48, 55);
     panel.roundRect(-panelW / 2, -panelH / 2, panelW, panelH, 20);
@@ -615,12 +614,26 @@ export class GameApp extends Component {
 
     // 标题
     const titleLabel = this.createLabel(popup, 'Title', '🔒 未解锁', 28, new Color(255, 255, 255));
-    titleLabel.node.setPosition(0, panelH / 2 - 35, 0);
+    titleLabel.node.setPosition(0, panelH / 2 - 40, 0);
 
-    // 解锁条件
+    // 解锁条件 — 使用 RESIZE_HEIGHT 自动换行
+    const reqNode = new Node('ReqNode');
+    reqNode.setParent(popup);
+    reqNode.layer = UI_2D_LAYER;
+    const reqUT = reqNode.addComponent(UITransform);
+    reqUT.setContentSize(panelW - 40, 100);
+    reqUT.setPosition(0, -10, 0);
+
     const reqText = getUnlockDescription(level);
-    const reqLabel = this.createLabel(popup, 'Req', reqText, 22, new Color(180, 200, 255));
-    reqLabel.node.setPosition(0, 0, 0);
+    const reqLabel = reqNode.addComponent(Label);
+    reqLabel.string = reqText;
+    reqLabel.fontSize = 20;
+    reqLabel.color = new Color(180, 200, 255);
+    reqLabel.overflow = Overflow.RESIZE_HEIGHT;
+    reqLabel.horizontalAlign = HorizontalTextAlignment.CENTER;
+    reqLabel.verticalAlign = VerticalTextAlignment.TOP;
+    reqLabel.lineHeight = 32;
+    reqLabel.enableWrap = true;
 
     // 关闭按钮
     const closeBtn = this.createButton(popup, 'CloseBtn', '知道了', 160, 44, () => {
