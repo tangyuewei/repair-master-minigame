@@ -1554,11 +1554,15 @@ export class GameApp extends Component {
     if (!this.lastResult) return;
     const level = levelConfigs[this.currentLevelIndex];
     const title = `我在《万能修复大师》${level.title}获得了${this.lastResult.stars}星！`;
-    this.context.share(
-      title,
-      level.shareCardAsset || '',
-      `stars=${this.lastResult.stars}&level=${level.id}`,
-    );
+    try {
+      this.context?.share(
+        title,
+        level.shareCardAsset || '',
+        `stars=${this.lastResult.stars}&level=${level.id}`,
+      );
+    } catch {
+      // 用户取消分享或分享失败，静默处理
+    }
   }
 
   // ==================== Collection View ====================
