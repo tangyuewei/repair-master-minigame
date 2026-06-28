@@ -743,16 +743,20 @@ export class GameApp extends Component {
       this.tutorialOverlay.destroy();
     }
 
+    // 引导遮罩只覆盖游戏板区域(600×600)，不覆盖顶部栏和工具栏
+    const tutorialW = BOARD_SIZE;
+    const tutorialH = BOARD_SIZE;
+
     const overlay = new Node('Tutorial');
     overlay.setParent(this.playView);
     overlay.layer = UI_2D_LAYER;
     const overlayUT = overlay.addComponent(UITransform);
-    overlayUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-    overlay.setPosition(0, 0, 0);
+    overlayUT.setContentSize(tutorialW, tutorialH);
+    overlay.setPosition(0, -20, 0);
 
     const bg = overlay.addComponent(Graphics);
     bg.fillColor = new Color(0, 0, 0, 160);
-    bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
+    bg.rect(-tutorialW / 2, -tutorialH / 2, tutorialW, tutorialH);
     bg.fill();
 
     const steps = [
@@ -804,12 +808,12 @@ export class GameApp extends Component {
 
     if (step.targetArea === 'coverage') {
       const arrow = this.createLabel(overlay, 'Arrow', '↑', 48, new Color(255, 200, 100));
-      arrow.node.setPosition(0, DESIGN_HEIGHT / 2 - 120, 0);
+      arrow.node.setPosition(0, tutorialH / 2 - 100, 0);
     }
 
     if (step.targetArea === 'tools') {
       const arrow = this.createLabel(overlay, 'Arrow', '↓', 48, new Color(255, 200, 100));
-      arrow.node.setPosition(0, -DESIGN_HEIGHT / 2 + 180, 0);
+      arrow.node.setPosition(0, -tutorialH / 2 + 100, 0);
     }
 
     const titleLabel = this.createLabel(overlay, 'Title', step.title, 60, new Color(255, 255, 255));
@@ -828,14 +832,14 @@ export class GameApp extends Component {
       32,
       new Color(160, 160, 160),
     );
-    stepIndicator.node.setPosition(0, -DESIGN_HEIGHT / 2 + 180, 0);
+    stepIndicator.node.setPosition(0, -tutorialH / 2 + 80, 0);
 
     if (this.tutorialStep < steps.length - 1) {
       const nextLabel = this.createLabel(overlay, 'Next', '点击继续 →', 40, new Color(16, 185, 129));
-      nextLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 140, 0);
+      nextLabel.node.setPosition(0, -tutorialH / 2 + 40, 0);
     } else {
       const startLabel = this.createLabel(overlay, 'Start', '点击开始游戏！', 48, new Color(16, 185, 129));
-      startLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 140, 0);
+      startLabel.node.setPosition(0, -tutorialH / 2 + 40, 0);
     }
 
     this.tutorialOverlay = overlay;
