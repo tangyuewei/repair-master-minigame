@@ -346,10 +346,10 @@ export class ScratchBoard extends Component {
     this.toolCursorGfx.circle(cx, cy, radiusPixels);
     this.toolCursorGfx.fill();
 
-    // 中心点
-    this.toolCursorGfx.fillColor = new Color(255, 255, 255, 120);
-    this.toolCursorGfx.circle(cx, cy, 2);
-    this.toolCursorGfx.fill();
+    // 中心点 — 已隐藏，避免干扰游戏体验
+    // this.toolCursorGfx.fillColor = new Color(255, 255, 255, 120);
+    // this.toolCursorGfx.circle(cx, cy, 2);
+    // this.toolCursorGfx.fill();
 
     this.toolCursorGfx.markForUpdateRenderData();
   }

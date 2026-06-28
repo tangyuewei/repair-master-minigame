@@ -134,42 +134,36 @@ export class GameApp extends Component {
     const scene = director.getScene();
     if (!scene) return;
 
-    let canvasNode: Node | null = scene.getChildByName('Canvas');
-
-    if (!canvasNode) {
-      const cameraNode = new Node('UICamera');
-      cameraNode.layer = UI_2D_LAYER;
-      const camera = cameraNode.addComponent(Camera);
-      camera.projection = 0;
-      camera.orthoHeight = DESIGN_HEIGHT / 2;
-      camera.near = 1;
-      camera.far = 2000;
-      camera.priority = 1 << 30;
-      camera.visibility = UI_2D_LAYER;
-      cameraNode.setPosition(0, 0, 1000);
-      cameraNode.setParent(scene);
-
-      canvasNode = new Node('Canvas');
-      canvasNode.layer = UI_2D_LAYER;
-      const canvas = canvasNode.addComponent(Canvas);
-      canvas.cameraComponent = camera;
-      canvas.fitWidth = true;
-      canvas.fitHeight = true;
-      canvas.alignMode = 1; // ON_RESIZE
-      const canvasUT = canvasNode.addComponent(UITransform);
-      canvasUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-      canvasNode.setParent(scene);
-    } else {
-      // Canvas 已存在（从场景文件创建），确保全屏适配
-      const canvas = canvasNode.getComponent(Canvas);
-      if (canvas) {
-        canvas.fitWidth = true;
-        canvas.fitHeight = true;
-        canvas.alignMode = 1;
-      }
-      const canvasUT = canvasNode.getComponent(UITransform) || canvasNode.addComponent(UITransform);
-      canvasUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+    // 删除场景文件中可能存在的Canvas（避免双重Canvas导致黑边）
+    const existingCanvas = scene.getChildByName('Canvas');
+    if (existingCanvas) {
+      existingCanvas.destroy();
     }
+
+    // 创建全新的Canvas，确保全屏适配
+    const cameraNode = new Node('UICamera');
+    cameraNode.layer = UI_2D_LAYER;
+    const camera = cameraNode.addComponent(Camera);
+    camera.projection = 0;
+    camera.orthoHeight = DESIGN_HEIGHT / 2;
+    camera.near = 1;
+    camera.far = 2000;
+    camera.priority = 1 << 30;
+    camera.visibility = UI_2D_LAYER;
+    camera.clearFlags = 1; // SOLID_COLOR
+    cameraNode.setPosition(0, 0, 1000);
+    cameraNode.setParent(scene);
+
+    const canvasNode = new Node('Canvas');
+    canvasNode.layer = UI_2D_LAYER;
+    const canvas = canvasNode.addComponent(Canvas);
+    canvas.cameraComponent = camera;
+    canvas.fitWidth = true;
+    canvas.fitHeight = true;
+    canvas.alignMode = 1; // ON_RESIZE
+    const canvasUT = canvasNode.addComponent(UITransform);
+    canvasUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+    canvasNode.setParent(scene);
 
     if (this.node.parent !== canvasNode) {
       this.node.setParent(canvasNode);
@@ -203,10 +197,10 @@ export class GameApp extends Component {
     const title = this.createLabel(this.loadingView, 'Title', '万能修复大师', 48, new Color(16, 185, 129));
     title.node.setPosition(0, 100, 0);
 
-    const subtitle = this.createLabel(this.loadingView, 'Sub', 'Repair Master', 22, new Color(120, 130, 140));
-    subtitle.node.setPosition(0, 50, 0);
+    const subtitle = this.createLabel(this.loadingView, 'Sub', 'Repair Master', 28, new Color(120, 130, 140));
+    tipLabel.node.setPosition(0, 50, 0);
 
-    const tipLabel = this.createLabel(this.loadingView, 'Tip', '正在准备修复工具...', 18, new Color(140, 145, 150));
+    const tipLabel = this.createLabel(this.loadingView, 'Tip', '正在准备修复工具...', 24, new Color(140, 145, 150));
     tipLabel.node.setPosition(0, -100, 0);
 
     const barBg = this.createGraphics(this.loadingView, 'BarBg');
@@ -321,12 +315,12 @@ export class GameApp extends Component {
     // 每页6关，2列×3行
     const LEVELS_PER_PAGE = 6;
     const cols = 2;
-    const cardW = 260;
-    const cardH = 200;
+    const cardW = 300;
+    const cardH = 240;
     const gapX = 20;
     const gapY = 20;
     const startX = -((cols * cardW + (cols - 1) * gapX) / 2) + cardW / 2;
-    const startY = 200;
+    const startY = 220;
 
     // 前20关（不含隐藏第21关）
     const visibleLevels = levelConfigs.filter((l) => l.id !== 'level.21');
@@ -343,7 +337,7 @@ export class GameApp extends Component {
     titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 120, DESIGN_WIDTH, 120);
     titleBar.fill();
 
-    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 36, new Color(255, 255, 255));
+    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 48, new Color(255, 255, 255));
     titleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 60, 0);
 
     // 右上角设置按钮
@@ -352,7 +346,7 @@ export class GameApp extends Component {
     this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 50, DESIGN_HEIGHT / 2 - 60, () => this.showCollection());
 
     // 星数显示
-    const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 24, new Color(245, 158, 11));
+    const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 30, new Color(245, 158, 11));
     starsLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 150, 0);
 
     // === 关卡卡片（当前页） ===
@@ -382,8 +376,8 @@ export class GameApp extends Component {
     });
 
     // === 翻页导航 ===
-    const pageLabel = this.createLabel(this.menuView, 'PageLabel', `${this.menuPage + 1} / ${totalPages}`, 26, new Color(80, 90, 100));
-    pageLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 80, 0);
+    const pageLabel = this.createLabel(this.menuView, 'PageLabel', `${this.menuPage + 1} / ${totalPages}`, 32, new Color(80, 90, 100));
+    pageLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 120, 0);
 
     if (this.menuPage > 0) {
       const prevBtn = this.createButton(this.menuView, 'PrevBtn', '← 上一页', 180, 56, () => {
@@ -469,25 +463,25 @@ export class GameApp extends Component {
     const halfH = cardH / 2;
 
     // 关卡编号 — 大字居中
-    const levelNum = this.createLabel(card, 'Num', `${index + 1}`, 44, new Color(255, 255, 255));
-    levelNum.node.setPosition(0, 10, 0);
+    const levelNum = this.createLabel(card, 'Num', `${index + 1}`, 60, new Color(255, 255, 255));
+    levelNum.node.setPosition(0, 20, 0);
 
     // 场景名称 — 编号下方
-    const themeLabel = this.createLabel(card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 20, new Color(255, 255, 255, 220));
-    themeLabel.node.setPosition(0, -halfH + 35, 0);
+    const themeLabel = this.createLabel(card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 28, new Color(255, 255, 255));
+    themeLabel.node.setPosition(0, -halfH + 40, 0);
 
     // 星星显示
     const starsStr = unlocked ? '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars) : '☆☆☆☆☆';
-    const starsLabel = this.createLabel(card, 'Stars', starsStr, 22, new Color(255, 220, 100));
-    starsLabel.node.setPosition(0, -halfH + 65, 0);
+    const starsLabel = this.createLabel(card, 'Stars', starsStr, 30, new Color(255, 220, 100));
+    starsLabel.node.setPosition(0, -halfH + 75, 0);
 
     if (unlocked && bestStars === 0) {
-      const playLabel = this.createLabel(card, 'Play', '点击开始', 20, new Color(255, 255, 255, 200));
-      playLabel.node.setPosition(0, halfH - 30, 0);
+      const playLabel = this.createLabel(card, 'Play', '点击开始', 28, new Color(255, 255, 255));
+      playLabel.node.setPosition(0, halfH - 35, 0);
     } else if (!unlocked) {
-      const lockLabel = this.createLabel(card, 'Lock', '🔒', 32, new Color(255, 255, 255, 180));
+      const lockLabel = this.createLabel(card, 'Lock', '🔒', 44, new Color(255, 255, 255));
       lockLabel.node.setPosition(0, -20, 0);
-      const reqLabel = this.createLabel(card, 'Req', '未解锁', 18, new Color(255, 255, 255, 160));
+      const reqLabel = this.createLabel(card, 'Req', '未解锁', 26, new Color(255, 255, 255));
       reqLabel.node.setPosition(0, halfH - 35, 0);
       // 点击显示解锁详情
       card.on(Node.EventType.TOUCH_END, () => {
@@ -497,8 +491,8 @@ export class GameApp extends Component {
 
     // 新机制提示
     if (level.newMechanic) {
-      const newLabel = this.createLabel(card, 'New', '🆕 新机制', 18, new Color(255, 255, 100, 255));
-      newLabel.node.setPosition(cardW / 2 - 40, halfH - 25, 0);
+      const newLabel = this.createLabel(card, 'New', '🆕 新', 26, new Color(255, 255, 100, 255));
+      newLabel.node.setPosition(cardW / 2 - 40, halfH - 30, 0);
     }
 
     return card;
@@ -535,22 +529,22 @@ export class GameApp extends Component {
       gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
       gfx.stroke();
 
-      const secretNum = this.createLabel(card, 'Num', '???', 48, new Color(255, 215, 0));
+      const secretNum = this.createLabel(card, 'Num', '???', 56, new Color(255, 215, 0));
       secretNum.node.setPosition(0, 20, 0);
 
-      const titleLabel = this.createLabel(card, 'Title', level.title, 22, new Color(255, 255, 200));
+      const titleLabel = this.createLabel(card, 'Title', level.title, 28, new Color(255, 255, 200));
       titleLabel.node.setPosition(0, -30, 0);
 
-      const epicLabel = this.createLabel(card, 'Epic', '⚡ 传说关卡 ⚡', 20, new Color(255, 180, 50));
+      const epicLabel = this.createLabel(card, 'Epic', '⚡ 传说关卡 ⚡', 26, new Color(255, 180, 50));
       epicLabel.node.setPosition(0, -60, 0);
 
       if (bestStars > 0) {
         const starsStr = '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars);
-        const starsLabel = this.createLabel(card, 'Stars', starsStr, 22, new Color(255, 220, 100));
-        starsLabel.node.setPosition(0, halfH - 30, 0);
+        const starsLabel = this.createLabel(card, 'Stars', starsStr, 28, new Color(255, 220, 100));
+        starsLabel.node.setPosition(0, halfH - 35, 0);
       } else {
-        const goLabel = this.createLabel(card, 'Go', '🔮 点击挑战', 22, new Color(255, 180, 60));
-        goLabel.node.setPosition(0, halfH - 30, 0);
+        const goLabel = this.createLabel(card, 'Go', '🔮 点击挑战', 28, new Color(255, 180, 60));
+        goLabel.node.setPosition(0, halfH - 35, 0);
       }
     } else {
       // 迷雾/锁状态
@@ -563,18 +557,18 @@ export class GameApp extends Component {
       gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
       gfx.stroke();
 
-      const lockIcon = this.createLabel(card, 'Lock', '🌫️', 40, new Color(150, 150, 200, 200));
+      const lockIcon = this.createLabel(card, 'Lock', '🌫️', 50, new Color(150, 150, 200));
       lockIcon.node.setPosition(0, 10, 0);
 
-      const secretLabel = this.createLabel(card, 'Secret', '???', 32, new Color(180, 180, 220, 150));
+      const secretLabel = this.createLabel(card, 'Secret', '???', 40, new Color(200, 200, 240));
       secretLabel.node.setPosition(0, -30, 0);
 
       const condLabel = this.createLabel(
         card,
         'Condition',
         '通关第20关解锁',
-        18,
-        new Color(150, 150, 200, 120),
+        24,
+        new Color(180, 180, 220),
       );
       condLabel.node.setPosition(0, halfH - 30, 0);
     }
@@ -613,17 +607,17 @@ export class GameApp extends Component {
     panel.fill();
 
     // 标题
-    const titleLabel = this.createLabel(popup, 'Title', '🔒 未解锁', 28, new Color(255, 255, 255));
+    const titleLabel = this.createLabel(popup, 'Title', '🔒 未解锁', 36, new Color(255, 255, 255));
     titleLabel.node.setPosition(0, panelH / 2 - 40, 0);
 
     // 解锁条件 — 分多行显示
     const reqText = getUnlockDescription(level);
     const lines = this.splitUnlockText(reqText);
-    const lineGap = 36;
+    const lineGap = 38;
     const startY = 10 + (lines.length - 1) * lineGap / 2;
 
     lines.forEach((line, i) => {
-      const lineLabel = this.createLabel(popup, `ReqLine${i}`, line, 20, new Color(180, 200, 255));
+      const lineLabel = this.createLabel(popup, `ReqLine${i}`, line, 28, new Color(200, 220, 255));
       lineLabel.node.setPosition(0, startY - i * lineGap, 0);
     });
 
@@ -872,15 +866,15 @@ export class GameApp extends Component {
     topBar.fill();
 
     // 关卡标题 — 居中顶部
-    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 22, new Color(255, 255, 255));
+    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 28, new Color(255, 255, 255));
     levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 20, 0);
 
     // 计时器 — 左上
-    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 24, new Color(255, 200, 100));
+    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 30, new Color(255, 200, 100));
     this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 55, DESIGN_HEIGHT / 2 - 20, 0);
 
     // 连击 — 左上角计时器下方（避免与暂停按钮重叠）
-    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 18, new Color(100, 255, 150));
+    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 24, new Color(100, 255, 150));
     this.comboLabel.node.setPosition(-DESIGN_WIDTH / 2 + 55, DESIGN_HEIGHT / 2 - 55, 0);
 
     // 暂停按钮 — 右上角
@@ -902,7 +896,7 @@ export class GameApp extends Component {
     progressBarBg.fill();
 
     this.coverageBar = this.createGraphics(this.playView, 'ProgressBar');
-    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 14, new Color(255, 255, 255));
+    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 20, new Color(255, 255, 255));
     this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 105, 0);
 
     // === 游戏板 (y: ~150-520, 居中) ===
@@ -980,7 +974,7 @@ export class GameApp extends Component {
     toolbarBg.roundRect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, 140, 20);
     toolbarBg.fill();
 
-    const toolbarLabel = this.createLabel(this.playView, 'ToolbarLabel', '工具', 14, new Color(150, 160, 170));
+    const toolbarLabel = this.createLabel(this.playView, 'ToolbarLabel', '工具', 20, new Color(200, 210, 220));
     toolbarLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 115, 0);
 
     this.toolButtons = [];
@@ -1012,7 +1006,7 @@ export class GameApp extends Component {
       const iconLabel = this.createLabel(btn, 'Icon', TOOL_ICONS[tool.type] ?? '?', 28, new Color(255, 255, 255));
       iconLabel.node.setPosition(0, 12, 0);
 
-      const nameLabel = this.createLabel(btn, 'Name', tool.displayName, 10, new Color(255, 255, 255, 200));
+      const nameLabel = this.createLabel(btn, 'Name', tool.displayName, 16, new Color(255, 255, 255));
       nameLabel.node.setPosition(0, -12, 0);
 
       // 显示工具效果半径和特性 — 让玩家直观看到差异
@@ -1020,7 +1014,7 @@ export class GameApp extends Component {
       const toolTag = tool.type === 'scraper' ? '精准' :
                       tool.type === 'brush' ? '适中' :
                       tool.type === 'sponge' ? '大面积' : '超大';
-      const effectLabel = this.createLabel(btn, 'Effect', `${toolTag} ${effectiveRadius}`, 9, new Color(180, 220, 200));
+      const effectLabel = this.createLabel(btn, 'Effect', `${toolTag} ${effectiveRadius}`, 14, new Color(200, 240, 220));
       effectLabel.node.setPosition(0, -30, 0);
 
       btn.on(Node.EventType.TOUCH_END, () => {
@@ -1454,7 +1448,7 @@ export class GameApp extends Component {
     titleLabel.node.setPosition(0, 400, 0);
 
     const level = levelConfigs[this.currentLevelIndex];
-    const levelLabel = this.createLabel(this.resultView, 'LevelName', level.scenarioName ?? level.title, 22, new Color(200, 210, 220));
+    const levelLabel = this.createLabel(this.resultView, 'LevelName', level.scenarioName ?? level.title, 28, new Color(220, 230, 240));
     levelLabel.node.setPosition(0, 350, 0);
 
     const starsGfx = this.createGraphics(this.resultView, 'StarsGfx');
