@@ -1692,8 +1692,13 @@ export class GameApp extends Component {
 
   // ==================== Collection View ====================
 
+  private collectionPage = 0; // 图鉴页码
+  private collectionTab: 'album' | 'skins' = 'album'; // 当前tab
+
   private showCollection(): void {
     this.state = GameState.Collection;
+    this.collectionPage = 0;
+    this.collectionTab = 'album';
     this.hideAllViews();
     this.collectionView.active = true;
     this.collectionView.destroyAllChildren();
@@ -1702,66 +1707,125 @@ export class GameApp extends Component {
 
   private buildCollectionUI(): void {
     const progress = this.context.loadProgress();
+    const ITEMS_PER_PAGE = 6; // 2列×3行
+    const cols = 2;
+    const cardSize = 240;
+    const gapX = 20;
+    const gapY = 20;
+    const startX = -((cols * cardSize + (cols - 1) * gapX) / 2) + cardSize / 2;
+    const startY = 220;
+
+    // 图鉴数据：关卡图鉴 + 工具皮肤
+    const albumItems = levelConfigs.map((l) => ({
+      id: `album.${l.id}`,
+      name: l.scenarioName ?? l.title,
+      icon: THEME_LABELS[l.theme] ?? l.theme,
+      type: 'album' as const,
+    }));
+    const skinItems = toolConfigs.map((t) => ({
+      id: t.skinId,
+      name: t.displayName,
+      icon: TOOL_ICONS[t.type] ?? '?',
+      type: 'skins' as const,
+    }));
+    const items = albumItems.concat(skinItems);
+    const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
 
     const bg = this.createGraphics(this.collectionView, 'Bg');
     bg.fillColor = new Color(245, 240, 232);
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
+    // === 顶部标题栏 ===
     const titleBar = this.createGraphics(this.collectionView, 'TitleBar');
     titleBar.fillColor = new Color(16, 185, 129);
-    titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 120, DESIGN_WIDTH, 120);
+    titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 100, DESIGN_WIDTH, 100);
     titleBar.fill();
 
-    const title = this.createLabel(this.collectionView, 'Title', '📖 修复图鉴', 32, new Color(255, 255, 255));
-    title.node.setPosition(0, DESIGN_HEIGHT / 2 - 60, 0);
+    const title = this.createLabel(this.collectionView, 'Title', '📖 修复图鉴', 42, new Color(255, 255, 255));
+    title.node.setPosition(0, DESIGN_HEIGHT / 2 - 50, 0);
 
-    const backBtn = this.createButton(this.collectionView, 'Back', '← 返回', 100, 44, () => this.showMenu());
-    backBtn.setPosition(-DESIGN_WIDTH / 2 + 70, DESIGN_HEIGHT / 2 - 60, 0);
+    // 返回按钮
+    const backBtn = this.createButton(this.collectionView, 'Back', '← 返回', 140, 50, () => this.showMenu());
+    backBtn.setPosition(-DESIGN_WIDTH / 2 + 90, DESIGN_HEIGHT / 2 - 50, 0);
 
-    // 图鉴条目（每关一个）
-    const section1Title = this.createLabel(this.collectionView, 'S1', '🏆 关卡图鉴', 22, new Color(60, 70, 80));
-    section1Title.node.setPosition(0, DESIGN_HEIGHT / 2 - 180, 0);
+    // Tab切换按钮
+    const albumTabBtn = this.createButton(
+      this.collectionView, 'AlbumTab', '🏆 关卡图鉴', 200, 50,
+      () => { this.collectionTab = 'album'; this.collectionPage = 0; this.showCollection(); },
+    );
+    albumTabBtn.setPosition(-100, DESIGN_HEIGHT / 2 - 130, 0);
+    const albumTabGfx = albumTabBtn.getComponent(Graphics);
+    if (albumTabGfx) {
+      albumTabGfx.fillColor = this.collectionTab === 'album' ? new Color(16, 185, 129) : new Color(100, 110, 120);
+      albumTabGfx.roundRect(-100, -25, 200, 50, 25);
+      albumTabGfx.fill();
+    }
 
-    const albumCols = 4;
-    const albumCardSize = 130;
-    const albumGap = 10;
-    const albumStartY = DESIGN_HEIGHT / 2 - 230;
+    const skinsTabBtn = this.createButton(
+      this.collectionView, 'SkinsTab', '🎨 工具皮肤', 200, 50,
+      () => { this.collectionTab = 'skins'; this.collectionPage = 0; this.showCollection(); },
+    );
+    skinsTabBtn.setPosition(100, DESIGN_HEIGHT / 2 - 130, 0);
+    const skinsTabGfx = skinsTabBtn.getComponent(Graphics);
+    if (skinsTabGfx) {
+      skinsTabGfx.fillColor = this.collectionTab === 'skins' ? new Color(16, 185, 129) : new Color(100, 110, 120);
+      skinsTabGfx.roundRect(-100, -25, 200, 50, 25);
+      skinsTabGfx.fill();
+    }
 
-    levelConfigs.forEach((level, index) => {
-      const col = index % albumCols;
-      const row = Math.floor(index / albumCols);
-      const x = -((albumCols * albumCardSize + (albumCols - 1) * albumGap) / 2) + col * (albumCardSize + albumGap) + albumCardSize / 2;
-      const y = albumStartY - row * (albumCardSize + albumGap) - albumCardSize / 2;
+    // 当前tab的items
+    const currentItems = this.collectionTab === 'album' ? albumItems : skinItems;
+    const currentTotalPages = Math.ceil(currentItems.length / ITEMS_PER_PAGE);
+    const pageStart = this.collectionPage * ITEMS_PER_PAGE;
+    const pageEnd = Math.min(pageStart + ITEMS_PER_PAGE, currentItems.length);
+    const pageItems = currentItems.slice(pageStart, pageEnd);
 
-      const unlocked = progress.unlockedAlbumEntries.includes(`album.${level.id}`);
-      const card = this.createCollectionCard(this.collectionView, level.title, THEME_LABELS[level.theme] ?? '', unlocked, albumCardSize);
+    pageItems.forEach((item, pageIndex) => {
+      const col = pageIndex % cols;
+      const row = Math.floor(pageIndex / cols);
+      const x = startX + col * (cardSize + gapX);
+      const y = startY - row * (cardSize + gapY);
+
+      const unlocked = this.collectionTab === 'album'
+        ? progress.unlockedAlbumEntries.includes(item.id)
+        : progress.unlockedToolSkins.includes(item.id);
+
+      const card = this.createCollectionCard(this.collectionView, item.name, item.icon, unlocked, cardSize);
       card.setPosition(x, y, 0);
     });
 
-    // 工具皮肤
-    const skinY = albumStartY - Math.ceil(levelConfigs.length / albumCols) * (albumCardSize + albumGap) - 40;
-    const section2Title = this.createLabel(this.collectionView, 'S2', '🎨 工具皮肤', 22, new Color(60, 70, 80));
-    section2Title.node.setPosition(0, skinY, 0);
+    // === 翻页导航 ===
+    const pageLabel = this.createLabel(this.collectionView, 'PageLabel', `${this.collectionPage + 1} / ${currentTotalPages}`, 32, new Color(80, 90, 100));
+    pageLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 100, 0);
 
-    toolConfigs.forEach((tool, index) => {
-      const x = -((toolConfigs.length * 130 + (toolConfigs.length - 1) * 10) / 2) + index * 140 + 65;
-      const y = skinY - 90;
-      const unlocked = progress.unlockedToolSkins.includes(tool.skinId);
-      const card = this.createCollectionCard(this.collectionView, tool.displayName, TOOL_ICONS[tool.type] ?? '', unlocked, 130);
-      card.setPosition(x, y, 0);
-    });
+    if (this.collectionPage > 0) {
+      const prevBtn = this.createButton(this.collectionView, 'PrevBtn', '← 上一页', 200, 56, () => {
+        this.collectionPage--;
+        this.showCollection();
+      });
+      prevBtn.setPosition(-160, -DESIGN_HEIGHT / 2 + 100, 0);
+      const prevGfx = prevBtn.getComponent(Graphics);
+      if (prevGfx) {
+        prevGfx.fillColor = new Color(60, 68, 75);
+        prevGfx.roundRect(-100, -28, 200, 56, 28);
+        prevGfx.fill();
+      }
+    }
 
-    // 统计信息
-    const statsY = skinY - 200;
-    const statsBox = this.createGraphics(this.collectionView, 'StatsBox');
-    statsBox.fillColor = new Color(255, 255, 255, 200);
-    statsBox.roundRect(-300, statsY - 80, 600, 100, 12);
-    statsBox.fill();
-
-    const statsText = `总星数: ${progress.totalStars}   图鉴: ${progress.unlockedAlbumEntries.length}/20   皮肤: ${progress.unlockedToolSkins.length}/${toolConfigs.length}`;
-    const statsLabel = this.createLabel(this.collectionView, 'Stats', statsText, 16, new Color(60, 70, 80));
-    statsLabel.node.setPosition(0, statsY - 30, 0);
+    if (this.collectionPage < currentTotalPages - 1) {
+      const nextBtn = this.createButton(this.collectionView, 'NextBtn', '下一页 →', 200, 56, () => {
+        this.collectionPage++;
+        this.showCollection();
+      });
+      nextBtn.setPosition(160, -DESIGN_HEIGHT / 2 + 100, 0);
+      const nextGfx = nextBtn.getComponent(Graphics);
+      if (nextGfx) {
+        nextGfx.fillColor = new Color(16, 185, 129);
+        nextGfx.roundRect(-100, -28, 200, 56, 28);
+        nextGfx.fill();
+      }
+    }
   }
 
   private createCollectionCard(parent: Node, name: string, icon: string, unlocked: boolean, size: number): Node {
@@ -1777,14 +1841,21 @@ export class GameApp extends Component {
     } else {
       gfx.fillColor = new Color(200, 200, 200);
     }
-    gfx.roundRect(-size / 2, -size / 2, size, size, 10);
+    gfx.roundRect(-size / 2, -size / 2, size, size, 16);
     gfx.fill();
 
-    const iconLabel = this.createLabel(card, 'Icon', unlocked ? icon : '❓', unlocked ? 36 : 28, new Color(60, 70, 80));
-    iconLabel.node.setPosition(0, 15, 0);
+    if (!unlocked) {
+      gfx.strokeColor = new Color(150, 150, 160, 120);
+      gfx.lineWidth = 3;
+      gfx.roundRect(-size / 2, -size / 2, size, size, 16);
+      gfx.stroke();
+    }
 
-    const nameLabel = this.createLabel(card, 'Name', unlocked ? name : '???', 13, new Color(80, 85, 90));
-    nameLabel.node.setPosition(0, -30, 0);
+    const iconLabel = this.createLabel(card, 'Icon', unlocked ? icon : '🔒', unlocked ? 60 : 50, new Color(60, 70, 80));
+    iconLabel.node.setPosition(0, 30, 0);
+
+    const nameLabel = this.createLabel(card, 'Name', unlocked ? name : '未解锁', unlocked ? 24 : 20, new Color(60, 70, 80));
+    nameLabel.node.setPosition(0, -size / 2 + 50, 0);
 
     return card;
   }
