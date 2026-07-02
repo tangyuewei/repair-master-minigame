@@ -11,6 +11,7 @@ import {
   type EmitterConfig,
   type ParticleColor,
   type ParticleGraphics,
+  type ParticleState,
 } from './ParticleSystem.ts';
 
 /** 主题 → 污渍颜色映射 */
@@ -125,7 +126,7 @@ export class ScratchEffects {
   }
 
   /** 获取所有活跃粒子（只读） */
-  getParticles(): readonly Particle[] {
+  getParticles(): readonly ParticleState[] {
     return this.particleSystem.getParticles();
   }
 
@@ -134,14 +135,4 @@ export class ScratchEffects {
     this.particleSystem.clear();
     this.trailPoints = [];
   }
-}
-
-/** 粒子外部可见属性（从 ParticleSystem 暴露） */
-interface Particle {
-  x: number;
-  y: number;
-  size: number;
-  alpha: number;
-  color: ParticleColor;
-  rotation: number;
 }

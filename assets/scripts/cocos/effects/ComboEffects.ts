@@ -11,6 +11,7 @@ import {
   type EmitterConfig,
   type ParticleColor,
   type ParticleGraphics,
+  type ParticleState,
 } from './ParticleSystem.ts';
 
 /** 颜色名称类型 */
@@ -115,7 +116,7 @@ export class ComboEffects {
   /**
    * 获取所有活跃粒子（只读）
    */
-  getParticles(): readonly Particle[] {
+  getParticles(): readonly ParticleState[] {
     return this.particleSystem.getParticles();
   }
 
@@ -175,15 +176,4 @@ export class ComboEffects {
     }
     return { r: 255, g: 255, b: 255, a: 255 }; // 默认白色
   }
-}
-
-/** 粒子外部可见属性（从 ParticleSystem 暴露） */
-interface Particle {
-  x: number;
-  y: number;
-  size: number;
-  alpha: number;
-  color: ParticleColor;
-  rotation: number;
-  shape: string;
 }

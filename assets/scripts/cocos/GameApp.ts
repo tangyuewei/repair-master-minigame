@@ -115,6 +115,8 @@ export class GameApp extends Component {
   private celebrationEffects: CelebrationEffects | null = null;
   private comboEffectsGraphics: Graphics | null = null;
   private celebrationEffectsGraphics: Graphics | null = null;
+  private comboEffectsNode: Node | null = null;
+  private celebrationEffectsNode: Node | null = null;
 
   constructor() {
     super();
@@ -742,19 +744,29 @@ export class GameApp extends Component {
 
     this.updateToolButtons();
 
+    // 清理旧的特效节点（避免重复创建）
+    if (this.comboEffectsNode) {
+      this.comboEffectsNode.destroy();
+      this.comboEffectsNode = null;
+    }
+    if (this.celebrationEffectsNode) {
+      this.celebrationEffectsNode.destroy();
+      this.celebrationEffectsNode = null;
+    }
+
     // 初始化连击特效
-    const comboEffectsNode = new Node('ComboEffects');
-    comboEffectsNode.setParent(this.playView);
-    comboEffectsNode.layer = UI_2D_LAYER;
-    this.comboEffectsGraphics = comboEffectsNode.addComponent(Graphics);
+    this.comboEffectsNode = new Node('ComboEffects');
+    this.comboEffectsNode.setParent(this.playView);
+    this.comboEffectsNode.layer = UI_2D_LAYER;
+    this.comboEffectsGraphics = this.comboEffectsNode.addComponent(Graphics);
     this.comboEffects = new ComboEffects();
     this.comboEffects.setGraphics(this.comboEffectsGraphics);
 
     // 初始化庆祝特效
-    const celebrationEffectsNode = new Node('CelebrationEffects');
-    celebrationEffectsNode.setParent(this.playView);
-    celebrationEffectsNode.layer = UI_2D_LAYER;
-    this.celebrationEffectsGraphics = celebrationEffectsNode.addComponent(Graphics);
+    this.celebrationEffectsNode = new Node('CelebrationEffects');
+    this.celebrationEffectsNode.setParent(this.playView);
+    this.celebrationEffectsNode.layer = UI_2D_LAYER;
+    this.celebrationEffectsGraphics = this.celebrationEffectsNode.addComponent(Graphics);
     this.celebrationEffects = new CelebrationEffects();
     this.celebrationEffects.setGraphics(this.celebrationEffectsGraphics);
 

@@ -126,6 +126,15 @@ export class CelebrationEffects {
     }
 
     this.particleSystem.update(dt);
+
+    // 自动停止：所有阶段完成且所有粒子消亡
+    const allFireworksDone = this.fireworkIndex >= this.totalFireworks;
+    const allFallingStarsDone = this.fallingStarsEmitted;
+    const allParticlesDead = this.particleSystem.activeParticles === 0;
+
+    if (allFireworksDone && allFallingStarsDone && allParticlesDead) {
+      this.playing = false;
+    }
   }
 
   /** 当前活跃粒子数量 */
