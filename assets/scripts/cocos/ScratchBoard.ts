@@ -14,6 +14,7 @@ import {
 import { ZoneScratchCoverage } from '../domain/zoneCoverage.ts';
 import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig, ScratchZone } from '../domain/types.ts';
 import { ScratchEffects } from './effects/ScratchEffects.ts';
+import { StainGenerator } from './StainGenerator.ts';
 
 const { ccclass } = _decorator;
 
@@ -413,83 +414,13 @@ export class ScratchBoard extends Component {
   // ============ 污渍网格生成 ============
 
   private generateStainGrid(): void {
-    // 先将整格标记为 dirty（全副）
-    this.visualGrid.fill(1);
-
-    this.currentDirtyColor = THEME_DIRTY_COLORS[this.level.theme] || new Color(100, 100, 100, 255);
-
-    // 基础颜色：所有格子都为 dirty 的基色（带少量随机偏移）
-    for (let i = 0; i < this.visualGrid.length; i++) {
-      const r = Math.min(255, this.currentDirtyColor.r + (Math.random() - 0.5) * 20);
-      const g = Math.min(255, this.currentDirtyColor.g + (Math.random() - 0.5) * 20);
-      const b = Math.min(255, this.currentDirtyColor.b + (Math.random() - 0.5) * 20);
-      this.stainColors[i][0] = r;
-      this.stainColors[i][1] = g;
-      this.stainColors[i][2] = b;
-      this.stainColors[i][3] = 255;
-    }
-
-    // 叠加污渍团块（更深的颜色）
-    const levelNumber = parseInt(this.level.id.replace('level', ''));
-    const complexity = Math.floor(levelNumber / 5);
-    this.paintStainBlobs(complexity);
-  }
-
-  /**
-   * 在视觉网格上"画"污渍团块（圆形/椭圆形）
-   * 团块覆盖的格子的颜色会被加深，产生视觉上的污渍感
-   */
-  private paintStainBlobs(complexity: number): void {
-    const blobCount = 5 + complexity * 3; // 5~14 个团块
-    const cellSize = this.boardSize / VISUAL_GRID;
-
-    for (let b = 0; b < blobCount; b++) {
-      // 团块中心（归一化坐标 0~1）
-      const cx = 0.1 + Math.random() * 0.8;
-      const cy = 0.1 + Math.random() * 0.8;
-      // 团块半径（网格单位）
-      const rx = 3 + Math.random() * 8; // 3~11 格
-      const ry = rx * (0.6 + Math.random() * 0.8); // 椭圆化
-      // 团块颜色（更深/更明显的污渍）
-      const blobColorR = Math.max(0, this.currentDirtyColor.r - 30 - Math.random() * 40);
-      const blobColorG = Math.max(0, this.currentDirtyColor.g - 30 - Math.random() * 40);
-      const blobColorB = Math.max(0, this.currentDirtyColor.b - 30 - Math.random() * 40);
-
-      // 将团块应用到网格
-      const centerX = cx * VISUAL_GRID;
-      const centerY = cy * VISUAL_GRID;
-      const minGX = Math.max(0, Math.floor(centerX - rx));
-      const maxGX = Math.min(VISUAL_GRID - 1, Math.ceil(centerX + rx));
-      const minGY = Math.max(0, Math.floor(centerY - ry));
-      const maxGY = Math.min(VISUAL_GRID - 1, Math.ceil(centerY + ry));
-
-      for (let gy = minGY; gy <= maxGY; gy++) {
-        for (let gx = minGX; gx <= maxGX; gx++) {
-          const dx = (gx - centerX) / rx;
-          const dy = (gy - centerY) / ry;
-          if (dx * dx + dy * dy > 1) continue; // 椭圆外
-
-          const idx = gy * VISUAL_GRID + gx;
-          // 团块颜色与基色混合（50% 混合）
-          this.stainColors[idx][0] = (this.stainColors[idx][0] + blobColorR) >> 1;
-          this.stainColors[idx][1] = (this.stainColors[idx][1] + blobColorG) >> 1;
-          this.stainColors[idx][2] = (this.stainColors[idx][2] + blobColorB) >> 1;
-        }
-      }
-    }
-
-    // 高难度额外添加一些随机散点（像霉菌）
-    if (complexity >= 2) {
-      const speckleCount = 50 + complexity * 30;
-      for (let i = 0; i < speckleCount; i++) {
-        const gx = Math.floor(Math.random() * VISUAL_GRID);
-        const gy = Math.floor(Math.random() * VISUAL_GRID);
-        const idx = gy * VISUAL_GRID + gx;
-        this.stainColors[idx][0] = Math.max(0, this.stainColors[idx][0] - 20 - Math.random() * 30);
-        this.stainColors[idx][1] = Math.max(0, this.stainColors[idx][1] - 20 - Math.random() * 30);
-        this.stainColors[idx][2] = Math.max(0, this.stainColors[idx][2] - 20 - Math.random() * 30);
-      }
-    }
+    this.currentDirtyColor = StainGenerator.generateStainGrid(
+      this.visualGrid,
+      this.stainColors,
+      this.level.theme,
+      this.level.id,
+      THEME_DIRTY_COLORS
+    );
   }
 
   // ============ 网格重绘 ============

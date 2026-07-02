@@ -4,7 +4,7 @@
  * 基于 ParticleSystem（Task 1）构建，提供三阶段庆祝效果：
  * - Phase 1 (0-200ms): 清场光波（所有星级）
  * - Phase 2 (200-1200ms): 烟花爆发（3 星以上）
- * - Phase 3 (800-1500ms): 星星飘散（5 星）
+ * - Phase 3 (800-1500ms): 星星飘散（3 星以上）
  *
  * 纯 TypeScript 实现，零 Cocos 依赖。使用内部阶段/计时器系统
  * 由 update(dt) 驱动，而非 setTimeout。
