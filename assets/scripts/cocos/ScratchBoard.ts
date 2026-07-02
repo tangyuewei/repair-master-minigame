@@ -12,12 +12,14 @@ import {
   Camera,
 } from 'cc';
 import { ZoneScratchCoverage } from '../domain/zoneCoverage.ts';
-import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig, ScratchZone } from '../domain/types.ts';
+import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig } from '../domain/types.ts';
 import { ScratchEffects } from './effects/ScratchEffects.ts';
 import { StainGenerator } from './StainGenerator.ts';
 import { SceneRenderer } from './scene/SceneRenderer.ts';
 import { getSceneConfig, type SceneConfig } from './scene/sceneConfigs.ts';
 import { SparkleEffects } from './effects/SparkleEffects.ts';
+import { BrightnessController } from './scene/BrightnessController.ts';
+import { ZoneOverlayRenderer } from './ZoneOverlayRenderer.ts';
 
 const { ccclass } = _decorator;
 
@@ -95,7 +97,7 @@ export class ScratchBoard extends Component {
   private currentDirtyColor!: Color;
 
   // ---- 区域渲染 ----
-  private zoneOverlayGfx!: Graphics;
+  private zoneOverlayRenderer: ZoneOverlayRenderer = new ZoneOverlayRenderer();
 
   // ---- 工具光标渲染 ----
   private toolCursorGfx!: Graphics;
@@ -108,11 +110,9 @@ export class ScratchBoard extends Component {
   // ---- 场景渲染层 ----
   private sceneRenderer: SceneRenderer | null = null;
   private sceneConfig: SceneConfig | null = null;
-  private backgroundGfx: Graphics | null = null;
+  private cleanLayerGfx: Graphics | null = null;
   private sparkleEffects: SparkleEffects | null = null;
-  private sparkleGfx: Graphics | null = null;
-  private currentBrightness: number = 0.7;
-  private flashAlpha: number = 0;
+  private brightnessController: BrightnessController = new BrightnessController();
 
   // ---- 渲染缓存 ----
   private needFullRedraw = true;
@@ -190,11 +190,8 @@ export class ScratchBoard extends Component {
       this.sparkleEffects.update(dt);
     }
 
-    // 通关闪光淡出
-    if (this.flashAlpha > 0) {
-      this.flashAlpha = Math.max(0, this.flashAlpha - dt * 2); // 300ms 淡出
-      this.renderFlashOverlay();
-    }
+    // 通关闪光淡出（委托给 BrightnessController）
+    this.brightnessController.updateFlash(dt);
   }
 
   // ============ 构建三层结构 ============
@@ -220,13 +217,16 @@ export class ScratchBoard extends Component {
     // 3. 污渍覆盖层（网格绘制，替换原 Mask 方案）
     this.createDirtRenderLayer();
 
-    // 4. 工具光标层（显示当前工具的作用范围，在污渍层之上）
+    // 4. 闪光叠加层（新增：在污渍层之上，触摸层之下）
+    this.createFlashOverlayLayer();
+
+    // 5. 工具光标层（显示当前工具的作用范围，在污渍层之上）
     this.createToolCursorLayer();
 
-    // 5. 顶层：触摸层（接收触摸事件）
+    // 6. 顶层：触摸层（接收触摸事件）
     this.createTouchLayer();
 
-    // 6. 闪亮特效层（在触摸层之上）
+    // 7. 闪亮特效层（在触摸层之上）
     this.createSparkleLayer();
   }
 
@@ -236,10 +236,10 @@ export class ScratchBoard extends Component {
     const bgTransform = bgNode.addComponent(UITransform);
     bgTransform.setContentSize(this.boardSize, this.boardSize);
 
-    this.backgroundGfx = bgNode.addComponent(Graphics);
+    const bgGfx = bgNode.addComponent(Graphics);
 
     if (this.sceneRenderer && this.sceneConfig) {
-      this.sceneRenderer.renderBackground(this.sceneConfig, this.backgroundGfx, this.boardSize);
+      this.sceneRenderer.renderBackground(this.sceneConfig, bgGfx, this.boardSize);
     }
 
     bgNode.setParent(this.node);
@@ -260,8 +260,8 @@ export class ScratchBoard extends Component {
       spriteTransform.setContentSize(this.boardSize, this.boardSize);
     } else if (this.sceneRenderer && this.sceneConfig) {
       // 使用 SceneRenderer 绘制干净场景
-      const gfx = cleanNode.addComponent(Graphics);
-      this.sceneRenderer.renderCleanLayer(this.sceneConfig, gfx, this.boardSize, this.currentBrightness);
+      this.cleanLayerGfx = cleanNode.addComponent(Graphics);
+      this.sceneRenderer.renderCleanLayer(this.sceneConfig, this.cleanLayerGfx, this.boardSize, this.brightnessController.getBrightness());
     } else {
       // 降级：纯色（向后兼容）
       const colors = THEME_DIRTY_COLORS;
@@ -271,10 +271,10 @@ export class ScratchBoard extends Component {
         255 - (colors[this.level.theme]?.b ?? 200),
         255,
       );
-      const gfx = cleanNode.addComponent(Graphics);
-      gfx.fillColor = cleanColor;
-      gfx.rect(-this.boardSize / 2, -this.boardSize / 2, this.boardSize, this.boardSize);
-      gfx.fill();
+      this.cleanLayerGfx = cleanNode.addComponent(Graphics);
+      this.cleanLayerGfx.fillColor = cleanColor;
+      this.cleanLayerGfx.rect(-this.boardSize / 2, -this.boardSize / 2, this.boardSize, this.boardSize);
+      this.cleanLayerGfx.fill();
     }
 
     cleanNode.setParent(this.node);
@@ -286,82 +286,8 @@ export class ScratchBoard extends Component {
    * 用半透明颜色覆盖特殊区域，给玩家明确的视觉提示
    */
   private createZoneOverlayLayer(): void {
-    const zoneNode = new Node('ZoneOverlay');
-    zoneNode.layer = UI_2D_LAYER;
-    const zoneTransform = zoneNode.addComponent(UITransform);
-    zoneTransform.setContentSize(this.boardSize, this.boardSize);
-
-    this.zoneOverlayGfx = zoneNode.addComponent(Graphics);
-
-    zoneNode.setParent(this.node);
-    zoneNode.setSiblingIndex(1);
-
-    this.renderZoneOverlay();
-  }
-
-  /**
-   * 渲染区域覆盖层
-   * forbidden = 红色半透明
-   * sensitive = 黄色半透明
-   * preserve = 金色半透明 + 边框
-   */
-  private renderZoneOverlay(): void {
-    if (!this.level.zones || this.level.zones.length === 0) return;
-
-    this.zoneOverlayGfx.clear();
-    const halfBoard = this.boardSize / 2;
-
-    for (const zone of this.level.zones) {
-      if (zone.type === 'target') continue;
-
-      const color = this.zoneColorForType(zone.type);
-      this.zoneOverlayGfx.fillColor = color;
-      this.zoneOverlayGfx.strokeColor = new Color(color.r, color.g, color.b, Math.min(255, color.a + 80));
-      this.zoneOverlayGfx.lineWidth = 2;
-
-      // 将归一化多边形坐标转换为画板坐标
-      this.zoneOverlayGfx.moveTo(
-        zone.polygon[0].x * this.boardSize - halfBoard,
-        -(zone.polygon[0].y * this.boardSize - halfBoard),
-      );
-      for (let i = 1; i < zone.polygon.length; i++) {
-        this.zoneOverlayGfx.lineTo(
-          zone.polygon[i].x * this.boardSize - halfBoard,
-          -(zone.polygon[i].y * this.boardSize - halfBoard),
-        );
-      }
-      this.zoneOverlayGfx.close();
-      this.zoneOverlayGfx.fill();
-      this.zoneOverlayGfx.stroke();
-
-      // 保留区域额外画锁图标
-      if (zone.type === 'preserve') {
-        const cx = zone.polygon.reduce((s, p) => s + p.x, 0) / zone.polygon.length * this.boardSize - halfBoard;
-        const cy = -(zone.polygon.reduce((s, p) => s + p.y, 0) / zone.polygon.length * this.boardSize - halfBoard);
-        const labelNode = new Node(`Lock_${zone.id}`);
-        labelNode.layer = UI_2D_LAYER;
-        const label = labelNode.addComponent(Graphics);
-        label.fillColor = new Color(255, 215, 0, 200);
-        label.circle(cx, cy, 12);
-        label.fill();
-        labelNode.setParent(this.zoneOverlayGfx.node);
-      }
-    }
-
-    this.zoneOverlayGfx.markForUpdateRenderData();
-  }
-
-  private zoneColorForType(type: string): Color {
-    switch (type) {
-      case 'forbidden':
-        return new Color(255, 60, 60, 50);
-      case 'sensitive':
-        return new Color(255, 200, 50, 40);
-      case 'preserve':
-        return new Color(255, 180, 0, 60);
-      default:
-        return new Color(100, 100, 100, 30);
-    }
+    this.zoneOverlayRenderer.createLayer(this.node, this.boardSize);
+    this.zoneOverlayRenderer.render(this.level.zones);
   }
 
   /**
@@ -382,10 +308,8 @@ export class ScratchBoard extends Component {
     dirtNode.setParent(this.node);
     dirtNode.setSiblingIndex(1);
 
-    // 生成 initial stain pattern 到视觉网格
     this.generateStainGrid();
 
-    // 初次全量渲染
     this.redrawDirtyCells();
   }
 
@@ -418,23 +342,19 @@ export class ScratchBoard extends Component {
     const effectiveRadius = this.currentTool.brushRadius * this.currentTool.erasePower;
     const radiusPixels = effectiveRadius * this.boardSize;
 
-    // 光标位置：跟随触摸位置或在中心
     const cx = this.lastCursorPos ? (this.lastCursorPos.x - 0.5) * this.boardSize : 0;
     const cy = this.lastCursorPos ? -(this.lastCursorPos.y - 0.5) * this.boardSize : 0;
 
-    // 外圈：工具颜色
     const cursorColor = this.getToolCursorColor();
     this.toolCursorGfx.strokeColor = new Color(cursorColor.r, cursorColor.g, cursorColor.b, 150);
     this.toolCursorGfx.lineWidth = 2;
     this.toolCursorGfx.circle(cx, cy, radiusPixels);
     this.toolCursorGfx.stroke();
 
-    // 内圈：半透明填充
     this.toolCursorGfx.fillColor = new Color(cursorColor.r, cursorColor.g, cursorColor.b, 25);
     this.toolCursorGfx.circle(cx, cy, radiusPixels);
     this.toolCursorGfx.fill();
 
-    // 中心点 — 已隐藏，避免干扰游戏体验
     // this.toolCursorGfx.fillColor = new Color(255, 255, 255, 120);
     // this.toolCursorGfx.circle(cx, cy, 2);
     // this.toolCursorGfx.fill();
@@ -457,15 +377,28 @@ export class ScratchBoard extends Component {
     }
   }
 
+  private createFlashOverlayLayer(): void {
+    const flashNode = new Node('FlashOverlay');
+    flashNode.layer = UI_2D_LAYER;
+    const flashTransform = flashNode.addComponent(UITransform);
+    flashTransform.setContentSize(this.boardSize, this.boardSize);
+
+    const flashGfx = flashNode.addComponent(Graphics);
+    this.brightnessController.setFlashGraphics(flashGfx, this.boardSize);
+
+    flashNode.setParent(this.node);
+    flashNode.setSiblingIndex(4); // 在污渍层之上，工具光标层之下
+  }
+
   private createSparkleLayer(): void {
     const sparkleNode = new Node('SparkleLayer');
     sparkleNode.layer = UI_2D_LAYER;
     const sparkleTransform = sparkleNode.addComponent(UITransform);
     sparkleTransform.setContentSize(this.boardSize, this.boardSize);
 
-    this.sparkleGfx = sparkleNode.addComponent(Graphics);
+    const sparkleGfx = sparkleNode.addComponent(Graphics);
     this.sparkleEffects = new SparkleEffects();
-    this.sparkleEffects.setGraphics(this.sparkleGfx);
+    this.sparkleEffects.setGraphics(sparkleGfx);
 
     sparkleNode.setParent(this.node);
     sparkleNode.setSiblingIndex(6);
@@ -844,53 +777,24 @@ export class ScratchBoard extends Component {
     return true;
   }
 
-  // ============ 亮度渐变与闪光效果 ============
+  // ============ 亮度渐变与闪光效果（委托给 BrightnessController） ============
 
   /**
    * 检查并更新亮度（覆盖率阈值：30%/70%）
    */
   private checkBrightnessUpdate(coverage: number): void {
-    const newBrightness = coverage >= 0.7 ? 1.0 : coverage >= 0.3 ? 0.85 : 0.7;
-    if (newBrightness !== this.currentBrightness) {
-      this.currentBrightness = newBrightness;
-      this.redrawCleanLayer();
-    }
-  }
-
-  /**
-   * 重绘干净表面层（应用新的亮度系数）
-   */
-  private redrawCleanLayer(): void {
-    if (!this.sceneRenderer || !this.sceneConfig) return;
-
-    const cleanNode = this.node.getChildByName('CleanLayer');
-    if (!cleanNode) return;
-
-    const gfx = cleanNode.getComponent(Graphics);
-    if (!gfx) return;
-
-    gfx.clear();
-    this.sceneRenderer.renderCleanLayer(this.sceneConfig, gfx, this.boardSize, this.currentBrightness);
+    this.brightnessController.checkBrightnessUpdate(
+      coverage,
+      this.sceneRenderer,
+      this.sceneConfig,
+      this.cleanLayerGfx,
+    );
   }
 
   /**
    * 触发通关闪光效果（公开方法，供 GameApp 调用）
    */
   triggerFlashEffect(): void {
-    this.flashAlpha = 0.6;
-    this.renderFlashOverlay();
-  }
-
-  /**
-   * 渲染闪光叠加层（使用 dirtRenderGfx）
-   */
-  private renderFlashOverlay(): void {
-    if (!this.dirtRenderGfx) return;
-
-    if (this.flashAlpha > 0) {
-      this.dirtRenderGfx.fillColor = new Color(255, 255, 255, Math.round(this.flashAlpha * 255));
-      this.dirtRenderGfx.rect(-this.boardSize / 2, -this.boardSize / 2, this.boardSize, this.boardSize);
-      this.dirtRenderGfx.fill();
-    }
+    this.brightnessController.triggerFlashEffect();
   }
 }
