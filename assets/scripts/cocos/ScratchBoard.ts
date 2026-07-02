@@ -15,6 +15,9 @@ import { ZoneScratchCoverage } from '../domain/zoneCoverage.ts';
 import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig, ScratchZone } from '../domain/types.ts';
 import { ScratchEffects } from './effects/ScratchEffects.ts';
 import { StainGenerator } from './StainGenerator.ts';
+import { SceneRenderer } from './scene/SceneRenderer.ts';
+import { getSceneConfig, type SceneConfig } from './scene/sceneConfigs.ts';
+import { SparkleEffects } from './effects/SparkleEffects.ts';
 
 const { ccclass } = _decorator;
 
@@ -102,6 +105,15 @@ export class ScratchBoard extends Component {
   private effectsGraphics: Graphics | null = null;
   private scratchEffects: ScratchEffects | null = null;
 
+  // ---- 场景渲染层 ----
+  private sceneRenderer: SceneRenderer | null = null;
+  private sceneConfig: SceneConfig | null = null;
+  private backgroundGfx: Graphics | null = null;
+  private sparkleEffects: SparkleEffects | null = null;
+  private sparkleGfx: Graphics | null = null;
+  private currentBrightness: number = 0.7;
+  private flashAlpha: number = 0;
+
   // ---- 渲染缓存 ----
   private needFullRedraw = true;
 
@@ -126,6 +138,16 @@ export class ScratchBoard extends Component {
     this.context = context ?? null;
     this.currentCombo = 0;
     this.themeSpriteFrame = themeSpriteFrame ?? null;
+
+    // 初始化场景渲染器
+    try {
+      this.sceneConfig = getSceneConfig(level.id);
+      this.sceneRenderer = new SceneRenderer();
+    } catch {
+      // 如果没有场景配置，降级使用原有逻辑
+      this.sceneConfig = null;
+      this.sceneRenderer = null;
+    }
 
     this.coverage = new ZoneScratchCoverage({
       widthCells: MASK_CELLS,
@@ -164,6 +186,15 @@ export class ScratchBoard extends Component {
     if (this.scratchEffects) {
       this.scratchEffects.update(dt);
     }
+    if (this.sparkleEffects) {
+      this.sparkleEffects.update(dt);
+    }
+
+    // 通关闪光淡出
+    if (this.flashAlpha > 0) {
+      this.flashAlpha = Math.max(0, this.flashAlpha - dt * 2); // 300ms 淡出
+      this.renderFlashOverlay();
+    }
   }
 
   // ============ 构建三层结构 ============
@@ -176,6 +207,9 @@ export class ScratchBoard extends Component {
       transform.setContentSize(this.boardSize, this.boardSize);
     }
     this.node.layer = UI_2D_LAYER;
+
+    // 0. 背景层（新增：场景氛围背景）
+    this.createBackgroundLayer();
 
     // 1. 底层：干净的表面（修复后）
     this.createCleanLayer();
@@ -191,6 +225,25 @@ export class ScratchBoard extends Component {
 
     // 5. 顶层：触摸层（接收触摸事件）
     this.createTouchLayer();
+
+    // 6. 闪亮特效层（在触摸层之上）
+    this.createSparkleLayer();
+  }
+
+  private createBackgroundLayer(): void {
+    const bgNode = new Node('BackgroundLayer');
+    bgNode.layer = UI_2D_LAYER;
+    const bgTransform = bgNode.addComponent(UITransform);
+    bgTransform.setContentSize(this.boardSize, this.boardSize);
+
+    this.backgroundGfx = bgNode.addComponent(Graphics);
+
+    if (this.sceneRenderer && this.sceneConfig) {
+      this.sceneRenderer.renderBackground(this.sceneConfig, this.backgroundGfx, this.boardSize);
+    }
+
+    bgNode.setParent(this.node);
+    bgNode.setSiblingIndex(0);
   }
 
   private createCleanLayer(): void {
@@ -198,13 +251,19 @@ export class ScratchBoard extends Component {
     cleanNode.layer = UI_2D_LAYER;
 
     if (this.themeSpriteFrame) {
+      // 向后兼容：如果有纹理贴图，继续使用
       const sprite = cleanNode.addComponent(Sprite);
       sprite.spriteFrame = this.themeSpriteFrame;
       sprite.type = 0; // SIMPLE
       sprite.sizeMode = 1; // CUSTOM
       const spriteTransform = cleanNode.getComponent(UITransform) || cleanNode.addComponent(UITransform);
       spriteTransform.setContentSize(this.boardSize, this.boardSize);
+    } else if (this.sceneRenderer && this.sceneConfig) {
+      // 使用 SceneRenderer 绘制干净场景
+      const gfx = cleanNode.addComponent(Graphics);
+      this.sceneRenderer.renderCleanLayer(this.sceneConfig, gfx, this.boardSize, this.currentBrightness);
     } else {
+      // 降级：纯色（向后兼容）
       const colors = THEME_DIRTY_COLORS;
       const cleanColor = new Color(
         255 - (colors[this.level.theme]?.r ?? 200),
@@ -219,7 +278,7 @@ export class ScratchBoard extends Component {
     }
 
     cleanNode.setParent(this.node);
-    cleanNode.setSiblingIndex(0);
+    cleanNode.setSiblingIndex(1);
   }
 
   /**
@@ -396,6 +455,20 @@ export class ScratchBoard extends Component {
       default:
         return new Color(255, 255, 255, 180);
     }
+  }
+
+  private createSparkleLayer(): void {
+    const sparkleNode = new Node('SparkleLayer');
+    sparkleNode.layer = UI_2D_LAYER;
+    const sparkleTransform = sparkleNode.addComponent(UITransform);
+    sparkleTransform.setContentSize(this.boardSize, this.boardSize);
+
+    this.sparkleGfx = sparkleNode.addComponent(Graphics);
+    this.sparkleEffects = new SparkleEffects();
+    this.sparkleEffects.setGraphics(this.sparkleGfx);
+
+    sparkleNode.setParent(this.node);
+    sparkleNode.setSiblingIndex(6);
   }
 
   private createTouchLayer(): void {
@@ -627,11 +700,22 @@ export class ScratchBoard extends Component {
           this.level.theme,
         );
       }
+
+      // 发射闪亮粒子（当刮除足够多格子时）
+      const erasedCount = affectedCells.size;
+      if (erasedCount >= 5 && this.sparkleEffects) {
+        const pixelX = (nx - 0.5) * this.boardSize;
+        const pixelY = -(ny - 0.5) * this.boardSize;
+        this.sparkleEffects.emitSparkles({ x: pixelX, y: pixelY });
+      }
     }
     // 注意：刮到已清理区域（changedCells === 0）不重置连击
     // 这是正常操作，不是错误 — 只有 mistakes 才会重置连击
 
     this.callbacks?.onCoverageUpdate(result.coverage);
+
+    // 更新亮度（覆盖率阈值：30%/70%）
+    this.checkBrightnessUpdate(result.coverage);
   }
 
   /**
@@ -754,6 +838,59 @@ export class ScratchBoard extends Component {
     // 同步回调通知（让GameApp更新撤销按钮UI）
     this.callbacks?.onCoverageUpdate(snapshot.coverage);
 
+    // 撤销时重新检查亮度
+    this.checkBrightnessUpdate(snapshot.coverage);
+
     return true;
+  }
+
+  // ============ 亮度渐变与闪光效果 ============
+
+  /**
+   * 检查并更新亮度（覆盖率阈值：30%/70%）
+   */
+  private checkBrightnessUpdate(coverage: number): void {
+    const newBrightness = coverage >= 0.7 ? 1.0 : coverage >= 0.3 ? 0.85 : 0.7;
+    if (newBrightness !== this.currentBrightness) {
+      this.currentBrightness = newBrightness;
+      this.redrawCleanLayer();
+    }
+  }
+
+  /**
+   * 重绘干净表面层（应用新的亮度系数）
+   */
+  private redrawCleanLayer(): void {
+    if (!this.sceneRenderer || !this.sceneConfig) return;
+
+    const cleanNode = this.node.getChildByName('CleanLayer');
+    if (!cleanNode) return;
+
+    const gfx = cleanNode.getComponent(Graphics);
+    if (!gfx) return;
+
+    gfx.clear();
+    this.sceneRenderer.renderCleanLayer(this.sceneConfig, gfx, this.boardSize, this.currentBrightness);
+  }
+
+  /**
+   * 触发通关闪光效果（公开方法，供 GameApp 调用）
+   */
+  triggerFlashEffect(): void {
+    this.flashAlpha = 0.6;
+    this.renderFlashOverlay();
+  }
+
+  /**
+   * 渲染闪光叠加层（使用 dirtRenderGfx）
+   */
+  private renderFlashOverlay(): void {
+    if (!this.dirtRenderGfx) return;
+
+    if (this.flashAlpha > 0) {
+      this.dirtRenderGfx.fillColor = new Color(255, 255, 255, Math.round(this.flashAlpha * 255));
+      this.dirtRenderGfx.rect(-this.boardSize / 2, -this.boardSize / 2, this.boardSize, this.boardSize);
+      this.dirtRenderGfx.fill();
+    }
   }
 }
