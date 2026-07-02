@@ -189,6 +189,9 @@ export class ScratchBoard extends Component {
     if (this.sparkleEffects) {
       this.sparkleEffects.update(dt);
     }
+    if (this.zoneOverlayRenderer) {
+      this.zoneOverlayRenderer.update(dt);
+    }
 
     // 通关闪光淡出（委托给 BrightnessController）
     this.brightnessController.updateFlash(dt);

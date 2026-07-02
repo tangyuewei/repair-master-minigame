@@ -165,7 +165,7 @@ function checkLevelUnlock(progress: ProgressData, level: LevelConfig): boolean {
   }
 
   // 默认按章节星数解锁
-  return progress.totalStars >= (level.chapter - 1) * 8;
+  return progress.totalStars >= (level.chapter - 1) * 3;
 }
 
 function checkUnlockRequirement(progress: ProgressData, req: UnlockRequirement): boolean {
