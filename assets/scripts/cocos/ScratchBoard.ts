@@ -179,7 +179,7 @@ export class ScratchBoard extends Component {
     this.scratchEffects.setGraphics(this.effectsGraphics);
 
     effectsNode.setParent(this.node);
-    effectsNode.setSiblingIndex(4); // 在工具光标层之上
+    effectsNode.setSiblingIndex(8); // 最顶层：刮除特效（粒子、线条等）
   }
 
   update(dt: number): void {
@@ -205,29 +205,31 @@ export class ScratchBoard extends Component {
     }
     this.node.layer = UI_2D_LAYER;
 
-    // 0. 背景层（新增：场景氛围背景）
+    // 0. 背景层（场景氛围背景）
     this.createBackgroundLayer();
 
-    // 1. 底层：干净的表面（修复后）
+    // 1. 干净表面层（修复后的表面）
     this.createCleanLayer();
 
     // 2. 区域覆盖层（forbidden/sensitive/preserve 区域可视化）
     this.createZoneOverlayLayer();
 
-    // 3. 污渍覆盖层（网格绘制，替换原 Mask 方案）
+    // 3. 污渍渲染层（网格绘制，替换原 Mask 方案）
     this.createDirtRenderLayer();
 
-    // 4. 闪光叠加层（新增：在污渍层之上，触摸层之下）
+    // 4. 闪光叠加层（在污渍层之上，工具光标层之下）
     this.createFlashOverlayLayer();
 
-    // 5. 工具光标层（显示当前工具的作用范围，在污渍层之上）
+    // 5. 工具光标层（显示当前工具的作用范围）
     this.createToolCursorLayer();
 
-    // 6. 顶层：触摸层（接收触摸事件）
+    // 6. 触摸层（接收触摸事件，在工具光标层之上）
     this.createTouchLayer();
 
-    // 7. 闪亮特效层（在触摸层之上）
+    // 7. 闪亮特效层（在触摸层之上，刮除特效层之下）
     this.createSparkleLayer();
+
+    // 注意：EffectsLayer（siblingIndex=8）在 setup() 中通过 initEffects() 创建
   }
 
   private createBackgroundLayer(): void {
@@ -306,7 +308,7 @@ export class ScratchBoard extends Component {
     this.dirtRenderGfx = dirtNode.addComponent(Graphics);
 
     dirtNode.setParent(this.node);
-    dirtNode.setSiblingIndex(1);
+    dirtNode.setSiblingIndex(3); // 在区域覆盖层之上
 
     this.generateStainGrid();
 
@@ -326,7 +328,7 @@ export class ScratchBoard extends Component {
     this.toolCursorGfx = cursorNode.addComponent(Graphics);
 
     cursorNode.setParent(this.node);
-    cursorNode.setSiblingIndex(3); // 在污渍层之上，触摸层之下
+    cursorNode.setSiblingIndex(5); // 在闪光叠加层之上，触摸层之下
 
     this.updateToolCursor();
   }
@@ -401,7 +403,7 @@ export class ScratchBoard extends Component {
     this.sparkleEffects.setGraphics(sparkleGfx);
 
     sparkleNode.setParent(this.node);
-    sparkleNode.setSiblingIndex(6);
+    sparkleNode.setSiblingIndex(7); // 在触摸层之上，特效层之下
   }
 
   private createTouchLayer(): void {
@@ -414,7 +416,7 @@ export class ScratchBoard extends Component {
     touchNode.on(Node.EventType.TOUCH_END, this.onTouchEnd, this);
     touchNode.on(Node.EventType.TOUCH_CANCEL, this.onTouchEnd, this);
     touchNode.setParent(this.node);
-    touchNode.setSiblingIndex(4); // 最高层
+    touchNode.setSiblingIndex(6); // 在工具光标层之上，闪亮特效层之下
   }
 
   // ============ 污渍网格生成 ============
