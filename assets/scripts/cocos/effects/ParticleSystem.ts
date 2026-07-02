@@ -100,6 +100,7 @@ export interface ParticleGraphics {
   clear(): void;
   circle(x: number, y: number, radius: number): void;
   rect(x: number, y: number, width: number, height: number): void;
+  roundRect(x: number, y: number, width: number, height: number, radius: number): void;
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
   close(): void;
