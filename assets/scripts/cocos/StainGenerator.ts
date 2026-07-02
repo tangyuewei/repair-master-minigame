@@ -1,4 +1,5 @@
 import { Color } from 'cc';
+import type { StainPalette } from './scene/sceneConfigs.ts';
 
 const VISUAL_GRID = 54;
 
@@ -8,18 +9,23 @@ const VISUAL_GRID = 54;
 export class StainGenerator {
   /**
    * 生成污渍网格
+   * @param stainPalette 可选的污渍配色方案（来自 sceneConfig），优先于 themeColors
    */
   static generateStainGrid(
     visualGrid: Uint8Array,
     stainColors: Uint8Array[],
     levelTheme: string,
     levelId: string,
-    themeColors: Record<string, Color>
+    themeColors: Record<string, Color>,
+    stainPalette?: StainPalette
   ): Color {
     // 先将整格标记为 dirty（全副）
     visualGrid.fill(1);
 
-    const currentDirtyColor = themeColors[levelTheme] || new Color(100, 100, 100, 255);
+    // 基色：优先使用 stainPalette，降级使用 themeColors
+    const currentDirtyColor = stainPalette
+      ? new Color(stainPalette.baseColor.r, stainPalette.baseColor.g, stainPalette.baseColor.b, 255)
+      : themeColors[levelTheme] || new Color(100, 100, 100, 255);
 
     // 基础颜色：所有格子都为 dirty 的基色（带少量随机偏移）
     for (let i = 0; i < visualGrid.length; i++) {
@@ -35,18 +41,20 @@ export class StainGenerator {
     // 叠加污渍团块（更深的颜色）
     const levelNumber = parseInt(levelId.replace('level', ''));
     const complexity = Math.floor(levelNumber / 5);
-    StainGenerator.paintStainBlobs(stainColors, currentDirtyColor, complexity);
+    StainGenerator.paintStainBlobs(stainColors, currentDirtyColor, complexity, stainPalette);
 
     return currentDirtyColor;
   }
 
   /**
    * 在视觉网格上"画"污渍团块（圆形/椭圆形）
+   * @param stainPalette 可选的污渍配色方案，优先使用 blobColor 和 speckleColor
    */
   private static paintStainBlobs(
     stainColors: Uint8Array[],
     currentDirtyColor: Color,
-    complexity: number
+    complexity: number,
+    stainPalette?: StainPalette
   ): void {
     const blobCount = 5 + complexity * 3; // 5~14 个团块
 
@@ -57,10 +65,17 @@ export class StainGenerator {
       // 团块半径（网格单位）
       const rx = 3 + Math.random() * 8; // 3~11 格
       const ry = rx * (0.6 + Math.random() * 0.8); // 椭圆化
-      // 团块颜色（更深/更明显的污渍）
-      const blobColorR = Math.max(0, currentDirtyColor.r - 30 - Math.random() * 40);
-      const blobColorG = Math.max(0, currentDirtyColor.g - 30 - Math.random() * 40);
-      const blobColorB = Math.max(0, currentDirtyColor.b - 30 - Math.random() * 40);
+      // 团块颜色：优先使用 stainPalette，降级使用现有逻辑
+      let blobColorR: number, blobColorG: number, blobColorB: number;
+      if (stainPalette) {
+        blobColorR = stainPalette.blobColor.r;
+        blobColorG = stainPalette.blobColor.g;
+        blobColorB = stainPalette.blobColor.b;
+      } else {
+        blobColorR = Math.max(0, currentDirtyColor.r - 30 - Math.random() * 40);
+        blobColorG = Math.max(0, currentDirtyColor.g - 30 - Math.random() * 40);
+        blobColorB = Math.max(0, currentDirtyColor.b - 30 - Math.random() * 40);
+      }
 
       // 将团块应用到网格
       const centerX = cx * VISUAL_GRID;
@@ -92,9 +107,16 @@ export class StainGenerator {
         const gx = Math.floor(Math.random() * VISUAL_GRID);
         const gy = Math.floor(Math.random() * VISUAL_GRID);
         const idx = gy * VISUAL_GRID + gx;
-        stainColors[idx][0] = Math.max(0, stainColors[idx][0] - 20 - Math.random() * 30);
-        stainColors[idx][1] = Math.max(0, stainColors[idx][1] - 20 - Math.random() * 30);
-        stainColors[idx][2] = Math.max(0, stainColors[idx][2] - 20 - Math.random() * 30);
+        // 散点颜色：优先使用 stainPalette，降级使用现有逻辑
+        if (stainPalette) {
+          stainColors[idx][0] = stainPalette.speckleColor.r;
+          stainColors[idx][1] = stainPalette.speckleColor.g;
+          stainColors[idx][2] = stainPalette.speckleColor.b;
+        } else {
+          stainColors[idx][0] = Math.max(0, stainColors[idx][0] - 20 - Math.random() * 30);
+          stainColors[idx][1] = Math.max(0, stainColors[idx][1] - 20 - Math.random() * 30);
+          stainColors[idx][2] = Math.max(0, stainColors[idx][2] - 20 - Math.random() * 30);
+        }
       }
     }
   }
