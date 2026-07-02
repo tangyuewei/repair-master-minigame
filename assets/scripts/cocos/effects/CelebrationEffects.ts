@@ -37,7 +37,7 @@ const FIREWORK_COUNTS: Record<number, number> = {
 
 /** 星级 → 掉落星星数量映射 */
 const FALLING_STAR_COUNTS: Record<number, number> = {
-  3: 8,
+  3: 10,
   4: 12,
   5: 15,
 };
@@ -75,7 +75,7 @@ export class CelebrationEffects {
    *
    * Phase 1 (0ms): 清场光波 — 所有星级
    * Phase 2 (200ms+): 烟花爆发 — 3 星以上，每 150ms 一个
-   * Phase 3 (800ms): 掉落星星 — 5 星
+   * Phase 3 (800ms): 掉落星星 — 3 星以上
    *
    * @param starCount - 星级（1-5），决定特效强度
    */
