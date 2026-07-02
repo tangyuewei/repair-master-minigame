@@ -49,10 +49,6 @@ export interface EmitterConfig {
   spread: number;
   /** 发射数量 */
   count: number;
-  /** 是否一次性爆发 */
-  burst: boolean;
-  /** 持续时间（毫秒），burst=true 时忽略 */
-  duration: number;
 }
 
 /** 内部粒子状态 */
@@ -61,6 +57,8 @@ interface Particle {
   y: number;
   vx: number;
   vy: number;
+  /** 重力加速度（像素/秒²） */
+  gravity: number;
   /** 当前大小 */
   size: number;
   /** 终态大小 */
@@ -144,11 +142,12 @@ export class ParticleSystem {
         y: emitter.position.y,
         vx: Math.cos(angleRad) * speed,
         vy: Math.sin(angleRad) * speed,
+        gravity: config.gravity,
         size: config.size,
         sizeEnd: config.sizeEnd,
         sizeStart: config.size,
         color: { ...config.color },
-        colorEnd: config.colorEnd,
+        colorEnd: { ...config.colorEnd },
         colorStart: { ...config.color },
         alpha: config.alpha,
         alphaEnd: config.alphaEnd,
