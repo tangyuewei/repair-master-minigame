@@ -49,30 +49,38 @@ export interface EmitterConfig {
   spread: number;
   /** 发射数量 */
   count: number;
+  /** 基础发射角度（弧度），0 = 向右，π/2 = 向上。默认 0 */
+  directionAngle?: number;
+}
+
+/** 粒子状态（只读暴露给外部） */
+export interface ParticleState {
+  x: number;
+  y: number;
+  /** 当前大小 */
+  size: number;
+  /** 当前颜色 */
+  color: ParticleColor;
+  /** 当前透明度 */
+  alpha: number;
+  /** 当前旋转角度（弧度） */
+  rotation: number;
 }
 
 /** 内部粒子状态 */
-interface Particle {
-  x: number;
-  y: number;
+interface Particle extends ParticleState {
   vx: number;
   vy: number;
   /** 重力加速度（像素/秒²） */
   gravity: number;
-  /** 当前大小 */
-  size: number;
   /** 终态大小 */
   sizeEnd: number;
   /** 初始大小（用于线性插值） */
   sizeStart: number;
-  /** 当前颜色 */
-  color: ParticleColor;
   /** 终态颜色 */
   colorEnd: ParticleColor;
   /** 初始颜色（用于线性插值） */
   colorStart: ParticleColor;
-  /** 当前透明度 */
-  alpha: number;
   /** 终态透明度 */
   alphaEnd: number;
   /** 初始透明度（用于线性插值） */
@@ -83,8 +91,6 @@ interface Particle {
   age: number;
   /** 形状 */
   shape: ParticleShape;
-  /** 当前旋转角度（弧度） */
-  rotation: number;
   /** 旋转速度（弧度/秒） */
   rotationSpeed: number;
 }
@@ -131,8 +137,11 @@ export class ParticleSystem {
     const count = Math.min(emitter.count, remaining);
 
     for (let i = 0; i < count; i++) {
-      // spread 角度均匀分布在 [-spread/2, +spread/2] 范围
-      const angleDeg = emitter.spread * (Math.random() - 0.5);
+      // spread 角度均匀分布在 [-spread/2, +spread/2] 范围，叠加 directionAngle 偏移
+      const baseAngleDeg = emitter.directionAngle
+        ? (emitter.directionAngle * 180) / Math.PI
+        : 0;
+      const angleDeg = baseAngleDeg + emitter.spread * (Math.random() - 0.5);
       const angleRad = (angleDeg * Math.PI) / 180;
       // 速度 ±20% 随机扰动
       const speed = config.speed * (0.8 + Math.random() * 0.4);
@@ -176,9 +185,9 @@ export class ParticleSystem {
       // 进度 [0, 1)
       const progress = p.age / p.lifetime;
 
-      // 位置更新（速度 + 重力）
+      // 位置更新（使用运动学方程：y = v₀t + ½at²）
       p.x += p.vx * dt;
-      p.y += p.vy * dt;
+      p.y += p.vy * dt + 0.5 * p.gravity * dt * dt;
       p.vy += p.gravity * dt;
 
       // 旋转更新
@@ -204,7 +213,7 @@ export class ParticleSystem {
   }
 
   /** 获取所有活跃粒子（只读） */
-  getParticles(): readonly Particle[] {
+  getParticles(): readonly ParticleState[] {
     return this.particles;
   }
 

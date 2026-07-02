@@ -13,6 +13,7 @@ import {
 } from 'cc';
 import { ZoneScratchCoverage } from '../domain/zoneCoverage.ts';
 import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig, ScratchZone } from '../domain/types.ts';
+import { ScratchEffects } from './effects/ScratchEffects.ts';
 
 const { ccclass } = _decorator;
 
@@ -96,6 +97,10 @@ export class ScratchBoard extends Component {
   private toolCursorGfx!: Graphics;
   private lastCursorPos: { x: number; y: number } | null = null;
 
+  // ---- 特效层 ----
+  private effectsGraphics: Graphics | null = null;
+  private scratchEffects: ScratchEffects | null = null;
+
   // ---- 渲染缓存 ----
   private needFullRedraw = true;
 
@@ -135,6 +140,29 @@ export class ScratchBoard extends Component {
     }
 
     this.buildBoard();
+    this.initEffects();
+  }
+
+  // ============ 特效层 ============
+
+  private initEffects(): void {
+    const effectsNode = new Node('EffectsLayer');
+    effectsNode.layer = UI_2D_LAYER;
+    const effectsTransform = effectsNode.addComponent(UITransform);
+    effectsTransform.setContentSize(this.boardSize, this.boardSize);
+
+    this.effectsGraphics = effectsNode.addComponent(Graphics);
+    this.scratchEffects = new ScratchEffects();
+    this.scratchEffects.setGraphics(this.effectsGraphics);
+
+    effectsNode.setParent(this.node);
+    effectsNode.setSiblingIndex(4); // 在工具光标层之上
+  }
+
+  update(dt: number): void {
+    if (this.scratchEffects) {
+      this.scratchEffects.update(dt);
+    }
   }
 
   // ============ 构建三层结构 ============
@@ -656,6 +684,18 @@ export class ScratchBoard extends Component {
 
       // 视觉擦除：标记视觉网格并重绘（使用 brushRadius * erasePower 确保视觉与覆盖率一致）
       this.eraseCells(affectedCells);
+
+      // 发射刮除特效
+      if (this.scratchEffects) {
+        const direction = this.lastTouchPos
+          ? { x: nx - this.lastTouchPos.x, y: ny - this.lastTouchPos.y }
+          : { x: 0, y: 1 };
+        this.scratchEffects.emitScratch(
+          { x: nx * this.boardSize - this.boardSize / 2, y: -(ny * this.boardSize - this.boardSize / 2) },
+          direction,
+          this.level.theme,
+        );
+      }
     }
     // 注意：刮到已清理区域（changedCells === 0）不重置连击
     // 这是正常操作，不是错误 — 只有 mistakes 才会重置连击

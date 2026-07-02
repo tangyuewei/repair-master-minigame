@@ -22,6 +22,8 @@ import { applyLevelResult, getUnlockDescription, isLevelUnlocked } from '../doma
 import { ScratchBoard } from './ScratchBoard.ts';
 import { GameContext, defaultSettings } from './GameContext.ts';
 import { AudioManager } from './AudioManager.ts';
+import { ComboEffects } from './effects/ComboEffects.ts';
+import { CelebrationEffects } from './effects/CelebrationEffects.ts';
 import type { LevelConfig, LevelResult, RepairToolType, ToolConfig } from '../domain/types.ts';
 
 const { ccclass } = _decorator;
@@ -107,6 +109,12 @@ export class GameApp extends Component {
   private timerLabel: Label | null = null;
   private comboLabel: Label | null = null;
   private toolButtons: Node[] = [];
+
+  // ---- 特效系统 ----
+  private comboEffects: ComboEffects | null = null;
+  private celebrationEffects: CelebrationEffects | null = null;
+  private comboEffectsGraphics: Graphics | null = null;
+  private celebrationEffectsGraphics: Graphics | null = null;
 
   constructor() {
     super();
@@ -264,7 +272,7 @@ export class GameApp extends Component {
     this.showMenu();
   }
 
-  update(): void {
+  update(dt: number): void {
     if (this.state === GameState.Playing && this.scratchBoard) {
       const elapsed = (Date.now() - this.startTime) / 1000;
       const level = levelConfigs[this.currentLevelIndex];
@@ -282,6 +290,14 @@ export class GameApp extends Component {
       if (remaining <= 0) {
         this.finishLevel();
       }
+    }
+
+    // 更新特效系统
+    if (this.comboEffects) {
+      this.comboEffects.update(dt);
+    }
+    if (this.celebrationEffects) {
+      this.celebrationEffects.update(dt);
     }
   }
 
@@ -726,6 +742,22 @@ export class GameApp extends Component {
 
     this.updateToolButtons();
 
+    // 初始化连击特效
+    const comboEffectsNode = new Node('ComboEffects');
+    comboEffectsNode.setParent(this.playView);
+    comboEffectsNode.layer = UI_2D_LAYER;
+    this.comboEffectsGraphics = comboEffectsNode.addComponent(Graphics);
+    this.comboEffects = new ComboEffects();
+    this.comboEffects.setGraphics(this.comboEffectsGraphics);
+
+    // 初始化庆祝特效
+    const celebrationEffectsNode = new Node('CelebrationEffects');
+    celebrationEffectsNode.setParent(this.playView);
+    celebrationEffectsNode.layer = UI_2D_LAYER;
+    this.celebrationEffectsGraphics = celebrationEffectsNode.addComponent(Graphics);
+    this.celebrationEffects = new CelebrationEffects();
+    this.celebrationEffects.setGraphics(this.celebrationEffectsGraphics);
+
     // 新手引导：第1关首次进入时
     if (this.currentLevelIndex === 0 && !this.tutorialShown) {
       this.tutorialShown = true;
@@ -1099,6 +1131,11 @@ export class GameApp extends Component {
       this.comboLabel.string = '';
     }
     this.audio.playEffect('sfx-mistake', 0.5);
+
+    // 连击断裂特效
+    if (this.comboEffects) {
+      this.comboEffects.onComboBreak();
+    }
   }
 
   private onZoneMistake(zoneId: string): void {
@@ -1157,6 +1194,11 @@ export class GameApp extends Component {
     // 只更新最长连击记录，不做连击累加
     if (combo > this.longestCombo) {
       this.longestCombo = combo;
+    }
+
+    // 连击特效
+    if (this.comboEffects) {
+      this.comboEffects.onComboUpdate(combo);
     }
 
     if (this.comboLabel) {
@@ -1265,6 +1307,11 @@ export class GameApp extends Component {
       mistakes: this.mistakes,
       longestCombo: this.longestCombo,
     });
+
+    // 通关庆祝特效
+    if (this.celebrationEffects && this.lastResult.completed) {
+      this.celebrationEffects.play(this.lastResult.stars);
+    }
 
     this.showResult();
   }
