@@ -1320,6 +1320,9 @@ export class GameApp extends Component {
       longestCombo: this.longestCombo,
     });
 
+    // 触发通关闪光效果
+    this.scratchBoard?.triggerFlashEffect();
+
     // 通关庆祝特效
     if (this.celebrationEffects && this.lastResult.completed) {
       this.celebrationEffects.play(this.lastResult.stars);
