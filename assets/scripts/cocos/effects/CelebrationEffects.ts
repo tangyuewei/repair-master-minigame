@@ -37,6 +37,8 @@ const FIREWORK_COUNTS: Record<number, number> = {
 
 /** 星级 → 掉落星星数量映射 */
 const FALLING_STAR_COUNTS: Record<number, number> = {
+  3: 8,
+  4: 12,
   5: 15,
 };
 

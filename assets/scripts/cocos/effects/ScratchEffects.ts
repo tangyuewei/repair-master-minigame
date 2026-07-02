@@ -27,17 +27,8 @@ const THEME_DIRTY_COLORS: Record<string, ParticleColor> = {
 /** 默认颜色（未知主题时使用） */
 const DEFAULT_COLOR: ParticleColor = { r: 100, g: 100, b: 100, a: 255 };
 
-/** 轨迹点 */
-interface TrailPoint {
-  x: number;
-  y: number;
-  age: number;
-}
-
 export class ScratchEffects {
   private readonly particleSystem: ParticleSystem;
-  private trailPoints: TrailPoint[] = [];
-  private readonly MAX_TRAIL_POINTS = 8;
 
   constructor() {
     this.particleSystem = new ParticleSystem({ maxParticles: 80 });
@@ -92,32 +83,9 @@ export class ScratchEffects {
     this.particleSystem.emit(config, emitter);
   }
 
-  /**
-   * 更新刮除轨迹
-   *
-   * @param position - 当前刮除位置
-   * @param brushRadius - 笔刷半径（预留参数，未来可用于轨迹宽度）
-   */
-  updateTrail(position: { x: number; y: number }, brushRadius: number): void {
-    this.trailPoints = [
-      ...this.trailPoints,
-      { ...position, age: 0 },
-    ];
-
-    if (this.trailPoints.length > this.MAX_TRAIL_POINTS) {
-      this.trailPoints = this.trailPoints.slice(-this.MAX_TRAIL_POINTS);
-    }
-
-    // 更新所有点的 age（假设 ~60fps，每帧 ~16ms）
-    this.trailPoints = this.trailPoints.map(p => ({ ...p, age: p.age + 16 }));
-  }
-
-  /** 推进时间，更新粒子和轨迹 */
+  /** 推进时间，更新粒子系统 */
   update(dt: number): void {
     this.particleSystem.update(dt);
-
-    // 清除过老的轨迹点（>200ms）
-    this.trailPoints = this.trailPoints.filter(p => p.age < 200);
   }
 
   /** 当前活跃粒子数量 */
@@ -130,9 +98,8 @@ export class ScratchEffects {
     return this.particleSystem.getParticles();
   }
 
-  /** 清除所有粒子和轨迹 */
+  /** 清除所有粒子 */
   clear(): void {
     this.particleSystem.clear();
-    this.trailPoints = [];
   }
 }
