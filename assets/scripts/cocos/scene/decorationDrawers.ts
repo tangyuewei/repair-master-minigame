@@ -1563,3 +1563,277 @@ export function drawFlowerBed(
     gfx.fill();
   }
 }
+
+// ============================================
+// 区域图案绘制函数（Zone Pattern Drawers）
+// ============================================
+
+/**
+ * 锁图案 - 用于 preserve 区域
+ * 简约线条风格：锁身 + 锁环
+ */
+export function drawLock(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  
+  // 锁身（圆角矩形）
+  const lockW = w * 0.5;
+  const lockH = h * 0.6;
+  gfx.roundRect(cx - lockW / 2, cy - lockH / 2 + h * 0.1, lockW, lockH, 4);
+  gfx.stroke();
+  
+  // 锁环（半圆形）
+  const radius = w * 0.2;
+  gfx.moveTo(cx - radius, cy - lockH / 2 + h * 0.1);
+  gfx.arc(cx, cy - lockH / 2 + h * 0.1, radius, Math.PI, 0, false);
+  gfx.stroke();
+  
+  // 锁孔（小圆圈）
+  gfx.fillColor = color;
+  gfx.circle(cx, cy + h * 0.05, w * 0.05);
+  gfx.fill();
+}
+
+/**
+ * 摄像头图案 - 用于 phone 关卡的 preserve 区域
+ * 简约线条风格：镜头 + 机身
+ */
+export function drawCamera(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  
+  // 摄像头机身（圆角矩形）
+  const camW = w * 0.7;
+  const camH = h * 0.5;
+  gfx.roundRect(cx - camW / 2, cy - camH / 2, camW, camH, 6);
+  gfx.stroke();
+  
+  // 镜头（圆圈）
+  gfx.fillColor = color;
+  gfx.circle(cx, cy, w * 0.15);
+  gfx.fill();
+  gfx.strokeColor = lineColor;
+  gfx.circle(cx, cy, w * 0.15);
+  gfx.stroke();
+  
+  // 闪光灯（小矩形）
+  gfx.fillColor = color;
+  gfx.roundRect(cx + w * 0.2, cy - h * 0.15, w * 0.1, h * 0.1, 2);
+  gfx.fill();
+}
+
+/**
+ * 水龙头图案 - 用于 bathroom 关卡的 preserve 区域
+ * 简约线条风格：龙头 + 水流
+ */
+export function drawFaucet(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  
+  // 龙头主体（L 形）
+  gfx.moveTo(cx, cy - h * 0.4);
+  gfx.lineTo(cx, cy - h * 0.1);
+  gfx.lineTo(cx + w * 0.3, cy - h * 0.1);
+  gfx.stroke();
+  
+  // 出水口（小圆圈）
+  gfx.fillColor = color;
+  gfx.circle(cx + w * 0.3, cy - h * 0.1, w * 0.05);
+  gfx.fill();
+  
+  // 水滴（简化）
+  gfx.fillColor = color;
+  gfx.circle(cx + w * 0.3, cy + h * 0.1, w * 0.03);
+  gfx.fill();
+  gfx.circle(cx + w * 0.3, cy + h * 0.2, w * 0.04);
+  gfx.fill();
+}
+
+/**
+ * 雕花图案 - 用于 furniture 关卡的 forbidden 区域
+ * 简约线条风格：对称花纹
+ */
+export function drawCarving(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 1.5;
+  
+  // 中心圆
+  gfx.circle(cx, cy, w * 0.15);
+  gfx.stroke();
+  
+  // 四瓣花纹
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 2;
+    const px = cx + Math.cos(angle) * w * 0.25;
+    const py = cy + Math.sin(angle) * w * 0.25;
+    
+    // 花瓣（小圆圈）
+    gfx.circle(px, py, w * 0.08);
+    gfx.stroke();
+  }
+  
+  // 外框（方形）
+  gfx.lineWidth = 1;
+  gfx.roundRect(cx - w * 0.4, cy - h * 0.4, w * 0.8, h * 0.8, 2);
+  gfx.stroke();
+}
+
+/**
+ * 扬声器图案 - 用于 sensitive 区域
+ * 简约线条风格：喇叭形状 + 声波
+ */
+export function drawSpeaker(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  
+  // 喇叭主体（梯形）
+  const topW = w * 0.3;
+  const botW = w * 0.6;
+  const speakerH = h * 0.6;
+  gfx.moveTo(cx - topW / 2, cy - speakerH / 2);
+  gfx.lineTo(cx + topW / 2, cy - speakerH / 2);
+  gfx.lineTo(cx + botW / 2, cy + speakerH / 2);
+  gfx.lineTo(cx - botW / 2, cy + speakerH / 2);
+  gfx.close();
+  gfx.fill();
+  gfx.stroke();
+  
+  // 声波（同心弧）
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 1;
+  for (let i = 1; i <= 3; i++) {
+    const radius = w * 0.15 * i;
+    gfx.moveTo(cx + botW / 2 + radius * 0.5, cy - radius * 0.3);
+    gfx.arc(cx + botW / 2, cy, radius, -Math.PI / 3, Math.PI / 3, false);
+    gfx.stroke();
+  }
+}
+
+/**
+ * 把手图案 - 用于 furniture 关卡的 preserve 区域
+ * 简约线条风格：门把手形状
+ */
+export function drawHandle(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  
+  // 把手主体（U 形）
+  const handleW = w * 0.4;
+  const handleH = h * 0.3;
+  gfx.moveTo(cx - handleW / 2, cy + handleH / 2);
+  gfx.lineTo(cx - handleW / 2, cy - handleH / 4);
+  gfx.arc(cx, cy - handleH / 4, handleW / 2, Math.PI, 0, false);
+  gfx.lineTo(cx + handleW / 2, cy + handleH / 2);
+  gfx.stroke();
+  
+  // 底座（小矩形）
+  gfx.fillColor = color;
+  gfx.roundRect(cx - w * 0.15, cy + handleH / 2, w * 0.3, h * 0.1, 2);
+  gfx.fill();
+}
+
+/**
+ * 传感器图案 - 用于 phone 关卡的 sensitive 区域
+ * 简约线条风格：感应区 + 波纹
+ */
+export function drawSensor(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 1.5;
+  
+  // 传感器主体（菱形）
+  gfx.moveTo(cx, cy - h * 0.3);
+  gfx.lineTo(cx + w * 0.2, cy);
+  gfx.lineTo(cx, cy + h * 0.3);
+  gfx.lineTo(cx - w * 0.2, cy);
+  gfx.close();
+  gfx.stroke();
+  
+  // 感应波纹（同心菱形）
+  gfx.lineWidth = 1;
+  for (let i = 1; i <= 2; i++) {
+    const offset = i * w * 0.1;
+    gfx.moveTo(cx, cy - h * 0.3 - offset);
+    gfx.lineTo(cx + w * 0.2 + offset * 0.5, cy);
+    gfx.lineTo(cx, cy + h * 0.3 + offset);
+    gfx.lineTo(cx - w * 0.2 - offset * 0.5, cy);
+    gfx.close();
+    gfx.stroke();
+  }
+}
+
+/**
+ * 窗户图案 - 用于 preserve 区域
+ * 简约线条风格：窗框 + 十字
+ */
+export function drawWindowPattern(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  
+  // 窗框（矩形）
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
+  gfx.stroke();
+  
+  // 十字分隔
+  gfx.moveTo(cx, cy - h / 2);
+  gfx.lineTo(cx, cy + h / 2);
+  gfx.stroke();
+  
+  gfx.moveTo(cx - w / 2, cy);
+  gfx.lineTo(cx + w / 2, cy);
+  gfx.stroke();
+  
+  // 窗台（底部线条）
+  gfx.lineWidth = 3;
+  gfx.moveTo(cx - w / 2 - w * 0.05, cy + h / 2);
+  gfx.lineTo(cx + w / 2 + w * 0.05, cy + h / 2);
+  gfx.stroke();
+}

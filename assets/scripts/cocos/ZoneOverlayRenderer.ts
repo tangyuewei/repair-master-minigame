@@ -5,13 +5,15 @@ const UI_2D_LAYER = 1 << 25;
 
 /**
  * 区域覆盖层渲染器 — 可视化 forbidden/sensitive/preserve 区域
- * 用半透明颜色覆盖特殊区域，给玩家明确的视觉提示
+ * 重构版：移除半透明填充，改为边界提示 + 闪烁反馈
  */
 export class ZoneOverlayRenderer {
   private zoneOverlayGfx: Graphics | null = null;
   private boardSize: number = 600;
   private pulsePhase: number = 0;
   private zones: ScratchZone[] | undefined;
+  private isWarning: boolean = false; // 是否正在闪烁警告
+  private warningTimer: number = 0;
 
   /**
    * 更新脉动动画（由 ScratchBoard.update 调用）
@@ -20,10 +22,27 @@ export class ZoneOverlayRenderer {
     this.pulsePhase += dt * 4.2; // 周期 ~1.5s
     if (this.pulsePhase > Math.PI * 2) this.pulsePhase -= Math.PI * 2;
 
+    // 更新警告闪烁
+    if (this.isWarning) {
+      this.warningTimer += dt;
+      if (this.warningTimer > 0.5) { // 0.5秒后停止闪烁
+        this.isWarning = false;
+        this.warningTimer = 0;
+      }
+    }
+
     // 如果有 zones，重新渲染以应用脉动效果
     if (this.zones && this.zones.length > 0) {
       this.render(this.zones);
     }
+  }
+
+  /**
+   * 触发警告闪烁（由 ScratchBoard 在玩家刮到区域边界时调用）
+   */
+  triggerWarning(): void {
+    this.isWarning = true;
+    this.warningTimer = 0;
   }
 
   /**
@@ -46,10 +65,10 @@ export class ZoneOverlayRenderer {
   }
 
   /**
-   * 渲染区域覆盖层
-   * forbidden = 红色高透明度 + 斜线纹理 + 脉动
-   * sensitive = 黄色中高透明度 + 脉动
-   * preserve = 金色高透明度 + 网格纹理 + 脉动
+   * 渲染区域覆盖层（重构版）
+   * - 移除半透明填充
+   * - 改为虚线边框 + 标签
+   * - 添加闪烁反馈
    */
   render(zones: ScratchZone[] | undefined): void {
     if (!this.zoneOverlayGfx || !zones || zones.length === 0) return;
@@ -61,57 +80,19 @@ export class ZoneOverlayRenderer {
     for (const zone of zones) {
       if (zone.type === 'target') continue;
 
-      const color = this.zoneColorForType(zone.type, this.pulsePhase);
-      this.zoneOverlayGfx.fillColor = color;
-      this.zoneOverlayGfx.strokeColor = new Color(color.r, color.g, color.b, Math.min(255, color.a + 40));
-      this.zoneOverlayGfx.lineWidth = 3;
+      // 计算区域中心点（用于放置标签）
+      const cx = zone.polygon.reduce((s, p) => s + p.x, 0) / zone.polygon.length * this.boardSize - halfBoard;
+      const cy = -(zone.polygon.reduce((s, p) => s + p.y, 0) / zone.polygon.length * this.boardSize - halfBoard);
 
-      // 绘制多边形区域
-      this.zoneOverlayGfx.moveTo(
-        zone.polygon[0].x * this.boardSize - halfBoard,
-        -(zone.polygon[0].y * this.boardSize - halfBoard),
-      );
-      for (let i = 1; i < zone.polygon.length; i++) {
-        this.zoneOverlayGfx.lineTo(
-          zone.polygon[i].x * this.boardSize - halfBoard,
-          -(zone.polygon[i].y * this.boardSize - halfBoard),
-        );
-      }
-      this.zoneOverlayGfx.close();
-      this.zoneOverlayGfx.fill();
-      this.zoneOverlayGfx.stroke();
+      // 绘制虚线边框
+      this.drawDashedBorder(zone, halfBoard);
 
-      // 绘制纹理图案
-      if (zone.type === 'forbidden' || zone.type === 'preserve') {
-        this.drawHatchPattern(zone, color);
-      }
+      // 绘制标签（Emoji + 文字）
+      this.drawZoneLabel(zone, cx, cy);
 
-      // 保留区域额外画锁图标
-      if (zone.type === 'preserve') {
-        const cx = zone.polygon.reduce((s, p) => s + p.x, 0) / zone.polygon.length * this.boardSize - halfBoard;
-        const cy = -(zone.polygon.reduce((s, p) => s + p.y, 0) / zone.polygon.length * this.boardSize - halfBoard);
-        this.zoneOverlayGfx.fillColor = new Color(255, 215, 0, 220);
-        this.zoneOverlayGfx.circle(cx, cy, 15);
-        this.zoneOverlayGfx.fill();
-        // 锁孔
-        this.zoneOverlayGfx.fillColor = new Color(180, 140, 0, 255);
-        this.zoneOverlayGfx.circle(cx, cy - 3, 5);
-        this.zoneOverlayGfx.fill();
-        this.zoneOverlayGfx.rect(cx - 3, cy, 6, 8);
-        this.zoneOverlayGfx.fill();
-      }
-
-      // 禁止区域画 X 标记
-      if (zone.type === 'forbidden') {
-        const cx = zone.polygon.reduce((s, p) => s + p.x, 0) / zone.polygon.length * this.boardSize - halfBoard;
-        const cy = -(zone.polygon.reduce((s, p) => s + p.y, 0) / zone.polygon.length * this.boardSize - halfBoard);
-        this.zoneOverlayGfx.strokeColor = new Color(200, 30, 30, 200);
-        this.zoneOverlayGfx.lineWidth = 4;
-        this.zoneOverlayGfx.moveTo(cx - 12, cy - 12);
-        this.zoneOverlayGfx.lineTo(cx + 12, cy + 12);
-        this.zoneOverlayGfx.moveTo(cx + 12, cy - 12);
-        this.zoneOverlayGfx.lineTo(cx - 12, cy + 12);
-        this.zoneOverlayGfx.stroke();
+      // 如果正在警告，绘制闪烁效果
+      if (this.isWarning) {
+        this.drawWarningEffect(zone, halfBoard);
       }
     }
 
@@ -119,61 +100,142 @@ export class ZoneOverlayRenderer {
   }
 
   /**
-   * 绘制斜线/网格纹理
+   * 绘制虚线边框
    */
-  private drawHatchPattern(zone: ScratchZone, color: Color): void {
+  private drawDashedBorder(zone: ScratchZone, halfBoard: number): void {
     if (!this.zoneOverlayGfx) return;
 
-    const halfBoard = this.boardSize / 2;
-    const spacing = 20; // 纹理间距
+    const color = this.zoneColorForType(zone.type);
+    this.zoneOverlayGfx.strokeColor = color;
+    this.zoneOverlayGfx.lineWidth = 3;
 
-    // 计算 bounding box
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const p of zone.polygon) {
-      const px = p.x * this.boardSize - halfBoard;
-      const py = -(p.y * this.boardSize - halfBoard);
-      minX = Math.min(minX, px);
-      minY = Math.min(minY, py);
-      maxX = Math.max(maxX, px);
-      maxY = Math.max(maxY, py);
-    }
+    // 绘制虚线
+    const dashLength = 10;
+    const gapLength = 5;
 
-    this.zoneOverlayGfx.strokeColor = new Color(color.r, color.g, color.b, Math.min(255, color.a + 20));
-    this.zoneOverlayGfx.lineWidth = 2;
+    this.zoneOverlayGfx.moveTo(
+      zone.polygon[0].x * this.boardSize - halfBoard,
+      -(zone.polygon[0].y * this.boardSize - halfBoard),
+    );
 
-    if (zone.type === 'forbidden') {
-      // 45° 斜线
-      for (let i = minY; i <= maxY; i += spacing) {
-        this.zoneOverlayGfx.moveTo(minX, i);
-        this.zoneOverlayGfx.lineTo(maxX, i + (maxX - minX));
-        this.zoneOverlayGfx.stroke();
-      }
-    } else if (zone.type === 'preserve') {
-      // 网格
-      for (let x = minX; x <= maxX; x += spacing) {
-        this.zoneOverlayGfx.moveTo(x, minY);
-        this.zoneOverlayGfx.lineTo(x, maxY);
-        this.zoneOverlayGfx.stroke();
-      }
-      for (let y = minY; y <= maxY; y += spacing) {
-        this.zoneOverlayGfx.moveTo(minX, y);
-        this.zoneOverlayGfx.lineTo(maxX, y);
+    for (let i = 1; i <= zone.polygon.length; i++) {
+      const idx = i % zone.polygon.length;
+      const prevIdx = (i - 1 + zone.polygon.length) % zone.polygon.length;
+
+      const x1 = zone.polygon[prevIdx].x * this.boardSize - halfBoard;
+      const y1 = -(zone.polygon[prevIdx].y * this.boardSize - halfBoard);
+      const x2 = zone.polygon[idx].x * this.boardSize - halfBoard;
+      const y2 = -(zone.polygon[idx].y * this.boardSize - halfBoard);
+
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.sqrt(dx * dx + dy * dy);
+      const steps = Math.floor(len / (dashLength + gapLength));
+
+      for (let s = 0; s < steps; s++) {
+        const startT = s * (dashLength + gapLength) / len;
+        const endT = (s * (dashLength + gapLength) + dashLength) / len;
+
+        const sx = x1 + dx * startT;
+        const sy = y1 + dy * startT;
+        const ex = x1 + dx * Math.min(endT, 1);
+        const ey = y1 + dy * Math.min(endT, 1);
+
+        this.zoneOverlayGfx.moveTo(sx, sy);
+        this.zoneOverlayGfx.lineTo(ex, ey);
         this.zoneOverlayGfx.stroke();
       }
     }
   }
 
-  private zoneColorForType(type: string, pulsePhase: number): Color {
-    const pulse = Math.sin(pulsePhase) * 25; // ±10% alpha 波动
+  /**
+   * 绘制区域标签（Emoji + 文字）
+   */
+  private drawZoneLabel(zone: ScratchZone, cx: number, cy: number): void {
+    if (!this.zoneOverlayGfx) return;
+
+    // 标签背景（小圆形）
+    const labelColor = this.zoneColorForType(zone.type);
+    this.zoneOverlayGfx.fillColor = new Color(labelColor.r, labelColor.g, labelColor.b, 180);
+    this.zoneOverlayGfx.circle(cx, cy, 20);
+    this.zoneOverlayGfx.fill();
+
+    // 标签边框
+    this.zoneOverlayGfx.strokeColor = new Color(labelColor.r, labelColor.g, labelColor.b, 255);
+    this.zoneOverlayGfx.lineWidth = 2;
+    this.zoneOverlayGfx.circle(cx, cy, 20);
+    this.zoneOverlayGfx.stroke();
+
+    // 注意：这里不能直接绘制文字（需要使用 Label 组件）
+    // 暂时用简单的图形代替：
+    // - forbidden: X 标记
+    // - sensitive: ! 标记
+    // - preserve: 锁标记
+    this.zoneOverlayGfx.strokeColor = new Color(255, 255, 255, 255);
+    this.zoneOverlayGfx.lineWidth = 3;
+
+    if (zone.type === 'forbidden') {
+      // X 标记
+      this.zoneOverlayGfx.moveTo(cx - 8, cy - 8);
+      this.zoneOverlayGfx.lineTo(cx + 8, cy + 8);
+      this.zoneOverlayGfx.moveTo(cx + 8, cy - 8);
+      this.zoneOverlayGfx.lineTo(cx - 8, cy + 8);
+      this.zoneOverlayGfx.stroke();
+    } else if (zone.type === 'sensitive') {
+      // ! 标记
+      this.zoneOverlayGfx.moveTo(cx, cy - 10);
+      this.zoneOverlayGfx.lineTo(cx, cy - 2);
+      this.zoneOverlayGfx.stroke();
+      this.zoneOverlayGfx.fillColor = new Color(255, 255, 255, 255);
+      this.zoneOverlayGfx.circle(cx, cy + 5, 2);
+      this.zoneOverlayGfx.fill();
+    } else if (zone.type === 'preserve') {
+      // 锁标记（简化）
+      this.zoneOverlayGfx.rect(cx - 6, cy - 4, 12, 10);
+      this.zoneOverlayGfx.stroke();
+      this.zoneOverlayGfx.moveTo(cx - 3, cy - 4);
+      this.zoneOverlayGfx.lineTo(cx, cy - 8);
+      this.zoneOverlayGfx.lineTo(cx + 3, cy - 4);
+      this.zoneOverlayGfx.stroke();
+    }
+  }
+
+  /**
+   * 绘制警告闪烁效果
+   */
+  private drawWarningEffect(zone: ScratchZone, halfBoard: number): void {
+    if (!this.zoneOverlayGfx) return;
+
+    // 计算闪烁 alpha
+    const warningAlpha = Math.floor(Math.sin(this.warningTimer * 10) * 100 + 155);
+
+    // 绘制半透明红色覆盖层
+    this.zoneOverlayGfx.fillColor = new Color(255, 50, 50, warningAlpha);
+
+    this.zoneOverlayGfx.moveTo(
+      zone.polygon[0].x * this.boardSize - halfBoard,
+      -(zone.polygon[0].y * this.boardSize - halfBoard),
+    );
+    for (let i = 1; i < zone.polygon.length; i++) {
+      this.zoneOverlayGfx.lineTo(
+        zone.polygon[i].x * this.boardSize - halfBoard,
+        -(zone.polygon[i].y * this.boardSize - halfBoard),
+      );
+    }
+    this.zoneOverlayGfx.close();
+    this.zoneOverlayGfx.fill();
+  }
+
+  private zoneColorForType(type: string): Color {
     switch (type) {
       case 'forbidden':
-        return new Color(255, 60, 60, 180 + pulse); // 70% 基础透明度
+        return new Color(255, 60, 60, 255); // 红色
       case 'sensitive':
-        return new Color(255, 200, 50, 140 + pulse); // 55% 基础透明度
+        return new Color(255, 200, 50, 255); // 黄色
       case 'preserve':
-        return new Color(255, 180, 0, 200 + pulse); // 78% 基础透明度
+        return new Color(255, 180, 0, 255); // 金色
       default:
-        return new Color(100, 100, 100, 80 + pulse);
+        return new Color(100, 100, 100, 255);
     }
   }
 }
