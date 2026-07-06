@@ -11,6 +11,7 @@ import {
   SpriteFrame,
   Camera,
   Texture2D,
+  ImageAsset,
 } from 'cc';
 import { ZoneScratchCoverage } from '../domain/zoneCoverage.ts';
 import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig } from '../domain/types.ts';
@@ -366,7 +367,7 @@ export class ScratchBoard extends Component {
    * 初始化离屏 Canvas
    */
   private initOffscreenCanvas(): void {
-    // 创建离屏 Canvas
+    // Cocos Creator 3.8 引擎已封装微信小游戏 Canvas 兼容层
     this.offscreenCanvas = document.createElement('canvas');
     this.offscreenCanvas.width = this.CANVAS_SIZE;
     this.offscreenCanvas.height = this.CANVAS_SIZE;
@@ -377,11 +378,14 @@ export class ScratchBoard extends Component {
       return;
     }
 
-    // 创建 Cocos Texture2D
-    this.dirtTexture = new Texture2D();
-    this.dirtTexture.image = this.offscreenCanvas as any; // Cocos 3.8 支持 HTMLCanvasElement
+    // 创建 ImageAsset 包装 Canvas（Cocos 3.8 支持直接传入 canvas）
+    const imageAsset = new ImageAsset(this.offscreenCanvas);
 
-    // 创建 SpriteFrame
+    // 创建 Cocos Texture2D 并绑定 ImageAsset
+    this.dirtTexture = new Texture2D();
+    this.dirtTexture.image = imageAsset;
+
+    // 创建 SpriteFrame 并绑定到 Sprite
     const spriteFrame = new SpriteFrame();
     spriteFrame.texture = this.dirtTexture;
 
@@ -403,6 +407,7 @@ export class ScratchBoard extends Component {
     ctx.clearRect(0, 0, this.CANVAS_SIZE, this.CANVAS_SIZE);
 
     // 绘制所有 dirty 格子
+    // 注意：Canvas Y轴从顶部开始，需要翻转以匹配 Cocos 坐标系
     for (let gy = 0; gy < VISUAL_GRID; gy++) {
       for (let gx = 0; gx < VISUAL_GRID; gx++) {
         const idx = gy * VISUAL_GRID + gx;
@@ -412,7 +417,8 @@ export class ScratchBoard extends Component {
         ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3] / 255})`;
 
         const x = gx * cellSize;
-        const y = gy * cellSize;
+        // 翻转 Y 轴：Canvas 顶部对应 Cocos 底部
+        const y = this.CANVAS_SIZE - (gy + 1) * cellSize;
 
         // 绘制略大于格子的矩形消除接缝
         ctx.fillRect(x - 0.5, y - 0.5, cellSize + 1, cellSize + 1);
@@ -427,10 +433,11 @@ export class ScratchBoard extends Component {
    * 更新 GPU 纹理
    */
   private updateDirtTexture(): void {
-    if (!this.dirtTexture || !this.offscreenCanvas) return;
+    if (!this.dirtTexture || !this.offscreenCtx || !this.offscreenCanvas) return;
 
-    // Cocos 3.8 的 Texture2D.uploadData() 方法
-    this.dirtTexture.uploadData(this.offscreenCanvas);
+    // 每次 Canvas 内容变化后，重新创建 ImageAsset 以触发纹理更新
+    const imageAsset = new ImageAsset(this.offscreenCanvas);
+    this.dirtTexture.image = imageAsset;
   }
 
   /**
@@ -463,7 +470,8 @@ export class ScratchBoard extends Component {
     const radiusPixels = effectiveRadius * this.boardSize;
 
     const cx = this.lastCursorPos ? (this.lastCursorPos.x - 0.5) * this.boardSize : 0;
-    const cy = this.lastCursorPos ? -(this.lastCursorPos.y - 0.5) * this.boardSize : 0;
+    // 修复：移除负号，ny=1 对应顶部（正 Y），ny=0 对应底部（负 Y）
+    const cy = this.lastCursorPos ? (this.lastCursorPos.y - 0.5) * this.boardSize : 0;
 
     const cursorColor = this.getToolCursorColor();
     this.toolCursorGfx.strokeColor = new Color(cursorColor.r, cursorColor.g, cursorColor.b, 150);
@@ -883,13 +891,14 @@ export class ScratchBoard extends Component {
     ctx.fillStyle = 'rgba(0, 0, 0, 1)'; // 完全不透明的黑色
 
     // 对每个受影响的格子，绘制圆形擦除
+    // 注意：Canvas Y轴从顶部开始，需要翻转以匹配 Cocos 坐标系
     for (const idx of cells) {
       const gx = idx % VISUAL_GRID;
       const gy = Math.floor(idx / VISUAL_GRID);
 
-      // 格子中心坐标（Canvas 像素坐标）
+      // 格子中心坐标（Canvas 像素坐标，Y 轴翻转）
       const cx = (gx + 0.5) * cellSize;
-      const cy = (gy + 0.5) * cellSize;
+      const cy = this.CANVAS_SIZE - (gy + 0.5) * cellSize;
 
       // 擦除半径（略大于格子，确保完全覆盖）
       const radius = cellSize * 0.7;
