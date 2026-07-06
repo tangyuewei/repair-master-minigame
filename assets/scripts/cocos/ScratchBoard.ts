@@ -108,6 +108,7 @@ export class ScratchBoard extends Component {
   private offscreenCtx: CanvasRenderingContext2D | null = null;
   private dirtTexture: Texture2D | null = null;
   private dirtSprite: Sprite | null = null;
+  private dirtImageAsset: ImageAsset | null = null;
   private readonly CANVAS_SIZE = 512; // 离屏 Canvas 尺寸
 
   // ---- 区域渲染 ----
@@ -470,8 +471,7 @@ export class ScratchBoard extends Component {
     const radiusPixels = effectiveRadius * this.boardSize;
 
     const cx = this.lastCursorPos ? (this.lastCursorPos.x - 0.5) * this.boardSize : 0;
-    // 修复：移除负号，ny=1 对应顶部（正 Y），ny=0 对应底部（负 Y）
-    const cy = this.lastCursorPos ? (this.lastCursorPos.y - 0.5) * this.boardSize : 0;
+    const cy = this.lastCursorPos ? -(this.lastCursorPos.y - 0.5) * this.boardSize : 0;
 
     const cursorColor = this.getToolCursorColor();
     this.toolCursorGfx.strokeColor = new Color(cursorColor.r, cursorColor.g, cursorColor.b, 150);
@@ -851,7 +851,8 @@ export class ScratchBoard extends Component {
    */
   private collectAffectedCells(nx: number, ny: number, radius: number): ReadonlySet<number> {
     const centerGX = nx * VISUAL_GRID;
-    const centerGY = ny * VISUAL_GRID;
+    // 翻转 Y 轴：Cocos ny=0 是底部，网格索引 0 是顶部
+    const centerGY = (1 - ny) * VISUAL_GRID;
     const radiusG = Math.max(1, Math.ceil(radius * VISUAL_GRID));
 
     const minGX = Math.max(0, Math.floor(centerGX - radiusG));
