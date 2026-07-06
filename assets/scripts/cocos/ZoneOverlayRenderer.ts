@@ -10,39 +10,14 @@ const UI_2D_LAYER = 1 << 25;
 export class ZoneOverlayRenderer {
   private zoneOverlayGfx: Graphics | null = null;
   private boardSize: number = 600;
-  private pulsePhase: number = 0;
   private zones: ScratchZone[] | undefined;
-  private isWarning: boolean = false; // 是否正在闪烁警告
-  private warningTimer: number = 0;
 
   /**
-   * 更新脉动动画（由 ScratchBoard.update 调用）
+   * 更新方法（保留接口，但不再每帧重绘）
    */
   update(dt: number): void {
-    this.pulsePhase += dt * 4.2; // 周期 ~1.5s
-    if (this.pulsePhase > Math.PI * 2) this.pulsePhase -= Math.PI * 2;
-
-    // 更新警告闪烁
-    if (this.isWarning) {
-      this.warningTimer += dt;
-      if (this.warningTimer > 0.8) { // 延长到 0.8 秒
-        this.isWarning = false;
-        this.warningTimer = 0;
-      }
-    }
-
-    // 每帧重渲染以应用脉动效果（alpha 随时间变化）
-    if (this.zones && this.zones.length > 0 && this.zoneOverlayGfx) {
-      this.render(this.zones);
-    }
-  }
-
-  /**
-   * 触发警告闪烁（由 ScratchBoard 在玩家刮到区域边界时调用）
-   */
-  triggerWarning(): void {
-    this.isWarning = true;
-    this.warningTimer = 0;
+    // 不再每帧重绘，改为按需重绘
+    // 这个方法现在什么都不做
   }
 
   /**
@@ -65,15 +40,15 @@ export class ZoneOverlayRenderer {
   }
 
   /**
-   * 渲染区域覆盖层（重构版）
-   * - 移除半透明填充
-   * - 改为虚线边框 + 标签
-   * - 添加闪烁反馈
+   * 渲染区域覆盖层（简化版）
+   * - 固定 alpha 0.3 边框
+   * - 无脉动动画
+   * - 无警告闪烁
    */
   render(zones: ScratchZone[] | undefined): void {
     if (!this.zoneOverlayGfx || !zones || zones.length === 0) return;
 
-    this.zones = zones; // 存储 zones 供 update() 重绘
+    this.zones = zones;
     this.zoneOverlayGfx.clear();
     const halfBoard = this.boardSize / 2;
 
@@ -84,47 +59,32 @@ export class ZoneOverlayRenderer {
       const cx = zone.polygon.reduce((s, p) => s + p.x, 0) / zone.polygon.length * this.boardSize - halfBoard;
       const cy = -(zone.polygon.reduce((s, p) => s + p.y, 0) / zone.polygon.length * this.boardSize - halfBoard);
 
-      // 绘制虚线边框
+      // 绘制固定 alpha 0.3 的虚线边框
       this.drawDashedBorder(zone, halfBoard);
 
       // 绘制标签（Emoji + 文字）
       this.drawZoneLabel(zone, cx, cy);
-
-      // 如果正在警告，绘制闪烁效果
-      if (this.isWarning) {
-        this.drawWarningEffect(zone, halfBoard);
-      }
     }
 
     this.zoneOverlayGfx.markForUpdateRenderData();
   }
 
   /**
-   * 绘制虚线边框（带脉冲呼吸效果）
+   * 绘制虚线边框（固定 alpha 0.3）
    */
   private drawDashedBorder(zone: ScratchZone, halfBoard: number): void {
     if (!this.zoneOverlayGfx) return;
 
     const baseColor = this.zoneColorForType(zone.type);
 
-    // 脉冲 alpha：0.4 ~ 1.0 之间呼吸
-    const pulseAlpha = Math.floor((0.4 + 0.6 * (1 + Math.sin(this.pulsePhase)) / 2) * 255);
-    // 警告时：快速闪烁 0.0 ~ 1.0
-    const warningAlpha = this.isWarning
-      ? Math.floor((0.5 + 0.5 * Math.sin(this.warningTimer * 20)) * 255)
-      : 255;
-
-    const finalAlpha = this.isWarning
-      ? Math.min(pulseAlpha, warningAlpha)
-      : pulseAlpha;
-
+    // 固定 alpha 0.3（0.3 * 255 ≈ 77）
     this.zoneOverlayGfx.strokeColor = new Color(
       baseColor.r,
       baseColor.g,
       baseColor.b,
-      finalAlpha,
+      77,
     );
-    this.zoneOverlayGfx.lineWidth = this.isWarning ? 5 : 3; // 警告时边框加粗
+    this.zoneOverlayGfx.lineWidth = 3;
 
     // 绘制虚线
     const dashLength = 10;
@@ -215,44 +175,6 @@ export class ZoneOverlayRenderer {
       this.zoneOverlayGfx.lineTo(cx + 3, cy - 4);
       this.zoneOverlayGfx.stroke();
     }
-  }
-
-  /**
-   * 绘制警告闪烁效果（红色半透明覆盖 + 脉冲边框）
-   */
-  private drawWarningEffect(zone: ScratchZone, halfBoard: number): void {
-    if (!this.zoneOverlayGfx) return;
-
-    // 快速闪烁 alpha：150 ~ 255
-    const warningAlpha = Math.floor((0.6 + 0.4 * Math.sin(this.warningTimer * 20)) * 255);
-
-    // 绘制半透明红色覆盖层（警告时填满区域）
-    this.zoneOverlayGfx.fillColor = new Color(255, 40, 40, warningAlpha);
-
-    this.zoneOverlayGfx.moveTo(
-      zone.polygon[0].x * this.boardSize - halfBoard,
-      -(zone.polygon[0].y * this.boardSize - halfBoard),
-    );
-    for (let i = 1; i < zone.polygon.length; i++) {
-      this.zoneOverlayGfx.lineTo(
-        zone.polygon[i].x * this.boardSize - halfBoard,
-        -(zone.polygon[i].y * this.boardSize - halfBoard),
-      );
-    }
-    this.zoneOverlayGfx.close();
-    this.zoneOverlayGfx.fill();
-
-    // 额外绘制警告 X 标记（在区域中心）
-    const cx = zone.polygon.reduce((s, p) => s + p.x, 0) / zone.polygon.length * this.boardSize - halfBoard;
-    const cy = -(zone.polygon.reduce((s, p) => s + p.y, 0) / zone.polygon.length * this.boardSize - halfBoard);
-    this.zoneOverlayGfx.strokeColor = new Color(255, 255, 255, warningAlpha);
-    this.zoneOverlayGfx.lineWidth = 4;
-    const xSize = 15;
-    this.zoneOverlayGfx.moveTo(cx - xSize, cy - xSize);
-    this.zoneOverlayGfx.lineTo(cx + xSize, cy + xSize);
-    this.zoneOverlayGfx.moveTo(cx + xSize, cy - xSize);
-    this.zoneOverlayGfx.lineTo(cx - xSize, cy + xSize);
-    this.zoneOverlayGfx.stroke();
   }
 
   private zoneColorForType(type: string): Color {

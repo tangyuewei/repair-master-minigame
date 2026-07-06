@@ -10,6 +10,7 @@ import {
   Sprite,
   SpriteFrame,
   Camera,
+  Texture2D,
 } from 'cc';
 import { ZoneScratchCoverage } from '../domain/zoneCoverage.ts';
 import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig } from '../domain/types.ts';
@@ -101,6 +102,13 @@ export class ScratchBoard extends Component {
   private stainColors!: Uint8Array[]; // [r, g, b, a] × gridSize²
   private dirtRenderGfx!: Graphics;
   private currentDirtyColor!: Color;
+
+  // ---- Canvas 纹理擦除系统 ----
+  private offscreenCanvas: HTMLCanvasElement | null = null;
+  private offscreenCtx: CanvasRenderingContext2D | null = null;
+  private dirtTexture: Texture2D | null = null;
+  private dirtSprite: Sprite | null = null;
+  private readonly CANVAS_SIZE = 512; // 离屏 Canvas 尺寸
 
   // ---- 区域渲染 ----
   private zoneOverlayRenderer: ZoneOverlayRenderer = new ZoneOverlayRenderer();
@@ -335,11 +343,7 @@ export class ScratchBoard extends Component {
   }
 
   /**
-   * 污渍覆盖层 — 网格化直接绘制，完全取代原 Mask 方案
-   *
-   * 原理：不使用 Mask 裁剪，而是维护一个 54x54 的布尔网格。
-   * 初始全部 dirty=true，Graphics 逐格绘制污渍颜色。
-   * 刮除时直接 clear + 仅重绘仍为 dirty 的格子的矩形。
+   * 污渍覆盖层 — Canvas 纹理方案，替代原 Graphics 逐格绘制
    */
   private createDirtRenderLayer(): void {
     const dirtNode = new Node('DirtRenderLayer');
@@ -347,14 +351,90 @@ export class ScratchBoard extends Component {
     const dirtTransform = dirtNode.addComponent(UITransform);
     dirtTransform.setContentSize(this.boardSize, this.boardSize);
 
-    this.dirtRenderGfx = dirtNode.addComponent(Graphics);
+    // 创建 Sprite 用于显示 Canvas 纹理
+    this.dirtSprite = dirtNode.addComponent(Sprite);
+    this.dirtSprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    this.dirtSprite.type = Sprite.Type.SIMPLE;
 
     dirtNode.setParent(this.node);
     dirtNode.setSiblingIndex(3); // 在区域覆盖层之上
 
-    this.generateStainGrid();
+    // 初始化离屏 Canvas
+    this.initOffscreenCanvas();
 
-    this.redrawDirtyCells();
+    this.generateStainGrid();
+    this.renderDirtToCanvas(); // 初始渲染污渍到 Canvas
+  }
+
+  /**
+   * 初始化离屏 Canvas
+   */
+  private initOffscreenCanvas(): void {
+    // 创建离屏 Canvas
+    this.offscreenCanvas = document.createElement('canvas');
+    this.offscreenCanvas.width = this.CANVAS_SIZE;
+    this.offscreenCanvas.height = this.CANVAS_SIZE;
+
+    this.offscreenCtx = this.offscreenCanvas.getContext('2d');
+    if (!this.offscreenCtx) {
+      console.error('Failed to get 2D context from offscreen canvas');
+      return;
+    }
+
+    // 创建 Cocos Texture2D
+    this.dirtTexture = new Texture2D();
+    this.dirtTexture.image = this.offscreenCanvas as any; // Cocos 3.8 支持 HTMLCanvasElement
+
+    // 创建 SpriteFrame
+    const spriteFrame = new SpriteFrame();
+    spriteFrame.texture = this.dirtTexture;
+
+    if (this.dirtSprite) {
+      this.dirtSprite.spriteFrame = spriteFrame;
+    }
+  }
+
+  /**
+   * 将污渍渲染到离屏 Canvas
+   */
+  private renderDirtToCanvas(): void {
+    if (!this.offscreenCtx) return;
+
+    const ctx = this.offscreenCtx;
+    const cellSize = this.CANVAS_SIZE / VISUAL_GRID;
+
+    // 清除 Canvas
+    ctx.clearRect(0, 0, this.CANVAS_SIZE, this.CANVAS_SIZE);
+
+    // 绘制所有 dirty 格子
+    for (let gy = 0; gy < VISUAL_GRID; gy++) {
+      for (let gx = 0; gx < VISUAL_GRID; gx++) {
+        const idx = gy * VISUAL_GRID + gx;
+        if (this.visualGrid[idx] === 0) continue; // 已刮除，跳过
+
+        const c = this.stainColors[idx];
+        ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3] / 255})`;
+
+        const x = gx * cellSize;
+        const y = gy * cellSize;
+
+        // 绘制略大于格子的矩形消除接缝
+        ctx.fillRect(x - 0.5, y - 0.5, cellSize + 1, cellSize + 1);
+      }
+    }
+
+    // 更新纹理
+    this.updateDirtTexture();
+  }
+
+  /**
+   * 更新 GPU 纹理
+   */
+  private updateDirtTexture(): void {
+    if (!this.dirtTexture || !this.offscreenCanvas) return;
+
+    // Cocos 3.8 的 Texture2D.uploadData() 方法
+    this.dirtTexture.uploadData(this.offscreenCanvas);
   }
 
   /**
@@ -703,12 +783,7 @@ export class ScratchBoard extends Component {
       }
       this.context?.vibrate(80);
       this.context?.playEffect('sfx-mistake', 0.5);
-      
-      // 触发区域警告闪烁
-      if (this.zoneOverlayRenderer) {
-        this.zoneOverlayRenderer.triggerWarning();
-      }
-      
+
       // 不更新覆盖率，不擦除视觉 — 完全拒绝
       return;
     }
@@ -835,16 +910,43 @@ export class ScratchBoard extends Component {
   }
 
   /**
-   * 擦除指定的格子（由 collectAffectedCells 返回的索引集合）
+   * 擦除指定的格子 — 在 Canvas 上用 destination-out 混合模式擦除
    */
   private eraseCells(cells: ReadonlySet<number>): void {
-    if (cells.size === 0) return;
+    if (cells.size === 0 || !this.offscreenCtx) return;
 
+    const ctx = this.offscreenCtx;
+    const cellSize = this.CANVAS_SIZE / VISUAL_GRID;
+
+    // 设置混合模式为 destination-out（擦除）
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0, 0, 0, 1)'; // 完全不透明的黑色
+
+    // 对每个受影响的格子，绘制圆形擦除
     for (const idx of cells) {
+      const gx = idx % VISUAL_GRID;
+      const gy = Math.floor(idx / VISUAL_GRID);
+
+      // 格子中心坐标（Canvas 像素坐标）
+      const cx = (gx + 0.5) * cellSize;
+      const cy = (gy + 0.5) * cellSize;
+
+      // 擦除半径（略大于格子，确保完全覆盖）
+      const radius = cellSize * 0.7;
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 更新视觉网格
       this.visualGrid[idx] = 0;
     }
 
-    this.redrawDirtyCells();
+    // 恢复混合模式
+    ctx.globalCompositeOperation = 'source-over';
+
+    // 更新纹理
+    this.updateDirtTexture();
   }
 
   /**
@@ -914,7 +1016,7 @@ export class ScratchBoard extends Component {
     }
 
     this.generateStainGrid();
-    this.redrawDirtyCells();
+    this.renderDirtToCanvas();
   }
 
   undo(): boolean {
@@ -930,7 +1032,7 @@ export class ScratchBoard extends Component {
     this.stainColors = snapshot.stainColors;
 
     // 重绘污渍层
-    this.redrawDirtyCells();
+    this.renderDirtToCanvas();
 
     // 同步回调通知（让GameApp更新撤销按钮UI）
     this.callbacks?.onCoverageUpdate(snapshot.coverage);
