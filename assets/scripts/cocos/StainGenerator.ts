@@ -17,18 +17,30 @@ export class StainGenerator {
     levelTheme: string,
     levelId: string,
     themeColors: Record<string, Color>,
-    stainPalette?: StainPalette
+    stainPalette?: StainPalette,
+    forbiddenMask?: Uint8Array
   ): Color {
     // 先将整格标记为 dirty（全副）
     visualGrid.fill(1);
+
+    // 如果有禁区掩码，将禁区格子标记为干净（不生成污渍）
+    if (forbiddenMask) {
+      for (let i = 0; i < visualGrid.length; i++) {
+        if (forbiddenMask[i] === 1) {
+          visualGrid[i] = 0;
+        }
+      }
+    }
 
     // 基色：优先使用 stainPalette，降级使用 themeColors
     const currentDirtyColor = stainPalette
       ? new Color(stainPalette.baseColor.r, stainPalette.baseColor.g, stainPalette.baseColor.b, 255)
       : themeColors[levelTheme] || new Color(100, 100, 100, 255);
 
-    // 基础颜色：所有格子都为 dirty 的基色（带少量随机偏移）
+    // 基础颜色：所有 dirty 格的基色（带少量随机偏移）
     for (let i = 0; i < visualGrid.length; i++) {
+      if (visualGrid[i] === 0) continue; // 跳过禁区
+
       const r = Math.min(255, currentDirtyColor.r + (Math.random() - 0.5) * 20);
       const g = Math.min(255, currentDirtyColor.g + (Math.random() - 0.5) * 20);
       const b = Math.min(255, currentDirtyColor.b + (Math.random() - 0.5) * 20);

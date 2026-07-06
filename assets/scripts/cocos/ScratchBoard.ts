@@ -470,7 +470,8 @@ export class ScratchBoard extends Component {
       this.level.theme,
       this.level.id,
       THEME_DIRTY_COLORS,
-      this.sceneConfig?.stainPalette
+      this.sceneConfig?.stainPalette,
+      this.forbiddenMask
     );
   }
 
