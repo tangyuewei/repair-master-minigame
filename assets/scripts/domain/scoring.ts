@@ -8,6 +8,30 @@ export interface ScoreInput {
   readonly longestCombo: number;
 }
 
+/** 前 15 关享受 5 星条件放宽 */
+const FIVE_STAR_EASY_CHAPTER_MAX = 3;
+
+/** 放宽系数：前 15 关（第1-3章） */
+const EASY_MULT = {
+  timeRatio: 0.75,      // 时间 ≤ 75%（原 60%）
+  mistakeMult: 1.3,     // 错误上限 × 1.3
+  minCombo: 3,          // 连击 ≥ 3（原 5）
+  maxMistakeRatio: 1.5, // 错误率 ≤ 1.5（原 1.0）
+} as const;
+
+/** 标准系数：Lv16+ */
+const NORMAL_MULT = {
+  timeRatio: 0.60,
+  mistakeMult: 1.0,
+  minCombo: 5,
+  maxMistakeRatio: 1.0,
+} as const;
+
+function getStarParams(level: LevelConfig): typeof EASY_MULT {
+  const chapter = level.chapter ?? 1;
+  return chapter <= FIVE_STAR_EASY_CHAPTER_MAX ? EASY_MULT : NORMAL_MULT;
+}
+
 export function scoreLevel(input: ScoreInput): LevelResult {
   const completed = input.coverage >= input.level.targetCoverage;
   if (!completed) {
@@ -22,45 +46,56 @@ export function scoreLevel(input: ScoreInput): LevelResult {
     };
   }
 
-  // 重新设计的星级评分逻辑：错误率直接限制最高星数
-  // 计算错误率：相对于关卡允许的最大失误数
-  const maxAllowedMistakes = input.level.maxMistakesForFiveStars;
-  const mistakeRatio = maxAllowedMistakes > 0
-    ? input.mistakes / maxAllowedMistakes
-    : input.mistakes > 0 ? 999 : 0; // 零容忍关卡，任何失误都极高
+  const params = getStarParams(input.level);
+  const maxAllowed = input.level.maxMistakesForFiveStars;
+  const timeLimit = input.level.timeLimitSeconds;
 
-  let stars = 1; // 完成即1星
+  // 错误率：相对于关卡允许的最大失误数
+  const mistakeRatio = maxAllowed > 0
+    ? input.mistakes / maxAllowed
+    : input.mistakes > 0 ? 999 : 0;
 
-  // 2星条件：覆盖率达到目标即可
-  // 任何错误都不影响2星获得
+  // ── 星级判定（从低到高，逐层解锁）──────────────────────────────
+  // 1 星：完成即 1 星
+  let stars = 1;
 
-  // 3星条件：时间控制在限制内 且 错误不超过允许值的2倍
-  const timeOk = input.elapsedSeconds <= input.level.timeLimitSeconds;
-  const mistakesOkFor3 = input.mistakes <= maxAllowedMistakes * 2 + 2;
-  if (timeOk && mistakesOkFor3) {
+  // 2 星：完成即可（任何错误都不影响 2 星）
+  // 保持 1 星基线，让玩家至少有 1 星保底
+
+  // 3 星：时间达标（≤90%）且错误不超过允许值的 2 倍
+  const timeOkFor3 = input.elapsedSeconds <= timeLimit * 0.90;
+  const mistakesOkFor3 = input.mistakes <= maxAllowed * 2 + 2;
+  if (timeOkFor3 && mistakesOkFor3) {
     stars = 3;
   }
 
-  // 4星条件：快速完成 且 错误不超过允许值
-  // 错误率超过1.5倍直接封顶3星
+  // 4 星：时间较快（≤75%）且错误不超过允许值 × 1.2，且有连击 ≥ 2
+  // 错误率超过 1.5 直接封顶 3 星
   if (mistakeRatio > 1.5) {
     stars = Math.min(stars, 3);
   } else {
-    const fastEnough = input.elapsedSeconds <= input.level.timeLimitSeconds * 0.75;
-    const fewMistakes = input.mistakes <= maxAllowedMistakes;
-    if (fastEnough && fewMistakes) {
+    const fastEnoughFor4 = input.elapsedSeconds <= timeLimit * 0.75;
+    const fewMistakesFor4 = input.mistakes <= Math.ceil(maxAllowed * 1.2);
+    const hasComboFor4 = input.longestCombo >= 2;
+    if (fastEnoughFor4 && fewMistakesFor4 && hasComboFor4) {
       stars = 4;
     }
   }
 
-  // 5星条件：极快完成 且 错误极少 且 有连击
-  // 错误率超过1.0直接封顶4星（不能超过允许的错误数）
-  if (mistakeRatio > 1.0) {
+  // 5 星：根据章节使用不同放宽系数
+  // 前 15 关：时间≤75%、错误≤允许值×1.3、连击≥3、错误率≤1.5
+  // Lv16+：  时间≤60%、错误≤允许值、   连击≥5、错误率≤1.0
+  const fiveStarTimeRatio = params.timeRatio;
+  const fiveStarMistakeLimit = Math.ceil(maxAllowed * params.mistakeMult);
+  const fiveStarMinCombo = params.minCombo;
+  const fiveStarMaxMistakeRatio = params.maxMistakeRatio;
+
+  if (mistakeRatio > fiveStarMaxMistakeRatio) {
     stars = Math.min(stars, 4);
   } else {
-    const veryFast = input.elapsedSeconds <= input.level.timeLimitSeconds * 0.6;
-    const veryFewMistakes = input.mistakes <= maxAllowedMistakes;
-    const hasCombo = input.longestCombo >= 5;
+    const veryFast = input.elapsedSeconds <= timeLimit * fiveStarTimeRatio;
+    const veryFewMistakes = input.mistakes <= fiveStarMistakeLimit;
+    const hasCombo = input.longestCombo >= fiveStarMinCombo;
     if (veryFast && veryFewMistakes && hasCombo) {
       stars = 5;
     }

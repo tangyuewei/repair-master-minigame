@@ -13,7 +13,9 @@ import {
 } from 'cc';
 import { ZoneScratchCoverage } from '../domain/zoneCoverage.ts';
 import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig } from '../domain/types.ts';
+import { AchievementTracker } from '../domain/achievementTracker.ts';
 import { ScratchEffects } from './effects/ScratchEffects.ts';
+import { ToolTrail } from './effects/ToolTrail.ts';
 import { StainGenerator } from './StainGenerator.ts';
 import { SceneRenderer } from './scene/SceneRenderer.ts';
 import { getSceneConfig, type SceneConfig } from './scene/sceneConfigs.ts';
@@ -87,6 +89,10 @@ export class ScratchBoard extends Component {
   private callbacks: ScratchBoardCallbacks | null = null;
   private context: ScratchBoardContext | null = null;
   private themeSpriteFrame: SpriteFrame | null = null;
+  private achievementTracker: AchievementTracker | null = null;
+  private lastVibrateTime = 0;
+  private lastSoundTime = 0;
+  private readonly FEEDBACK_INTERVAL_MS = 50; // 震动/音效最小间隔，避免过于频繁
 
   // ---- 网格渲染方案 ----
   // visualGrid[cellY * VISUAL_GRID + cellX] = 1 表示该格有污渍，0 表示已刮除
@@ -106,6 +112,8 @@ export class ScratchBoard extends Component {
   // ---- 特效层 ----
   private effectsGraphics: Graphics | null = null;
   private scratchEffects: ScratchEffects | null = null;
+  private toolTrail: ToolTrail | null = null;
+  private toolTrailGraphics: Graphics | null = null;
 
   // ---- 场景渲染层 ----
   private sceneRenderer: SceneRenderer | null = null;
@@ -129,6 +137,7 @@ export class ScratchBoard extends Component {
     callbacks: ScratchBoardCallbacks,
     context?: ScratchBoardContext,
     themeSpriteFrame?: SpriteFrame | null,
+    achievementTracker?: AchievementTracker | null,
   ): void {
     this.level = level;
     this.availableTools = tools;
@@ -138,6 +147,7 @@ export class ScratchBoard extends Component {
     this.context = context ?? null;
     this.currentCombo = 0;
     this.themeSpriteFrame = themeSpriteFrame ?? null;
+    this.achievementTracker = achievementTracker ?? null;
 
     // 初始化场景渲染器
     try {
@@ -173,15 +183,26 @@ export class ScratchBoard extends Component {
   // ============ 特效层 ============
 
   private initEffects(): void {
+    // 拖尾层（在粒子层之下）
+    const trailNode = new Node('TrailLayer');
+    trailNode.layer = UI_2D_LAYER;
+    const trailTransform = trailNode.addComponent(UITransform);
+    trailTransform.setContentSize(this.boardSize, this.boardSize);
+    this.toolTrailGraphics = trailNode.addComponent(Graphics);
+    this.toolTrail = new ToolTrail();
+    this.toolTrail.setGraphics(this.toolTrailGraphics);
+    this.toolTrail.setColor(200, 220, 255); // 淡蓝色拖尾
+    trailNode.setParent(this.node);
+    trailNode.setSiblingIndex(7); // 在 SparkleLayer 之上，EffectsLayer 之下
+
+    // 粒子层（最顶层）
     const effectsNode = new Node('EffectsLayer');
     effectsNode.layer = UI_2D_LAYER;
     const effectsTransform = effectsNode.addComponent(UITransform);
     effectsTransform.setContentSize(this.boardSize, this.boardSize);
-
     this.effectsGraphics = effectsNode.addComponent(Graphics);
     this.scratchEffects = new ScratchEffects();
     this.scratchEffects.setGraphics(this.effectsGraphics);
-
     effectsNode.setParent(this.node);
     effectsNode.setSiblingIndex(8); // 最顶层：刮除特效（粒子、线条等）
   }
@@ -189,6 +210,9 @@ export class ScratchBoard extends Component {
   update(dt: number): void {
     if (this.scratchEffects) {
       this.scratchEffects.update(dt);
+    }
+    if (this.toolTrail) {
+      this.toolTrail.update(dt);
     }
     if (this.sparkleEffects) {
       this.sparkleEffects.update(dt);
@@ -528,16 +552,26 @@ export class ScratchBoard extends Component {
     this.lastTouchPos = null;
     this.lastCursorPos = null;
     this.updateToolCursor(); // 回到中心光标
+    // 松手后稍等一会儿再清除拖尾（让拖尾自然淡出）
+    // 不立即清除，让 ToolTrail.update() 自然衰减
   }
 
   private interpolatePoints(from: { x: number; y: number }, to: { x: number; y: number }): void {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const distance = Math.sqrt(dx * dx + dy * dy);
-    const step = 0.02;
+    // 动态步长：根据工具半径调整，工具越大步长越小
+    // 基准步长 0.008（比原 0.02 更密），确保快速移动不断层
+    const baseStep = 0.008;
+    const toolRadius = this.currentTool.brushRadius * this.currentTool.erasePower;
+    // 工具半径越大，步长越小，确保边缘覆盖完整
+    const step = Math.min(baseStep, toolRadius * 0.3);
     const steps = Math.ceil(distance / step);
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
+    // 防止极端情况（steps 过大导致卡顿）
+    const MAX_STEPS = 200;
+    const actualSteps = Math.min(steps, MAX_STEPS);
+    for (let i = 1; i <= actualSteps; i++) {
+      const t = i / steps; // 使用原始 steps 保持均匀分布
       this.processScratch(from.x + dx * t, from.y + dy * t);
     }
   }
@@ -548,6 +582,14 @@ export class ScratchBoard extends Component {
     // 更新光标位置
     this.lastCursorPos = { x: nx, y: ny };
     this.updateToolCursor();
+
+    // 添加拖尾点
+    if (this.toolTrail && this.isTouching) {
+      const pixelX = (nx - 0.5) * this.boardSize;
+      const pixelY = -(ny - 0.5) * this.boardSize;
+      const trailRadius = this.currentTool.brushRadius * this.currentTool.erasePower * this.boardSize * 0.5;
+      this.toolTrail.addPoint(pixelX, pixelY, Math.max(trailRadius, 2));
+    }
 
     const now = Date.now();
 
@@ -565,6 +607,7 @@ export class ScratchBoard extends Component {
       this.lastScratchTimestamp = 0; // 重置时间窗口
       this.callbacks?.onMistake();
       this.callbacks?.onToolUse(this.currentTool.type, false);
+      this.achievementTracker?.onMistake();
       this.context?.vibrate(50);
       return;
     }
@@ -601,6 +644,7 @@ export class ScratchBoard extends Component {
       this.currentCombo = 0;
       this.lastScratchTimestamp = now; // 记录时间但重置连击
       this.callbacks?.onCombo(0);
+      this.achievementTracker?.onMistake();
       this.context?.vibrate(20);
       this.context?.playEffect('sfx-mistake', 0.3);
       
@@ -623,6 +667,9 @@ export class ScratchBoard extends Component {
     if (result.changedCells > 0) {
       this.lastScratchTimestamp = now;
 
+      // 成就：记录刮除
+      this.achievementTracker?.onScratch();
+
       // 保存撤销快照（在视觉擦除之前）
       const affectedCells = this.collectAffectedCells(nx, ny, this.currentTool.brushRadius * this.currentTool.erasePower);
       if (affectedCells.size > 0) {
@@ -634,12 +681,20 @@ export class ScratchBoard extends Component {
       if (result.changedCells >= this.MIN_CELLS_FOR_COMBO) {
         this.currentCombo++;
         this.callbacks?.onCombo(this.currentCombo);
+        this.achievementTracker?.onCombo(this.currentCombo);
       }
       // 小面积刮擦不重置连击，也不增加 — 保持当前连击状态
       this.callbacks?.onToolUse(this.currentTool.type, true);
 
-      this.context?.vibrate(this.currentTool.vibrationMs);
-      this.context?.playEffect('sfx-scratch', 0.4);
+      const now = Date.now();
+      if (now - this.lastVibrateTime >= this.FEEDBACK_INTERVAL_MS) {
+        this.context?.vibrate(this.currentTool.vibrationMs);
+        this.lastVibrateTime = now;
+      }
+      if (now - this.lastSoundTime >= this.FEEDBACK_INTERVAL_MS) {
+        this.context?.playEffect('sfx-scratch', 0.4);
+        this.lastSoundTime = now;
+      }
 
       // 视觉擦除：标记视觉网格并重绘（使用 brushRadius * erasePower 确保视觉与覆盖率一致）
       this.eraseCells(affectedCells);
@@ -653,6 +708,7 @@ export class ScratchBoard extends Component {
           { x: nx * this.boardSize - this.boardSize / 2, y: -(ny * this.boardSize - this.boardSize / 2) },
           direction,
           this.level.theme,
+          this.currentCombo,
         );
       }
 
@@ -748,6 +804,14 @@ export class ScratchBoard extends Component {
   switchTool(tool: ToolConfig): void {
     this.currentTool = tool;
     this.updateToolCursor();
+    // 成就：记录工具切换
+    this.achievementTracker?.onToolSwitch();
+    // 切换工具时更新拖尾颜色
+    if (this.toolTrail) {
+      const c = this.getToolCursorColor();
+      this.toolTrail.setColor(c.r, c.g, c.b);
+      this.toolTrail.clear(); // 切换工具时清除旧拖尾
+    }
     // 切换工具时给一个明显的震动反馈 + 连击归零(切换工具打断连击节奏)
     this.currentCombo = 0;
     this.lastScratchTimestamp = 0;
@@ -780,6 +844,9 @@ export class ScratchBoard extends Component {
 
   undo(): boolean {
     if (this.undoStack.length === 0) return false;
+
+    // 成就：记录撤销
+    this.achievementTracker?.onUndo();
 
     const snapshot = this.undoStack.pop()!;
 

@@ -108,3 +108,8 @@ Test files:
 - `tests/integration.test.ts` — Platform integration, ads, progress store
 
 When adding features, write tests in the domain layer first (TDD), then wire up in Cocos components.
+
+<!-- SPECKIT START -->
+For additional context about technologies to be used, project structure,
+shell commands, and other important information, read the current plan
+<!-- SPECKIT END -->
