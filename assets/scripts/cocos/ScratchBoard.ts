@@ -125,6 +125,10 @@ export class ScratchBoard extends Component {
   // ---- 渲染缓存 ----
   private needFullRedraw = true;
 
+  // ---- 禁区掩码（预计算） ----
+  // forbiddenMask[cellY * VISUAL_GRID + cellX] = 1 表示该格在禁区内
+  private forbiddenMask!: Uint8Array;
+
   // ---- 撤销系统 ----
   private undoStack: UndoSnapshot[] = [];
   private readonly MAX_UNDO_STACK = 10; // 最多保存10个撤销点
@@ -168,6 +172,9 @@ export class ScratchBoard extends Component {
       heightCells: MASK_CELLS,
       zones: level.zones,
     });
+
+    // 预计算禁区掩码
+    this.computeForbiddenMask();
 
     // 初始化视觉网格
     this.visualGrid = new Uint8Array(VISUAL_GRID * VISUAL_GRID);
@@ -465,6 +472,68 @@ export class ScratchBoard extends Component {
       THEME_DIRTY_COLORS,
       this.sceneConfig?.stainPalette
     );
+  }
+
+  // ============ 禁区掩码 ============
+
+  /**
+   * 预计算禁区掩码 — 标记每个视觉格子是否在禁区内
+   * 使用射线法（ray-casting）判断点是否在多边形内
+   */
+  private computeForbiddenMask(): void {
+    this.forbiddenMask = new Uint8Array(VISUAL_GRID * VISUAL_GRID);
+
+    if (!this.level.zones || this.level.zones.length === 0) {
+      return; // 没有禁区数据
+    }
+
+    for (let gy = 0; gy < VISUAL_GRID; gy++) {
+      for (let gx = 0; gx < VISUAL_GRID; gx++) {
+        // 格子中心点（归一化坐标 0~1）
+        const nx = (gx + 0.5) / VISUAL_GRID;
+        const ny = (gy + 0.5) / VISUAL_GRID;
+
+        // 检查是否在任何非 target 区域内
+        for (const zone of this.level.zones) {
+          if (zone.type === 'target') continue;
+
+          if (this.isPointInPolygon(nx, ny, zone.polygon)) {
+            this.forbiddenMask[gy * VISUAL_GRID + gx] = 1;
+            break; // 只需命中一个禁区即可
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * 射线法判断点是否在多边形内
+   * @param px 点 X 坐标（归一化 0~1）
+   * @param py 点 Y 坐标（归一化 0~1）
+   * @param polygon 多边形顶点数组（归一化坐标）
+   */
+  private isPointInPolygon(
+    px: number,
+    py: number,
+    polygon: ReadonlyArray<{ x: number; y: number }>
+  ): boolean {
+    let inside = false;
+    const n = polygon.length;
+
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const xi = polygon[i].x;
+      const yi = polygon[i].y;
+      const xj = polygon[j].x;
+      const yj = polygon[j].y;
+
+      // 判断射线是否穿过边
+      const intersect = ((yi > py) !== (yj > py)) &&
+                        (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+
+      if (intersect) inside = !inside;
+    }
+
+    return inside;
   }
 
   // ============ 网格重绘 ============
@@ -830,6 +899,7 @@ export class ScratchBoard extends Component {
 
   reset(): void {
     this.coverage.reset();
+    this.computeForbiddenMask();
     this.currentCombo = 0;
     this.lastScratchTimestamp = 0;
     this.undoStack = [];
