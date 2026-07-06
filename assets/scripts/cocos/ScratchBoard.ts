@@ -796,12 +796,7 @@ export class ScratchBoard extends Component {
       this.achievementTracker?.onMistake();
       this.context?.vibrate(20);
       this.context?.playEffect('sfx-mistake', 0.3);
-      
-      // 触发轻微的区域警告闪烁
-      if (this.zoneOverlayRenderer) {
-        this.zoneOverlayRenderer.triggerWarning();
-      }
-      
+
       // 保存撤销快照（敏感区域刮擦也应可撤销）
       const affectedCells = this.collectAffectedCells(nx, ny, this.currentTool.brushRadius * this.currentTool.erasePower);
       if (affectedCells.size > 0) {

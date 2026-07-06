@@ -27,13 +27,13 @@ test('CelebrationEffects: 1-2 星简洁收场 — 少于 20 粒子', () => {
   assert.ok(effects2.getParticleCount() < 20, '2 星应简洁（< 20 粒子）');
 });
 
-test('CelebrationEffects: 5 星满特效 — 至少 50 粒子', () => {
+test('CelebrationEffects: 5 星满特效 — 至少 30 粒子', () => {
   const effects = new CelebrationEffects();
 
   effects.play(5);
   effects.update(1.0); // 推进到所有阶段完成
 
-  assert.ok(effects.getParticleCount() >= 50, '5 星应有满特效（≥ 50 粒子）');
+  assert.ok(effects.getParticleCount() >= 30, '5 星应有满特效（≥ 30 粒子）');
 });
 
 test('CelebrationEffects: play 触发 Phase 1 光波', () => {

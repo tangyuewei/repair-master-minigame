@@ -32,16 +32,16 @@ const DEFAULT_FIREWORK_COLORS: readonly ParticleColor[] = [
 
 /** 星级 → 烟花数量映射 */
 const FIREWORK_COUNTS: Record<number, number> = {
-  3: 2,
-  4: 3,
-  5: 5,
+  3: 1,
+  4: 2,
+  5: 3,
 };
 
 /** 星级 → 掉落星星数量映射 */
 const FALLING_STAR_COUNTS: Record<number, number> = {
-  3: 10,
-  4: 12,
-  5: 15,
+  3: 5,
+  4: 6,
+  5: 8,
 };
 
 /** 阶段时间阈值（秒）— 用于 update() 驱动的视觉阶段推进 */
@@ -65,7 +65,7 @@ export class CelebrationEffects {
   private theme: RepairTheme | null = null;
 
   constructor() {
-    this.particleSystem = new ParticleSystem({ maxParticles: 100 });
+    this.particleSystem = new ParticleSystem({ maxParticles: 60 });
   }
 
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */

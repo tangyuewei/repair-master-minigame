@@ -34,7 +34,7 @@ export class ScratchEffects {
   private stainPalette: StainPalette | null = null;
 
   constructor() {
-    this.particleSystem = new ParticleSystem({ maxParticles: 80 });
+    this.particleSystem = new ParticleSystem({ maxParticles: 40 });
   }
 
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */
@@ -69,8 +69,8 @@ export class ScratchEffects {
       ? this.stainPalette.blobColor
       : undefined;
 
-    // 基础数量 4-6，连击时增加
-    const baseCount = 4 + Math.floor(Math.random() * 3);
+    // 基础数量 2-3，连击时增加
+    const baseCount = 2 + Math.floor(Math.random() * 2);
     const comboBonus = Math.min(combo, 10); // 连击最多加 10 个
     const count = baseCount + comboBonus;
 

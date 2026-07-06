@@ -1198,21 +1198,14 @@ export class GameApp extends Component {
   }
 
   private showZoneErrorFlash(zoneId: string): void {
-    // 红色全屏闪烁 0.3s + 浮出文字
-    const flash = this.createGraphics(this.playView, 'ZoneFlash');
-    flash.fillColor = new Color(255, 50, 50, 120);
-    flash.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
-    flash.fill();
-
+    // 简化版：仅显示浮动警告文字，无全屏红色闪烁
     const zone = levelConfigs[this.currentLevelIndex].zones?.find((z) => z.id === zoneId);
     const labelText = zone?.label ? `⚠ ${zone.label}不能刮！` : '⚠ 不能刮这里！';
-    const warnLabel = this.createLabel(this.playView, 'ZoneWarn', labelText, 28, new Color(255, 255, 255));
+    const warnLabel = this.createLabel(this.playView, 'ZoneWarn', labelText, 28, new Color(255, 255, 255, 180));
     warnLabel.node.setPosition(0, 0, 0);
 
-    // 0.3s 后移除闪烁
+    // 0.3s 后移除文字
     this.scheduleOnce(() => {
-      flash.clear();
-      flash.node.destroy();
       warnLabel.node.destroy();
     }, 0.3);
   }

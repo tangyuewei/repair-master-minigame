@@ -23,7 +23,7 @@ export class SparkleEffects {
   private readonly particleSystem: ParticleSystem;
 
   constructor() {
-    this.particleSystem = new ParticleSystem({ maxParticles: 30 });
+    this.particleSystem = new ParticleSystem({ maxParticles: 15 });
   }
 
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */

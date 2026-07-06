@@ -37,7 +37,7 @@ export class ComboEffects {
   private theme: RepairTheme | null = null;
 
   constructor() {
-    this.particleSystem = new ParticleSystem({ maxParticles: 60 });
+    this.particleSystem = new ParticleSystem({ maxParticles: 30 });
   }
 
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */
@@ -147,7 +147,7 @@ export class ComboEffects {
    * 发射连击爆发粒子
    */
   private emitComboBurst(combo: number): void {
-    const particleCount = Math.min(30, 10 + combo);
+    const particleCount = Math.min(15, 5 + combo);
     const color = this.getComboColorValue();
 
     const config: ParticleConfig = {

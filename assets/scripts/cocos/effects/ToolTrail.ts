@@ -18,7 +18,7 @@ interface TrailPoint {
 export class ToolTrail {
   private points: TrailPoint[] = [];
   private graphics: ParticleGraphics | null = null;
-  private maxPoints = 20;       // 最多保留 20 个点
+  private maxPoints = 12;       // 最多保留 12 个点
   private fadeRate = 2.5;       // 每秒衰减速度
   private color: { r: number; g: number; b: number } = { r: 255, g: 255, b: 255 };
 
