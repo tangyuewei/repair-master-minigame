@@ -17,9 +17,11 @@ import {
   type ParticleColor,
   type ParticleGraphics,
 } from './ParticleSystem.ts';
+import type { RepairTheme } from '../../domain/types.ts';
+import { THEME_CELEBRATION_COLORS } from '../scene/sceneConfigs.ts';
 
-/** 烟花颜色池 */
-const FIREWORK_COLORS: readonly ParticleColor[] = [
+/** 默认烟花颜色池（回退用） */
+const DEFAULT_FIREWORK_COLORS: readonly ParticleColor[] = [
   { r: 255, g: 215, b: 0, a: 255 },   // 金色
   { r: 255, g: 140, b: 0, a: 255 },   // 橙色
   { r: 255, g: 255, b: 255, a: 255 }, // 白色
@@ -60,6 +62,7 @@ export class CelebrationEffects {
   private fireworkIndex = 0;
   private totalFireworks = 0;
   private fallingStarsEmitted = false;
+  private theme: RepairTheme | null = null;
 
   constructor() {
     this.particleSystem = new ParticleSystem({ maxParticles: 100 });
@@ -68,6 +71,11 @@ export class CelebrationEffects {
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */
   setGraphics(graphics: ParticleGraphics): void {
     this.particleSystem.setGraphics(graphics);
+  }
+
+  /** 设置主题（用于烟花颜色主题化） */
+  setTheme(theme: RepairTheme): void {
+    this.theme = theme;
   }
 
   /**
@@ -184,8 +192,12 @@ export class CelebrationEffects {
 
   /** Phase 2: 烟花爆发 — 彩色线条粒子在随机位置爆发 */
   private emitFirework(): void {
-    const colorIndex = Math.floor(Math.random() * FIREWORK_COLORS.length);
-    const color = FIREWORK_COLORS[colorIndex];
+    // 使用主题颜色（如果有），否则使用默认颜色
+    const fireworkColors = this.theme
+      ? THEME_CELEBRATION_COLORS[this.theme]
+      : DEFAULT_FIREWORK_COLORS;
+    const colorIndex = Math.floor(Math.random() * fireworkColors.length);
+    const color = fireworkColors[colorIndex];
 
     const config: ParticleConfig = {
       shape: 'line',

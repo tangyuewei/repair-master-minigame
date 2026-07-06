@@ -12,9 +12,11 @@ import {
   type ParticleColor,
   type ParticleGraphics,
   type ParticleState,
+  type ParticleShape,
 } from './ParticleSystem.ts';
+import type { StainPalette } from '../scene/sceneConfigs.ts';
 
-/** 主题 → 污渍颜色映射 */
+/** 主题 → 污渍颜色映射（回退用） */
 const THEME_DIRTY_COLORS: Record<string, ParticleColor> = {
   wall: { r: 88, g: 78, b: 65, a: 255 },        // 灰棕色
   sticker: { r: 120, g: 100, b: 80, a: 255 },    // 暖黄色
@@ -29,6 +31,7 @@ const DEFAULT_COLOR: ParticleColor = { r: 100, g: 100, b: 100, a: 255 };
 
 export class ScratchEffects {
   private readonly particleSystem: ParticleSystem;
+  private stainPalette: StainPalette | null = null;
 
   constructor() {
     this.particleSystem = new ParticleSystem({ maxParticles: 80 });
@@ -39,47 +42,95 @@ export class ScratchEffects {
     this.particleSystem.setGraphics(graphics);
   }
 
+  /** 设置关卡污渍调色板（用于粒子颜色差异化） */
+  setStainPalette(palette: StainPalette): void {
+    this.stainPalette = palette;
+  }
+
   /**
    * 发射刮除碎片粒子
    *
    * @param position - 刮除位置
    * @param direction - 刮除方向（用于粒子飞散方向）
-   * @param theme - 主题名称，决定粒子颜色
+   * @param theme - 主题名称，决定粒子颜色和形状
+   * @param combo - 当前连击数，连击越高粒子越多、飞散越大
    */
   emitScratch(
     position: { x: number; y: number },
     direction: { x: number; y: number },
     theme: string,
+    combo = 0,
   ): void {
-    const color = THEME_DIRTY_COLORS[theme] ?? DEFAULT_COLOR;
+    // 优先使用 stainPalette（关卡级），回退到 THEME_DIRTY_COLORS（主题级）
+    const color = this.stainPalette
+      ? this.stainPalette.baseColor
+      : (THEME_DIRTY_COLORS[theme] ?? DEFAULT_COLOR);
+    const secondaryColor = this.stainPalette
+      ? this.stainPalette.blobColor
+      : undefined;
 
-    // 发射 2-4 个碎片粒子
-    const count = 2 + Math.floor(Math.random() * 3);
+    // 基础数量 4-6，连击时增加
+    const baseCount = 4 + Math.floor(Math.random() * 3);
+    const comboBonus = Math.min(combo, 10); // 连击最多加 10 个
+    const count = baseCount + comboBonus;
+
+    // 连击时粒子更大、飞更快、范围更广
+    const spread = combo >= 3 ? 300 : 180; // 连击≥3 时几乎全方向飞散
+    const speedMult = 1 + combo * 0.05;    // 连击时速度递增
+    const sizeMult = 1 + combo * 0.03;     // 连击时粒子略大
 
     const config: ParticleConfig = {
-      shape: Math.random() > 0.5 ? 'circle' : 'square',
-      size: 3 + Math.random() * 3,       // 3-6px
-      sizeEnd: 0,                          // 缩小到 0
+      shape: getThemeParticleShape(theme),
+      size: (3 + Math.random() * 4) * sizeMult,
+      sizeEnd: 0,
       color: { ...color },
       colorEnd: { ...color },
       alpha: 1,
-      alphaEnd: 0,                         // 淡出
-      speed: 80 + Math.random() * 40,     // 80-120 px/s
-      gravity: 0.3,                        // 轻重力
-      lifetime: 200 + Math.random() * 200, // 200-400ms
-      rotation: 0,
+      alphaEnd: 0,
+      speed: (80 + Math.random() * 60) * speedMult,
+      gravity: 0.3,
+      lifetime: 250 + Math.random() * 250, // 250-500ms，稍长
+      rotation: 3 + Math.random() * 3,
     };
 
-    // 计算发射角度（从方向向量）
     const directionAngle = Math.atan2(direction.y, direction.x);
 
     const emitter: EmitterConfig = {
       position,
-      spread: 180,  // 向两侧飞散
+      spread,
       count,
-      directionAngle,  // 沿刮除方向发射
+      directionAngle,
     };
 
+    this.particleSystem.emit(config, emitter);
+
+    // 连击≥5 时额外发射闪光粒子
+    if (combo >= 5) {
+      this.emitSparkle(position, combo);
+    }
+  }
+
+  /** 连击闪光粒子（金色/白色） */
+  private emitSparkle(position: { x: number; y: number }, combo: number): void {
+    const sparkCount = Math.min(2 + Math.floor(combo / 5), 6);
+    const config: ParticleConfig = {
+      shape: 'star',
+      size: 2 + combo * 0.5,
+      sizeEnd: 0,
+      color: { r: 255, g: 220, b: 80, a: 255 },
+      colorEnd: { r: 255, g: 255, b: 200, a: 255 },
+      alpha: 0.9,
+      alphaEnd: 0,
+      speed: 40 + Math.random() * 30,
+      gravity: -0.1, // 轻微上浮
+      lifetime: 300 + Math.random() * 200,
+      rotation: 5 + Math.random() * 3,
+    };
+    const emitter: EmitterConfig = {
+      position,
+      spread: 360,
+      count: sparkCount,
+    };
     this.particleSystem.emit(config, emitter);
   }
 
@@ -101,5 +152,18 @@ export class ScratchEffects {
   /** 清除所有粒子 */
   clear(): void {
     this.particleSystem.clear();
+  }
+}
+
+/** 根据主题返回差异化粒子形状 */
+function getThemeParticleShape(theme: string): ParticleShape {
+  switch (theme) {
+    case 'wall':      return Math.random() > 0.5 ? 'square' : 'circle'; // 墙灰：方块+圆点
+    case 'sticker':   return 'square'; // 贴纸：碎纸片（方块）
+    case 'hole':      return 'circle'; // 洞/灰：圆点
+    case 'floor':     return Math.random() > 0.7 ? 'line' : 'square'; // 地板：木屑（线条+方块）
+    case 'furniture': return 'square'; // 家具：木屑方块
+    case 'phone':     return 'circle'; // 手机：玻璃碎屑（圆点）
+    default:          return Math.random() > 0.5 ? 'circle' : 'square';
   }
 }

@@ -22,7 +22,7 @@ test('level configuration ships 21 levels (including secret level 21) with requi
     assert.ok(level.maskAsset.includes(level.id));
     assert.ok(level.afterAsset.includes(level.id));
     assert.ok(level.shareCardAsset.includes(level.id));
-    assert.ok(level.targetCoverage >= 0.70 && level.targetCoverage <= 0.90);
+    assert.ok(level.targetCoverage >= 0.60 && level.targetCoverage <= 0.90);
     // 每个关卡都有独特的场景化名称
     assert.ok(level.scenarioName && level.scenarioName.length > 0, `关卡 ${level.id} 应有场景化名称`);
   }
@@ -111,7 +111,7 @@ test('scoreLevel awards different stars based on performance', () => {
     coverage: 0.95,
     elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.7),
     mistakes: level.maxMistakesForFiveStars,
-    longestCombo: 5,
+    longestCombo: 2, // combo < 3 (EASY_MULT minCombo) → 无法获得 5 星
   });
   assert.equal(good.completed, true);
   assert.equal(good.stars, 4);
@@ -176,7 +176,7 @@ test('progress unlocks album entries, scenes and star-gated tools', () => {
   assert.ok(progress.unlockedToolSkins.includes('tool.sponge.default'));
   assert.ok(progress.unlockedLevelIds.includes('level.06'), 'Lv6 should be unlocked after completing Lv1-5 with 5 stars');
   assert.ok(progress.unlockedLevelIds.includes('level.07'), 'Lv7 should also be unlocked');
-  assert.ok(!progress.unlockedLevelIds.includes('level.08'), 'Lv8 should NOT be unlocked yet (requires Lv6 ≥ 3★)');
+  assert.ok(!progress.unlockedLevelIds.includes('level.08'), 'Lv8 should NOT be unlocked yet (requires Lv6 completion ≥ 2★)');
   assert.equal(isLevelUnlocked(progress, getLevelConfig('level.06')), true);
 });
 

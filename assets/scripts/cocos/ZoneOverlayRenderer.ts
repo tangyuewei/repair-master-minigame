@@ -25,14 +25,14 @@ export class ZoneOverlayRenderer {
     // 更新警告闪烁
     if (this.isWarning) {
       this.warningTimer += dt;
-      if (this.warningTimer > 0.5) { // 0.5秒后停止闪烁
+      if (this.warningTimer > 0.8) { // 延长到 0.8 秒
         this.isWarning = false;
         this.warningTimer = 0;
       }
     }
 
-    // 如果有 zones，重新渲染以应用脉动效果
-    if (this.zones && this.zones.length > 0) {
+    // 每帧重渲染以应用脉动效果（alpha 随时间变化）
+    if (this.zones && this.zones.length > 0 && this.zoneOverlayGfx) {
       this.render(this.zones);
     }
   }
@@ -100,14 +100,31 @@ export class ZoneOverlayRenderer {
   }
 
   /**
-   * 绘制虚线边框
+   * 绘制虚线边框（带脉冲呼吸效果）
    */
   private drawDashedBorder(zone: ScratchZone, halfBoard: number): void {
     if (!this.zoneOverlayGfx) return;
 
-    const color = this.zoneColorForType(zone.type);
-    this.zoneOverlayGfx.strokeColor = color;
-    this.zoneOverlayGfx.lineWidth = 3;
+    const baseColor = this.zoneColorForType(zone.type);
+
+    // 脉冲 alpha：0.4 ~ 1.0 之间呼吸
+    const pulseAlpha = Math.floor((0.4 + 0.6 * (1 + Math.sin(this.pulsePhase)) / 2) * 255);
+    // 警告时：快速闪烁 0.0 ~ 1.0
+    const warningAlpha = this.isWarning
+      ? Math.floor((0.5 + 0.5 * Math.sin(this.warningTimer * 20)) * 255)
+      : 255;
+
+    const finalAlpha = this.isWarning
+      ? Math.min(pulseAlpha, warningAlpha)
+      : pulseAlpha;
+
+    this.zoneOverlayGfx.strokeColor = new Color(
+      baseColor.r,
+      baseColor.g,
+      baseColor.b,
+      finalAlpha,
+    );
+    this.zoneOverlayGfx.lineWidth = this.isWarning ? 5 : 3; // 警告时边框加粗
 
     // 绘制虚线
     const dashLength = 10;
@@ -201,16 +218,16 @@ export class ZoneOverlayRenderer {
   }
 
   /**
-   * 绘制警告闪烁效果
+   * 绘制警告闪烁效果（红色半透明覆盖 + 脉冲边框）
    */
   private drawWarningEffect(zone: ScratchZone, halfBoard: number): void {
     if (!this.zoneOverlayGfx) return;
 
-    // 计算闪烁 alpha
-    const warningAlpha = Math.floor(Math.sin(this.warningTimer * 10) * 100 + 155);
+    // 快速闪烁 alpha：150 ~ 255
+    const warningAlpha = Math.floor((0.6 + 0.4 * Math.sin(this.warningTimer * 20)) * 255);
 
-    // 绘制半透明红色覆盖层
-    this.zoneOverlayGfx.fillColor = new Color(255, 50, 50, warningAlpha);
+    // 绘制半透明红色覆盖层（警告时填满区域）
+    this.zoneOverlayGfx.fillColor = new Color(255, 40, 40, warningAlpha);
 
     this.zoneOverlayGfx.moveTo(
       zone.polygon[0].x * this.boardSize - halfBoard,
@@ -224,6 +241,18 @@ export class ZoneOverlayRenderer {
     }
     this.zoneOverlayGfx.close();
     this.zoneOverlayGfx.fill();
+
+    // 额外绘制警告 X 标记（在区域中心）
+    const cx = zone.polygon.reduce((s, p) => s + p.x, 0) / zone.polygon.length * this.boardSize - halfBoard;
+    const cy = -(zone.polygon.reduce((s, p) => s + p.y, 0) / zone.polygon.length * this.boardSize - halfBoard);
+    this.zoneOverlayGfx.strokeColor = new Color(255, 255, 255, warningAlpha);
+    this.zoneOverlayGfx.lineWidth = 4;
+    const xSize = 15;
+    this.zoneOverlayGfx.moveTo(cx - xSize, cy - xSize);
+    this.zoneOverlayGfx.lineTo(cx + xSize, cy + xSize);
+    this.zoneOverlayGfx.moveTo(cx + xSize, cy - xSize);
+    this.zoneOverlayGfx.lineTo(cx - xSize, cy + xSize);
+    this.zoneOverlayGfx.stroke();
   }
 
   private zoneColorForType(type: string): Color {

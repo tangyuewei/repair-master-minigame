@@ -65,3 +65,50 @@ test('ScratchEffects: 未知主题使用默认颜色', () => {
   assert.strictEqual(firstParticle.color.g, 100, '默认颜色 G 应为 100');
   assert.strictEqual(firstParticle.color.b, 100, '默认颜色 B 应为 100');
 });
+
+// ==================== T013: StainPalette 主题感知测试 ====================
+
+test('ScratchEffects: setStainPalette 使用关卡调色板颜色', () => {
+  const effects = new ScratchEffects();
+
+  // 设置自定义调色板
+  effects.setStainPalette({
+    baseColor: { r: 200, g: 100, b: 50, a: 255 },
+    blobColor: { r: 180, g: 80, b: 40, a: 255 },
+    speckleColor: { r: 220, g: 120, b: 60, a: 255 },
+  });
+
+  effects.emitScratch({ x: 0, y: 0 }, { x: 1, y: 0 }, 'wall');
+
+  const particles = effects.getParticles();
+  assert.ok(particles.length > 0, '应发射粒子');
+
+  // 验证使用调色板 baseColor
+  const firstParticle = particles[0];
+  assert.strictEqual(firstParticle.color.r, 200, '应使用调色板 baseColor R');
+  assert.strictEqual(firstParticle.color.g, 100, '应使用调色板 baseColor G');
+  assert.strictEqual(firstParticle.color.b, 50, '应使用调色板 baseColor B');
+});
+
+test('ScratchEffects: 调色板优先级高于主题颜色', () => {
+  const effects = new ScratchEffects();
+
+  // 先设置调色板
+  effects.setStainPalette({
+    baseColor: { r: 255, g: 0, b: 0, a: 255 }, // 红色
+    blobColor: { r: 200, g: 0, b: 0, a: 255 },
+    speckleColor: { r: 180, g: 0, b: 0, a: 255 },
+  });
+
+  // 发射时指定 floor 主题（默认应为深棕色）
+  effects.emitScratch({ x: 0, y: 0 }, { x: 1, y: 0 }, 'floor');
+
+  const particles = effects.getParticles();
+  assert.ok(particles.length > 0);
+
+  // 应使用调色板红色，而非 floor 主题的深棕色
+  const firstParticle = particles[0];
+  assert.strictEqual(firstParticle.color.r, 255, '调色板应覆盖主题颜色');
+  assert.strictEqual(firstParticle.color.g, 0, '调色板应覆盖主题颜色');
+  assert.strictEqual(firstParticle.color.b, 0, '调色板应覆盖主题颜色');
+});

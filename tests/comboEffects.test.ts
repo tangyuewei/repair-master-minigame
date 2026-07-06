@@ -156,3 +156,60 @@ test('ComboEffects: 断裂时产生新粒子', () => {
   effects.onComboBreak();
   assert.ok(effects.getParticleCount() > countAfterDecay, '断裂应产生新粒子');
 });
+
+// ==================== T014: 主题颜色梯度测试 ====================
+
+test('ComboEffects: setTheme 使用主题颜色梯度', () => {
+  const effects = new ComboEffects();
+
+  // 设置 wall 主题
+  effects.setTheme('wall');
+  effects.onComboUpdate(5); // 应使用 wall 主题的第 2 级颜色（黄色）
+
+  const particles = effects.getParticles();
+  assert.ok(particles.length > 0, '应发射粒子');
+
+  // wall 主题 5-9 combo 应为黄色 (255, 220, 100)
+  const firstParticle = particles[0];
+  assert.strictEqual(firstParticle.color.r, 255, 'wall 主题 5 combo 应为黄色 R');
+  assert.strictEqual(firstParticle.color.g, 220, 'wall 主题 5 combo 应为黄色 G');
+  assert.strictEqual(firstParticle.color.b, 100, 'wall 主题 5 combo 应为黄色 B');
+});
+
+test('ComboEffects: 不同主题使用不同颜色梯度', () => {
+  // wall 主题 15+ combo 应为红色
+  const wallEffects = new ComboEffects();
+  wallEffects.setTheme('wall');
+  wallEffects.onComboUpdate(15);
+  const wallParticles = wallEffects.getParticles();
+  assert.ok(wallParticles.length > 0);
+  assert.strictEqual(wallParticles[0].color.r, 255, 'wall 15 combo 应为红色');
+  assert.strictEqual(wallParticles[0].color.g, 80, 'wall 15 combo 应为红色');
+  assert.strictEqual(wallParticles[0].color.b, 50, 'wall 15 combo 应为红色');
+
+  // sticker 主题 15+ combo 应为紫粉色
+  const stickerEffects = new ComboEffects();
+  stickerEffects.setTheme('sticker');
+  stickerEffects.onComboUpdate(15);
+  const stickerParticles = stickerEffects.getParticles();
+  assert.ok(stickerParticles.length > 0);
+  assert.strictEqual(stickerParticles[0].color.r, 220, 'sticker 15 combo 应为紫粉色');
+  assert.strictEqual(stickerParticles[0].color.g, 100, 'sticker 15 combo 应为紫粉色');
+  assert.strictEqual(stickerParticles[0].color.b, 180, 'sticker 15 combo 应为紫粉色');
+});
+
+test('ComboEffects: 未设置主题时使用默认颜色层级', () => {
+  const effects = new ComboEffects();
+
+  // 不设置主题，直接使用
+  effects.onComboUpdate(5);
+
+  const particles = effects.getParticles();
+  assert.ok(particles.length > 0);
+
+  // 默认颜色层级：5-9 combo 应为金色 (255, 215, 0)
+  const firstParticle = particles[0];
+  assert.strictEqual(firstParticle.color.r, 255, '默认 5 combo 应为金色 R');
+  assert.strictEqual(firstParticle.color.g, 215, '默认 5 combo 应为金色 G');
+  assert.strictEqual(firstParticle.color.b, 0, '默认 5 combo 应为金色 B');
+});

@@ -25,6 +25,8 @@ import { AudioManager } from './AudioManager.ts';
 import { ComboEffects } from './effects/ComboEffects.ts';
 import { CelebrationEffects } from './effects/CelebrationEffects.ts';
 import type { LevelConfig, LevelResult, RepairToolType, ToolConfig } from '../domain/types.ts';
+import { AchievementSystem } from '../domain/achievement.ts';
+import { AchievementTracker } from '../domain/achievementTracker.ts';
 
 const { ccclass } = _decorator;
 
@@ -109,9 +111,12 @@ export class GameApp extends Component {
   private timerLabel: Label | null = null;
   private comboLabel: Label | null = null;
   private toolButtons: Node[] = [];
+  private toolbarBtnSize = 120; // 工具按钮大小（与 buildToolbar 同步）
 
   // ---- 特效系统 ----
   private comboEffects: ComboEffects | null = null;
+  private achievementSystem: AchievementSystem = new AchievementSystem();
+  private achievementTracker: AchievementTracker = new AchievementTracker(this.achievementSystem);
   private celebrationEffects: CelebrationEffects | null = null;
   private comboEffectsGraphics: Graphics | null = null;
   private celebrationEffectsGraphics: Graphics | null = null;
@@ -740,6 +745,7 @@ export class GameApp extends Component {
       },
       this.context,
       this.themeTextures.get(level.theme) ?? null,
+      this.achievementTracker,
     );
 
     this.updateToolButtons();
@@ -761,6 +767,9 @@ export class GameApp extends Component {
     this.comboEffectsGraphics = this.comboEffectsNode.addComponent(Graphics);
     this.comboEffects = new ComboEffects();
     this.comboEffects.setGraphics(this.comboEffectsGraphics);
+    // 传递主题给 ComboEffects（连击颜色梯度主题化）
+    const currentLevel = levelConfigs[this.currentLevelIndex];
+    this.comboEffects.setTheme(currentLevel.theme);
 
     // 初始化庆祝特效
     this.celebrationEffectsNode = new Node('CelebrationEffects');
@@ -769,6 +778,8 @@ export class GameApp extends Component {
     this.celebrationEffectsGraphics = this.celebrationEffectsNode.addComponent(Graphics);
     this.celebrationEffects = new CelebrationEffects();
     this.celebrationEffects.setGraphics(this.celebrationEffectsGraphics);
+    // 传递主题给 CelebrationEffects（烟花颜色主题化）
+    this.celebrationEffects.setTheme(currentLevel.theme);
 
     // 新手引导：第1关首次进入时
     if (this.currentLevelIndex === 0 && !this.tutorialShown) {
@@ -1013,13 +1024,15 @@ export class GameApp extends Component {
     toolbarLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 150, 0);
 
     this.toolButtons = [];
-    const btnSize = 120;
+    this.toolbarBtnSize = 120;
+    const btnSize = this.toolbarBtnSize;
     const gap = 20;
     const totalW = availableTools.length * btnSize + (availableTools.length - 1) * gap;
     const startX = -totalW / 2 + btnSize / 2;
 
     availableTools.forEach((tool, index) => {
       const isAllowed = level.allowedTools.includes(tool.type);
+      const isSelected = index === this.selectedToolIndex;
       const btn = new Node(`Tool_${tool.type}`);
       btn.setParent(this.playView);
       btn.layer = UI_2D_LAYER;
@@ -1028,7 +1041,22 @@ export class GameApp extends Component {
       btn.setPosition(startX + index * (btnSize + gap), -DESIGN_HEIGHT / 2 + 80, 0);
 
       const gfx = btn.addComponent(Graphics);
-      gfx.fillColor = index === 0 ? new Color(16, 185, 129) : new Color(60, 68, 75);
+
+      // 选中时画发光边框
+      if (isSelected) {
+        gfx.strokeColor = new Color(16, 185, 129, 120);
+        gfx.lineWidth = 4;
+        gfx.roundRect(-btnSize / 2 - 4, -btnSize / 2 - 4, btnSize + 8, btnSize + 8, 18);
+        gfx.stroke();
+        gfx.strokeColor = new Color(16, 185, 129, 255);
+        gfx.lineWidth = 2;
+        gfx.roundRect(-btnSize / 2 - 1, -btnSize / 2 - 1, btnSize + 2, btnSize + 2, 15);
+        gfx.stroke();
+      }
+
+      gfx.fillColor = isSelected
+        ? new Color(16, 185, 129)
+        : new Color(60, 68, 75);
       gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 14);
       gfx.fill();
 
@@ -1065,24 +1093,39 @@ export class GameApp extends Component {
   private updateToolButtons(): void {
     const progress = this.context.loadProgress();
     const availableTools = toolConfigs.filter((t) => progress.totalStars >= t.unlockStars);
+    const btnSize = this.toolbarBtnSize;
 
     this.toolButtons.forEach((btn, index) => {
       const gfx = btn.getComponent(Graphics);
       if (!gfx) return;
 
+      const isSelected = index === this.selectedToolIndex;
+
       gfx.clear();
-      gfx.fillColor = index === this.selectedToolIndex
+
+      // 选中时画发光边框（双层：外圈+内圈）
+      if (isSelected) {
+        gfx.strokeColor = new Color(16, 185, 129, 120);
+        gfx.lineWidth = 4;
+        gfx.roundRect(-btnSize / 2 - 4, -btnSize / 2 - 4, btnSize + 8, btnSize + 8, 18);
+        gfx.stroke();
+        gfx.strokeColor = new Color(16, 185, 129, 255);
+        gfx.lineWidth = 2;
+        gfx.roundRect(-btnSize / 2 - 1, -btnSize / 2 - 1, btnSize + 2, btnSize + 2, 15);
+        gfx.stroke();
+      }
+
+      gfx.fillColor = isSelected
         ? new Color(16, 185, 129)
         : new Color(60, 68, 75);
-      const btnSize = 80;
-      gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 10);
+      gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 14);
       gfx.fill();
 
       const level = levelConfigs[this.currentLevelIndex];
       const tool = availableTools[index];
       if (tool && !level.allowedTools.includes(tool.type)) {
         gfx.fillColor = new Color(255, 100, 100, 60);
-        gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 10);
+        gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 14);
         gfx.fill();
       }
     });
@@ -1319,6 +1362,17 @@ export class GameApp extends Component {
       mistakes: this.mistakes,
       longestCombo: this.longestCombo,
     });
+
+    // 成就：关卡完成
+    if (this.lastResult.completed) {
+      this.achievementTracker.onLevelComplete({
+        levelId: level.id,
+        stars: this.lastResult.stars,
+        mistakes: this.mistakes,
+        elapsedSeconds,
+        timeLimitSeconds: level.timeLimitSeconds,
+      });
+    }
 
     // 触发通关闪光效果
     this.scratchBoard?.triggerFlashEffect();
