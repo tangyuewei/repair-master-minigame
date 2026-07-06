@@ -471,7 +471,7 @@ export class ScratchBoard extends Component {
     const radiusPixels = effectiveRadius * this.boardSize;
 
     const cx = this.lastCursorPos ? (this.lastCursorPos.x - 0.5) * this.boardSize : 0;
-    const cy = this.lastCursorPos ? -(this.lastCursorPos.y - 0.5) * this.boardSize : 0;
+    const cy = this.lastCursorPos ? ((1 - this.lastCursorPos.y) - 0.5) * this.boardSize : 0;
 
     const cursorColor = this.getToolCursorColor();
     this.toolCursorGfx.strokeColor = new Color(cursorColor.r, cursorColor.g, cursorColor.b, 150);
@@ -713,7 +713,7 @@ export class ScratchBoard extends Component {
     // 添加拖尾点
     if (this.toolTrail && this.isTouching) {
       const pixelX = (nx - 0.5) * this.boardSize;
-      const pixelY = -(ny - 0.5) * this.boardSize;
+      const pixelY = ((1 - ny) - 0.5) * this.boardSize;
       const trailRadius = this.currentTool.brushRadius * this.currentTool.erasePower * this.boardSize * 0.5;
       this.toolTrail.addPoint(pixelX, pixelY, Math.max(trailRadius, 2));
     }
@@ -822,7 +822,7 @@ export class ScratchBoard extends Component {
           ? { x: nx - this.lastTouchPos.x, y: ny - this.lastTouchPos.y }
           : { x: 0, y: 1 };
         this.scratchEffects.emitScratch(
-          { x: nx * this.boardSize - this.boardSize / 2, y: -(ny * this.boardSize - this.boardSize / 2) },
+          { x: nx * this.boardSize - this.boardSize / 2, y: ny * this.boardSize - this.boardSize / 2 },
           direction,
           this.level.theme,
           this.currentCombo,
@@ -833,7 +833,7 @@ export class ScratchBoard extends Component {
       const erasedCount = affectedCells.size;
       if (erasedCount >= 5 && this.sparkleEffects) {
         const pixelX = (nx - 0.5) * this.boardSize;
-        const pixelY = -(ny - 0.5) * this.boardSize;
+        const pixelY = ((1 - ny) - 0.5) * this.boardSize;
         this.sparkleEffects.emitSparkles({ x: pixelX, y: pixelY });
       }
     }
