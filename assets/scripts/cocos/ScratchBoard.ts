@@ -100,7 +100,6 @@ export class ScratchBoard extends Component {
   private visualGrid!: Uint8Array;
   // 污渍颜色网格（含 α：alpha=255 = 未刮除，alpha=0 = 已刮除）
   private stainColors!: Uint8Array[]; // [r, g, b, a] × gridSize²
-  private dirtRenderGfx!: Graphics;
   private currentDirtyColor!: Color;
 
   // ---- Canvas 纹理擦除系统 ----
@@ -129,9 +128,6 @@ export class ScratchBoard extends Component {
   private cleanLayerGfx: Graphics | null = null;
   private sparkleEffects: SparkleEffects | null = null;
   private brightnessController: BrightnessController = new BrightnessController();
-
-  // ---- 渲染缓存 ----
-  private needFullRedraw = true;
 
   // ---- 禁区掩码（预计算） ----
   // forbiddenMask[cellY * VISUAL_GRID + cellX] = 1 表示该格在禁区内
@@ -615,37 +611,6 @@ export class ScratchBoard extends Component {
     }
 
     return inside;
-  }
-
-  // ============ 网格重绘 ============
-
-  /**
-   * 重绘所有 dirty 格到 DirtRenderLayer Graphics
-   * 仅在 needFullRedraw 或明确调用时执行
-   */
-  private redrawDirtyCells(): void {
-    this.dirtRenderGfx.clear();
-    const cellSize = this.boardSize / VISUAL_GRID;
-    const halfBoard = this.boardSize / 2;
-
-    for (let gy = 0; gy < VISUAL_GRID; gy++) {
-      for (let gx = 0; gx < VISUAL_GRID; gx++) {
-        const idx = gy * VISUAL_GRID + gx;
-        if (this.visualGrid[idx] === 0) continue; // 已刮除，跳过
-
-        const c = this.stainColors[idx];
-        // 优化：跳过接近纯色的格子（可以用更大矩形合并绘制，但简单方案已够用）
-        this.dirtRenderGfx.fillColor = new Color(c[0], c[1], c[2], c[3]);
-        const x = -halfBoard + gx * cellSize;
-        const y = -halfBoard + gy * cellSize;
-        // 绘制略大于格子的矩形消除接缝
-        this.dirtRenderGfx.rect(x - 0.5, y - 0.5, cellSize + 1, cellSize + 1);
-        this.dirtRenderGfx.fill();
-      }
-    }
-
-    this.dirtRenderGfx.markForUpdateRenderData();
-    this.needFullRedraw = false;
   }
 
   // ============ 触摸处理 ============
