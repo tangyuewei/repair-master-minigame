@@ -767,6 +767,9 @@ export class GameApp extends Component {
     this.comboEffectsGraphics = this.comboEffectsNode.addComponent(Graphics);
     this.comboEffects = new ComboEffects();
     this.comboEffects.setGraphics(this.comboEffectsGraphics);
+    // 传递主题给 ComboEffects（连击颜色梯度主题化）
+    const currentLevel = levelConfigs[this.currentLevelIndex];
+    this.comboEffects.setTheme(currentLevel.theme);
 
     // 初始化庆祝特效
     this.celebrationEffectsNode = new Node('CelebrationEffects');
@@ -775,6 +778,8 @@ export class GameApp extends Component {
     this.celebrationEffectsGraphics = this.celebrationEffectsNode.addComponent(Graphics);
     this.celebrationEffects = new CelebrationEffects();
     this.celebrationEffects.setGraphics(this.celebrationEffectsGraphics);
+    // 传递主题给 CelebrationEffects（烟花颜色主题化）
+    this.celebrationEffects.setTheme(currentLevel.theme);
 
     // 新手引导：第1关首次进入时
     if (this.currentLevelIndex === 0 && !this.tutorialShown) {

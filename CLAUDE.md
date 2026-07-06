@@ -112,4 +112,7 @@ When adding features, write tests in the domain layer first (TDD), then wire up 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
+at `specs/001-gameplay-theme-optimization/plan.md`.
+Related artifacts: `specs/001-gameplay-theme-optimization/tasks.md`,
+`specs/001-gameplay-theme-optimization/spec.md`.
 <!-- SPECKIT END -->

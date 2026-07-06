@@ -14,8 +14,9 @@ import {
   type ParticleState,
   type ParticleShape,
 } from './ParticleSystem.ts';
+import type { StainPalette } from '../scene/sceneConfigs.ts';
 
-/** 主题 → 污渍颜色映射 */
+/** 主题 → 污渍颜色映射（回退用） */
 const THEME_DIRTY_COLORS: Record<string, ParticleColor> = {
   wall: { r: 88, g: 78, b: 65, a: 255 },        // 灰棕色
   sticker: { r: 120, g: 100, b: 80, a: 255 },    // 暖黄色
@@ -30,6 +31,7 @@ const DEFAULT_COLOR: ParticleColor = { r: 100, g: 100, b: 100, a: 255 };
 
 export class ScratchEffects {
   private readonly particleSystem: ParticleSystem;
+  private stainPalette: StainPalette | null = null;
 
   constructor() {
     this.particleSystem = new ParticleSystem({ maxParticles: 80 });
@@ -38,6 +40,11 @@ export class ScratchEffects {
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */
   setGraphics(graphics: ParticleGraphics): void {
     this.particleSystem.setGraphics(graphics);
+  }
+
+  /** 设置关卡污渍调色板（用于粒子颜色差异化） */
+  setStainPalette(palette: StainPalette): void {
+    this.stainPalette = palette;
   }
 
   /**
@@ -54,7 +61,13 @@ export class ScratchEffects {
     theme: string,
     combo = 0,
   ): void {
-    const color = THEME_DIRTY_COLORS[theme] ?? DEFAULT_COLOR;
+    // 优先使用 stainPalette（关卡级），回退到 THEME_DIRTY_COLORS（主题级）
+    const color = this.stainPalette
+      ? this.stainPalette.baseColor
+      : (THEME_DIRTY_COLORS[theme] ?? DEFAULT_COLOR);
+    const secondaryColor = this.stainPalette
+      ? this.stainPalette.blobColor
+      : undefined;
 
     // 基础数量 4-6，连击时增加
     const baseCount = 4 + Math.floor(Math.random() * 3);

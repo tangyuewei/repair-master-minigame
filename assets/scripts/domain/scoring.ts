@@ -27,6 +27,19 @@ const NORMAL_MULT = {
   maxMistakeRatio: 1.0,
 } as const;
 
+/** 前 10 关（chapter ≤ 2）的 3 星条件放宽 */
+const EASY_THREE_STAR = {
+  timeRatio: 0.95,        // 原 0.90
+  mistakeMultiplier: 2.0, // 原 2.0 + 2（改为纯倍数）
+} as const;
+
+/** 11+ 关的 3 星条件（保持不变） */
+const NORMAL_THREE_STAR = {
+  timeRatio: 0.90,
+  mistakeMultiplier: 2.0,
+  mistakeBonus: 2,        // 额外 +2 容错
+} as const;
+
 function getStarParams(level: LevelConfig): typeof EASY_MULT {
   const chapter = level.chapter ?? 1;
   return chapter <= FIVE_STAR_EASY_CHAPTER_MAX ? EASY_MULT : NORMAL_MULT;
@@ -62,9 +75,19 @@ export function scoreLevel(input: ScoreInput): LevelResult {
   // 2 星：完成即可（任何错误都不影响 2 星）
   // 保持 1 星基线，让玩家至少有 1 星保底
 
-  // 3 星：时间达标（≤90%）且错误不超过允许值的 2 倍
-  const timeOkFor3 = input.elapsedSeconds <= timeLimit * 0.90;
-  const mistakesOkFor3 = input.mistakes <= maxAllowed * 2 + 2;
+  // 3 星：根据关卡章节使用不同条件
+  // 前 10 关（chapter ≤ 2）：时间 ≤95%，错误 ≤ maxAllowed × 2
+  // 11+ 关：时间 ≤90%，错误 ≤ maxAllowed × 2 + 2
+  const chapter = input.level.chapter ?? 1;
+  const isFirst10Levels = chapter <= 2;
+  const threeStarParams = isFirst10Levels ? EASY_THREE_STAR : NORMAL_THREE_STAR;
+  const threeStarTimeThreshold = timeLimit * threeStarParams.timeRatio;
+  const threeStarMistakeThreshold = isFirst10Levels
+    ? maxAllowed * threeStarParams.mistakeMultiplier
+    : maxAllowed * threeStarParams.mistakeMultiplier + threeStarParams.mistakeBonus;
+
+  const timeOkFor3 = input.elapsedSeconds <= threeStarTimeThreshold;
+  const mistakesOkFor3 = input.mistakes <= threeStarMistakeThreshold;
   if (timeOkFor3 && mistakesOkFor3) {
     stars = 3;
   }

@@ -27,8 +27,8 @@
 
 **Purpose**: Prepare test infrastructure and validate existing scene configs
 
-- [ ] T001 Verify all 21 sceneConfigs have valid stainPalette with RGB diff ≥ 30 between same-theme levels in `assets/scripts/cocos/scene/sceneConfigs.ts`
-- [ ] T002 [P] Verify all 21 levels have scene-appropriate decorations in `assets/scripts/cocos/scene/sceneConfigs.ts` and `assets/scripts/cocos/scene/decorationDrawers.ts`
+- [x] T001 Verify all 21 sceneConfigs have valid stainPalette with RGB diff ≥ 30 between same-theme levels in `assets/scripts/cocos/scene/sceneConfigs.ts`
+- [x] T002 [P] Verify all 21 levels have scene-appropriate decorations in `assets/scripts/cocos/scene/sceneConfigs.ts` and `assets/scripts/cocos/scene/decorationDrawers.ts`
 
 ---
 
@@ -36,7 +36,7 @@
 
 **Purpose**: Theme color constants that all effect tasks depend on
 
-- [ ] T003 Add `THEME_CELEBRATION_COLORS` (6 themes × 2-3 colors) and `THEME_COMBO_GRADIENTS` (6 themes × 4 levels) constants in `assets/scripts/cocos/theme/themeColors.ts`
+- [x] T003 Add `THEME_CELEBRATION_COLORS` (6 themes × 2-3 colors) and `THEME_COMBO_GRADIENTS` (6 themes × 4 levels) constants in `assets/scripts/cocos/theme/themeColors.ts`
 
 **Checkpoint**: Theme color constants ready — US2 and US3 can now begin
 
@@ -50,9 +50,9 @@
 
 ### Implementation for User Story 1
 
-- [ ] T004 [US1] Audit and fix stainPalette color distances in `assets/scripts/cocos/scene/sceneConfigs.ts` — ensure same-theme levels have RGB diff ≥ 30 in baseColor (covers FR-001, FR-002)
-- [ ] T005 [US1] Audit and fix decoration elements in `assets/scripts/cocos/scene/sceneConfigs.ts` — ensure each level's decorations match its scenario title (e.g., kitchen levels have stove/potRack) (covers FR-003)
-- [ ] T006 [US1] Audit mechanicHint text per theme in `assets/scripts/config/levels.ts` — ensure hints match scene descriptions (e.g., kitchen level doesn't say "小心壁纸") (covers FR-008)
+- [x] T004 [US1] Audit and fix stainPalette color distances in `assets/scripts/cocos/scene/sceneConfigs.ts` — ensure same-theme levels have RGB diff ≥ 30 in baseColor (covers FR-001, FR-002)
+- [x] T005 [US1] Audit and fix decoration elements in `assets/scripts/cocos/scene/sceneConfigs.ts` — ensure each level's decorations match its scenario title (e.g., kitchen levels have stove/potRack) (covers FR-003)
+- [x] T006 [US1] Audit mechanicHint text per theme in `assets/scripts/config/levels.ts` — ensure hints match scene descriptions (e.g., kitchen level doesn't say "小心壁纸") (covers FR-008)
 
 **Checkpoint**: All 21 levels have unique, scene-matching visual configs and correct hint text
 
@@ -68,15 +68,15 @@
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T007 [P] [US2] Write scoring tests for first-10-levels 3-star relaxation — verify Lv1-10 use timeRatio ≤0.95 and mistakeMultiplier ≤2.0 in `tests/scoring.test.ts` (new file)
-- [ ] T008 [P] [US2] Write unlock condition tests — verify chapter 2 levels (Lv6-10) unlock at ≥2★ and chapter 3-4 remain at ≥4★/≥5★ in `tests/domain.test.ts`
+- [x] T007 [P] [US2] Write scoring tests for first-10-levels 3-star relaxation — verify Lv1-10 use timeRatio ≤0.95 and mistakeMultiplier ≤2.0 in `tests/scoring.test.ts` (new file)
+- [x] T008 [P] [US2] Write unlock condition tests — verify chapter 2 levels (Lv6-10) unlock at ≥2★ and chapter 3-4 remain at ≥4★/≥5★ in `tests/domain.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T009 [US2] Modify `scoreLevel()` in `assets/scripts/domain/scoring.ts` — add `EASY_THREE_STAR` params (timeRatio: 0.95, mistakeMultiplier: 2.0) for levels with chapter ≤ 2, keep existing 3-star params for chapter > 2 (covers FR-005)
-- [ ] T010 [US2] Modify `checkLevelUnlock()` in `assets/scripts/domain/progress.ts` — add chapter 2 easy unlock path (minStars 2 instead of 3) OR adjust level configs directly (covers FR-005 related)
-- [ ] T011 [US2] Update chapter 2 unlock requirements in `assets/scripts/config/levels.ts` — change `unlock([lv(4), lv(5)], 3)` to `unlock([lv(4), lv(5)], 2)` for Lv6 and Lv7, and similar for Lv8-10 (covers FR-005 related)
-- [ ] T012 [US2] Add difficulty rating adjacency validation test — verify all adjacent level pairs have |rating_diff| ≤ 2 in `tests/levelConfig.test.ts` (new file) (covers FR-006)
+- [x] T009 [US2] Modify `scoreLevel()` in `assets/scripts/domain/scoring.ts` — add `EASY_THREE_STAR` params (timeRatio: 0.95, mistakeMultiplier: 2.0) for levels with chapter ≤ 2, keep existing 3-star params for chapter > 2 (covers FR-005)
+- [x] T010 [US2] Modify `checkLevelUnlock()` in `assets/scripts/domain/progress.ts` — add chapter 2 easy unlock path (minStars 2 instead of 3) OR adjust level configs directly (covers FR-005 related)
+- [x] T011 [US2] Update chapter 2 unlock requirements in `assets/scripts/config/levels.ts` — change `unlock([lv(4), lv(5)], 3)` to `unlock([lv(4), lv(5)], 2)` for Lv6 and Lv7, and similar for Lv8-10 (covers FR-005 related)
+- [x] T012 [US2] Add difficulty rating adjacency validation test — verify all adjacent level pairs have |rating_diff| ≤ 2 in `tests/levelConfig.test.ts` (new file) (covers FR-006)
 
 **Checkpoint**: Scoring relaxed for first 10 levels, chapter 2 unlocks at ≥2★, all tests pass
 
@@ -92,17 +92,17 @@
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T013 [P] [US3] Update scratch effects tests — verify particle colors come from stainPalette.baseColor/blobColor instead of THEME_DIRTY_COLORS in `tests/scratchEffects.test.ts`
-- [ ] T014 [P] [US3] Update combo effects tests — verify each theme uses its own color gradient from THEME_COMBO_GRADIENTS in `tests/comboEffects.test.ts`
-- [ ] T015 [P] [US3] Update celebration effects tests — verify each theme uses its own firework colors from THEME_CELEBRATION_COLORS in `tests/celebrationEffects.test.ts`
+- [x] T013 [P] [US3] Update scratch effects tests — verify particle colors come from stainPalette.baseColor/blobColor instead of THEME_DIRTY_COLORS in `tests/scratchEffects.test.ts`
+- [x] T014 [P] [US3] Update combo effects tests — verify each theme uses its own color gradient from THEME_COMBO_GRADIENTS in `tests/comboEffects.test.ts`
+- [x] T015 [P] [US3] Update celebration effects tests — verify each theme uses its own firework colors from THEME_CELEBRATION_COLORS in `tests/celebrationEffects.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T016 [US3] Modify `ScratchEffects` in `assets/scripts/cocos/effects/ScratchEffects.ts` — accept `stainPalette` in config, use `stainPalette.baseColor` as primary particle color and `stainPalette.blobColor` as secondary, fallback to `THEME_DIRTY_COLORS` when not provided (covers FR-004)
-- [ ] T017 [US3] Modify `ComboEffects` in `assets/scripts/cocos/effects/ComboEffects.ts` — accept `theme` in config, use `THEME_COMBO_GRADIENTS[theme]` for combo color tiers instead of fixed white→gold→orange→red (covers FR-010)
-- [ ] T018 [US3] Modify `CelebrationEffects` in `assets/scripts/cocos/effects/CelebrationEffects.ts` — accept `theme` in config, use `THEME_CELEBRATION_COLORS[theme]` for firework colors instead of fixed 6-color palette (covers FR-009)
-- [ ] T019 [US3] Update `ScratchBoard.ts` in `assets/scripts/cocos/ScratchBoard.ts` — pass `sceneConfig.stainPalette` to `ScratchEffects` during setup
-- [ ] T020 [US3] Update `GameApp.ts` in `assets/scripts/cocos/GameApp.ts` — pass `levelConfig.theme` to `ComboEffects` and `CelebrationEffects` during level initialization, pass `sceneConfig.stainPalette` to `ScratchBoard`
+- [x] T016 [US3] Modify `ScratchEffects` in `assets/scripts/cocos/effects/ScratchEffects.ts` — accept `stainPalette` in config, use `stainPalette.baseColor` as primary particle color and `stainPalette.blobColor` as secondary, fallback to `THEME_DIRTY_COLORS` when not provided (covers FR-004)
+- [x] T017 [US3] Modify `ComboEffects` in `assets/scripts/cocos/effects/ComboEffects.ts` — accept `theme` in config, use `THEME_COMBO_GRADIENTS[theme]` for combo color tiers instead of fixed white→gold→orange→red (covers FR-010)
+- [x] T018 [US3] Modify `CelebrationEffects` in `assets/scripts/cocos/effects/CelebrationEffects.ts` — accept `theme` in config, use `THEME_CELEBRATION_COLORS[theme]` for firework colors instead of fixed 6-color palette (covers FR-009)
+- [x] T019 [US3] Update `ScratchBoard.ts` in `assets/scripts/cocos/ScratchBoard.ts` — pass `sceneConfig.stainPalette` to `ScratchEffects` during setup
+- [x] T020 [US3] Update `GameApp.ts` in `assets/scripts/cocos/GameApp.ts` — pass `levelConfig.theme` to `ComboEffects` and `CelebrationEffects` during level initialization, pass `sceneConfig.stainPalette` to `ScratchBoard`
 
 **Checkpoint**: All effects theme-aware, particle colors match stain palettes, tests pass
 
@@ -116,8 +116,8 @@
 
 ### Implementation for User Story 4
 
-- [ ] T021 [US4] Add narrative coherence validation test — verify chapter progression has logical scene flow (chapter 1 = home indoor, chapter 2 = expanded home/outdoor, chapter 3 = professional, chapter 4 = master/epic) in `tests/levelConfig.test.ts`
-- [ ] T022 [US4] Verify and adjust scene config bgColors across chapters — ensure later chapters have visually distinct atmosphere from earlier ones (darker/richer backgrounds for master chapters) in `assets/scripts/cocos/scene/sceneConfigs.ts`
+- [x] T021 [US4] Add narrative coherence validation test — verify chapter progression has logical scene flow (chapter 1 = home indoor, chapter 2 = expanded home/outdoor, chapter 3 = professional, chapter 4 = master/epic) in `tests/levelConfig.test.ts`
+- [x] T022 [US4] Verify and adjust scene config bgColors across chapters — ensure later chapters have visually distinct atmosphere from earlier ones (darker/richer backgrounds for master chapters) in `assets/scripts/cocos/scene/sceneConfigs.ts`
 
 **Checkpoint**: Chapter progression feels natural, visual atmosphere escalates
 
@@ -127,10 +127,10 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] T023 [P] Run full test suite (`npm test`) — verify all existing + new tests pass, no regressions
-- [ ] T024 [P] Verify performance — ensure particle count stays ≤ 240 and 60fps with new color logic in `assets/scripts/cocos/effects/ParticleSystem.ts`
-- [ ] T025 Update `CLAUDE.md` agent context reference to point to this plan file between `<!-- SPECKIT START -->` and `<!-- SPECKIT END -->` markers
-- [ ] T026 Run quickstart.md validation — execute all 18 verification steps from `specs/001-gameplay-theme-optimization/quickstart.md`
+- [x] T023 [P] Run full test suite (`npm test`) — verify all existing + new tests pass, no regressions
+- [x] T024 [P] Verify performance — ensure particle count stays ≤ 240 and 60fps with new color logic in `assets/scripts/cocos/effects/ParticleSystem.ts`
+- [x] T025 Update `CLAUDE.md` agent context reference to point to this plan file between `<!-- SPECKIT START -->` and `<!-- SPECKIT END -->` markers
+- [x] T026 Run quickstart.md validation — execute all 18 verification steps from `specs/001-gameplay-theme-optimization/quickstart.md`
 
 ---
 

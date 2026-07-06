@@ -13,6 +13,8 @@ import {
   type ParticleGraphics,
   type ParticleState,
 } from './ParticleSystem.ts';
+import type { RepairTheme } from '../../domain/types.ts';
+import { THEME_COMBO_GRADIENTS } from '../scene/sceneConfigs.ts';
 
 /** 颜色名称类型 */
 export type ComboColorName = 'white' | 'gold' | 'orange' | 'red' | 'gradient';
@@ -20,8 +22,8 @@ export type ComboColorName = 'white' | 'gold' | 'orange' | 'red' | 'gradient';
 /** 连击里程碑 */
 const COMBO_MILESTONES = [3, 5, 10, 15, 20];
 
-/** 颜色层级配置 */
-const COLOR_TIERS: Array<{ min: number; name: ComboColorName; color: ParticleColor }> = [
+/** 默认颜色层级配置（回退用） */
+const DEFAULT_COLOR_TIERS: Array<{ min: number; name: ComboColorName; color: ParticleColor }> = [
   { min: 20, name: 'gradient', color: { r: 255, g: 215, b: 0, a: 255 } },   // 红→金渐变（简化为金色）
   { min: 15, name: 'red', color: { r: 255, g: 69, b: 0, a: 255 } },         // 红色
   { min: 10, name: 'orange', color: { r: 255, g: 140, b: 0, a: 255 } },     // 橙色
@@ -32,6 +34,7 @@ const COLOR_TIERS: Array<{ min: number; name: ComboColorName; color: ParticleCol
 export class ComboEffects {
   private readonly particleSystem: ParticleSystem;
   private currentCombo = 0;
+  private theme: RepairTheme | null = null;
 
   constructor() {
     this.particleSystem = new ParticleSystem({ maxParticles: 60 });
@@ -40,6 +43,11 @@ export class ComboEffects {
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */
   setGraphics(graphics: ParticleGraphics): void {
     this.particleSystem.setGraphics(graphics);
+  }
+
+  /** 设置主题（用于连击颜色梯度主题化） */
+  setTheme(theme: RepairTheme): void {
+    this.theme = theme;
   }
 
   /**
@@ -91,7 +99,7 @@ export class ComboEffects {
    * 获取当前连击颜色名称
    */
   getComboColor(): ComboColorName {
-    for (const tier of COLOR_TIERS) {
+    for (const tier of DEFAULT_COLOR_TIERS) {
       if (this.currentCombo >= tier.min) {
         return tier.name;
       }
@@ -169,7 +177,18 @@ export class ComboEffects {
    * 获取当前连击等级的颜色值
    */
   private getComboColorValue(): ParticleColor {
-    for (const tier of COLOR_TIERS) {
+    // 使用主题梯度（如果有），否则使用默认梯度
+    if (this.theme && THEME_COMBO_GRADIENTS[this.theme]) {
+      const gradient = THEME_COMBO_GRADIENTS[this.theme];
+      // 4 级梯度：3-4 combo → gradient[0], 5-9 → gradient[1], 10-14 → gradient[2], 15+ → gradient[3]
+      if (this.currentCombo >= 15) return { ...gradient[3] };
+      if (this.currentCombo >= 10) return { ...gradient[2] };
+      if (this.currentCombo >= 5) return { ...gradient[1] };
+      if (this.currentCombo >= 3) return { ...gradient[0] };
+    }
+
+    // 回退到默认颜色层级
+    for (const tier of DEFAULT_COLOR_TIERS) {
       if (this.currentCombo >= tier.min) {
         return { ...tier.color };
       }

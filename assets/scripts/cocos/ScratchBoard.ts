@@ -203,6 +203,10 @@ export class ScratchBoard extends Component {
     this.effectsGraphics = effectsNode.addComponent(Graphics);
     this.scratchEffects = new ScratchEffects();
     this.scratchEffects.setGraphics(this.effectsGraphics);
+    // 传递 stainPalette 给 ScratchEffects（关卡级粒子颜色差异化）
+    if (this.sceneConfig?.stainPalette) {
+      this.scratchEffects.setStainPalette(this.sceneConfig.stainPalette);
+    }
     effectsNode.setParent(this.node);
     effectsNode.setSiblingIndex(8); // 最顶层：刮除特效（粒子、线条等）
   }
