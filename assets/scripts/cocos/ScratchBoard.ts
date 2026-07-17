@@ -11,7 +11,6 @@ import {
   SpriteFrame,
   Camera,
   Texture2D,
-  ImageAsset,
 } from 'cc';
 import { ZoneScratchCoverage } from '../domain/zoneCoverage.ts';
 import type { LevelConfig, RepairToolType, StrokePoint, ToolConfig } from '../domain/types.ts';
@@ -108,7 +107,6 @@ export class ScratchBoard extends Component {
   private offscreenCtx: CanvasRenderingContext2D | null = null;
   private dirtTexture: Texture2D | null = null;
   private dirtSprite: Sprite | null = null;
-  private dirtImageAsset: ImageAsset | null = null;
   private readonly CANVAS_SIZE = 512; // 离屏 Canvas 尺寸
 
   // ---- 区域渲染 ----
@@ -389,12 +387,13 @@ export class ScratchBoard extends Component {
       return;
     }
 
-    // 创建 ImageAsset 包装 Canvas（Cocos 3.8 支持直接传入 canvas）
-    const imageAsset = new ImageAsset(this.offscreenCanvas);
-
-    // 创建 Cocos Texture2D 并绑定 ImageAsset
+    // 创建 Cocos Texture2D 并初始化为 RGBA8888 格式
     this.dirtTexture = new Texture2D();
-    this.dirtTexture.image = imageAsset;
+    this.dirtTexture.reset({
+      width: this.CANVAS_SIZE,
+      height: this.CANVAS_SIZE,
+      format: Texture2D.PixelFormat.RGBA8888,
+    });
 
     // 创建 SpriteFrame 并绑定到 Sprite
     const spriteFrame = new SpriteFrame();
@@ -441,14 +440,15 @@ export class ScratchBoard extends Component {
   }
 
   /**
-   * 更新 GPU 纹理
+   * 上传 Canvas 像素数据到 GPU 纹理
    */
   private updateDirtTexture(): void {
     if (!this.dirtTexture || !this.offscreenCtx || !this.offscreenCanvas) return;
 
-    // 每次 Canvas 内容变化后，重新创建 ImageAsset 以触发纹理更新
-    const imageAsset = new ImageAsset(this.offscreenCanvas);
-    this.dirtTexture.image = imageAsset;
+    // 从 Canvas 读取 RGBA 像素数据并直接上传到纹理
+    // 这比创建 ImageAsset 更可靠，因为 ImageAsset 可能不会触 GPU 纹理更新
+    const imageData = this.offscreenCtx.getImageData(0, 0, this.CANVAS_SIZE, this.CANVAS_SIZE);
+    this.dirtTexture.uploadData(imageData.data);
   }
 
   /**
@@ -1117,5 +1117,14 @@ export class ScratchBoard extends Component {
    */
   triggerFlashEffect(): void {
     this.brightnessController.triggerFlashEffect();
+  }
+
+  onDestroy(): void {
+    // 清理触摸事件监听，防止 PointerEventDispatcher 在销毁后仍持有处理器引用
+    // 导致 _sortPointerEventProcessorList 访问 null camera → crash
+    const touchNode = this.node.getChildByName('TouchLayer');
+    if (touchNode) {
+      touchNode.targetOff(this);
+    }
   }
 }

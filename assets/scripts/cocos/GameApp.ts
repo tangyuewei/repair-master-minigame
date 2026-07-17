@@ -5,7 +5,6 @@ import {
   Label,
   Graphics,
   UITransform,
-  BlockInputEvents,
   Color,
   Size,
   Overflow,
@@ -87,8 +86,10 @@ export class GameApp extends Component {
   private lastResult: LevelResult | null = null;
   private doubledStars = false;
   private showingBefore = false; // 结算页修复前后对比状态
+  private _viewsInitialized = false; // 确保视图节点只初始化一次
   private pauseStartTime = 0; // 暂停开始时间
   private lastCoverageMilestone = 0; // 已触发的覆盖率里程碑
+  private resultSwallowTouch: (() => void) | null = null; // 结算页触摸拦截函数引用
 
   private themeTextures = new Map<string, SpriteFrame>();
   private texturesLoaded = false;
@@ -126,6 +127,8 @@ export class GameApp extends Component {
   private celebrationEffectsGraphics: Graphics | null = null;
   private comboEffectsNode: Node | null = null;
   private celebrationEffectsNode: Node | null = null;
+  private _transitioning = false; // 视图切换动画进行中标志
+  private _lastStageIndex = 0;    // 阶段切换检测
 
   constructor() {
     super();
@@ -153,17 +156,39 @@ export class GameApp extends Component {
     const scene = director.getScene();
     if (!scene) return;
 
-    // 删除场景文件中可能存在的Canvas（避免双重Canvas导致黑边）
+    // 查找场景中已有的 Canvas 和 Camera（复用而非销毁重建，避免 PointerEventDispatcher 持有野引用）
     const existingCanvas = scene.getChildByName('Canvas');
-    if (existingCanvas) {
-      existingCanvas.destroy();
+    const existingCameraNode = existingCanvas?.getChildByName('Camera');
+
+    let cameraNode: Node;
+    let canvasNode: Node;
+    let camera: Camera;
+    let canvas: Canvas;
+
+    if (existingCanvas && existingCameraNode) {
+      // 复用场景已有节点，只配置属性
+      canvasNode = existingCanvas;
+      const camComp = existingCameraNode.getComponent(Camera);
+      if (camComp) {
+        camera = camComp;
+        cameraNode = existingCameraNode;
+      } else {
+        cameraNode = existingCameraNode;
+        camera = cameraNode.addComponent(Camera);
+      }
+    } else {
+      // 降级：场景缺少节点，创建新的
+      cameraNode = new Node('UICamera');
+      cameraNode.setParent(scene);
+      camera = cameraNode.addComponent(Camera);
+
+      canvasNode = new Node('Canvas');
+      canvasNode.setParent(scene);
     }
 
-    // 创建全新的Canvas，确保全屏适配
-    const cameraNode = new Node('UICamera');
+    // 配置 Camera
     cameraNode.layer = UI_2D_LAYER;
-    const camera = cameraNode.addComponent(Camera);
-    camera.projection = 0;
+    camera.projection = 0; // ORTHO
     camera.orthoHeight = DESIGN_HEIGHT / 2;
     camera.near = 1;
     camera.far = 2000;
@@ -171,33 +196,40 @@ export class GameApp extends Component {
     camera.visibility = UI_2D_LAYER;
     camera.clearFlags = 1; // SOLID_COLOR
     cameraNode.setPosition(0, 0, 1000);
-    cameraNode.setParent(scene);
 
-    const canvasNode = new Node('Canvas');
+    // 配置 Canvas
     canvasNode.layer = UI_2D_LAYER;
-    const canvas = canvasNode.addComponent(Canvas);
+    canvas = canvasNode.getComponent(Canvas) || canvasNode.addComponent(Canvas);
     canvas.cameraComponent = camera;
     canvas.fitWidth = true;
     canvas.fitHeight = true;
     canvas.alignMode = 1; // ON_RESIZE
-    const canvasUT = canvasNode.addComponent(UITransform);
-    canvasUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-    canvasNode.setParent(scene);
 
+    // 确保 UITransform 存在
+    const canvasUT = canvasNode.getComponent(UITransform) || canvasNode.addComponent(UITransform);
+    canvasUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+
+    // 确保 GameRoot 挂在 Canvas 下
     if (this.node.parent !== canvasNode) {
       this.node.setParent(canvasNode);
     }
     this.node.layer = UI_2D_LAYER;
 
+    // 确保 GameRoot 有 UITransform
     const ut = this.node.getComponent(UITransform) || this.node.addComponent(UITransform);
     ut.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
 
-    for (const view of [this.loadingView, this.menuView, this.playView, this.pauseView, this.resultView, this.collectionView, this.settingsView]) {
-      view.layer = UI_2D_LAYER;
-      view.setParent(this.node);
-      view.active = false;
+    // 初始化所有视图节点（只执行一次，避免重复挂载）
+    if (!this._viewsInitialized) {
+      for (const view of [this.loadingView, this.menuView, this.playView,
+        this.pauseView, this.resultView, this.collectionView, this.settingsView]) {
+        view.layer = UI_2D_LAYER;
+        view.setParent(this.node);
+        view.active = false;
+      }
+      this.loadingView.active = true;
+      this._viewsInitialized = true;
     }
-    this.loadingView.active = true;
   }
 
   // ==================== Loading ====================
@@ -205,8 +237,9 @@ export class GameApp extends Component {
   private showLoading(): void {
     this.state = GameState.Loading;
     this.hideAllViews();
+    // 先销毁后激活：loadingView 处于非激活状态时清理旧子节点
+    this.safeDestroyAllChildren(this.loadingView);
     this.loadingView.active = true;
-    this.loadingView.destroyAllChildren();
 
     const bg = this.createGraphics(this.loadingView, 'Bg');
     bg.fillColor = new Color(245, 240, 232);
@@ -299,7 +332,11 @@ export class GameApp extends Component {
         }
       }
       if (remaining <= 0) {
-        this.finishLevel();
+        // 延迟到下一帧执行通关，避免在 update()/事件分发中同步调用 showResult()
+        // 导致 PointerEventDispatcher 在事件分发过程中重排序处理器列表 → cameraPriority null 崩溃
+        this.scheduleOnce(() => {
+          this.finishLevel();
+        });
       }
     }
 
@@ -322,13 +359,47 @@ export class GameApp extends Component {
     this.settingsView.active = false;
   }
 
+  /**
+   * 视图过场动画：from 缩放淡出，to 缩放淡入（backOut 缓动）
+   */
+  private crossFadeView(from: Node | null, to: Node, duration: number = 0.25): void {
+    if (this._transitioning) return;
+    this._transitioning = true;
+
+    if (from && from.active) {
+      tween(from)
+        .to(duration * 0.6, { scale: new Vec3(0.95, 0.95, 1) })
+        .call(() => { from.active = false; })
+        .start();
+    }
+
+    to.setScale(0.95, 0.95);
+    to.active = true;
+    tween(to)
+      .to(duration, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' })
+      .call(() => { this._transitioning = false; })
+      .start();
+  }
+
+  /** 返回当前活跃的视图根节点 */
+  private getCurrentView(): Node | null {
+    if (this.playView.active) return this.playView;
+    if (this.menuView.active) return this.menuView;
+    if (this.pauseView.active) return this.pauseView;
+    if (this.resultView.active) return this.resultView;
+    if (this.collectionView.active) return this.collectionView;
+    if (this.settingsView.active) return this.settingsView;
+    return null;
+  }
+
   // ==================== Menu View ====================
 
   private showMenu(): void {
     this.state = GameState.Menu;
     this.hideAllViews();
-    this.menuView.active = true;
-    this.menuView.destroyAllChildren();
+    // 先销毁后激活：menuView 处于非激活状态时清理旧子节点
+    this.safeDestroyAllChildren(this.menuView);
+    this.crossFadeView(this.getCurrentView(), this.menuView, 0.3);
     this.buildMenuUI();
     this.audio.playMusic('bgm-menu');
   }
@@ -608,8 +679,10 @@ export class GameApp extends Component {
    */
   private showLockInfoPopup(level: LevelConfig): void {
     if (this.lockInfoPopup) {
-      this.lockInfoPopup.destroy();
+      const old = this.lockInfoPopup;
       this.lockInfoPopup = null;
+      this.clearTouchListenersRecursive(old);
+      this.scheduleOnce(() => old.destroy());
     }
 
     const popup = new Node('LockInfoPopup');
@@ -650,8 +723,9 @@ export class GameApp extends Component {
 
     // 关闭按钮
     const closeBtn = this.createButton(popup, 'CloseBtn', '知道了', 160, 44, () => {
-      popup.destroy();
+      this.clearTouchListenersRecursive(popup);
       this.lockInfoPopup = null;
+      this.scheduleOnce(() => popup.destroy());
     });
     closeBtn.setPosition(0, -panelH / 2 + 35, 0);
     const closeGfx = closeBtn.getComponent(Graphics);
@@ -695,8 +769,10 @@ export class GameApp extends Component {
   private showPlay(): void {
     this.state = GameState.Playing;
     this.hideAllViews();
-    this.playView.active = true;
-    this.playView.destroyAllChildren();
+    // 先销毁后激活：playView 当前处于非激活状态时清理旧子节点，
+    // 确保触摸监听器被同步移除，避免处理器残留导致 _sort 访问 null camera 崩溃
+    this.safeDestroyAllChildren(this.playView);
+    this.crossFadeView(this.getCurrentView(), this.playView, 0.35);
     this.buildPlayUI();
 
     const level = levelConfigs[this.currentLevelIndex];
@@ -809,8 +885,12 @@ export class GameApp extends Component {
     overlayUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
     overlay.setPosition(0, 0, 0);
 
-    // 阻止触摸穿透到 ScratchBoard
-    overlay.addComponent(BlockInputEvents);
+    // 使用显式触摸事件拦截代替 BlockInputEvents
+    // BlockInputEvents 销毁时引擎可能未同步清理指针处理器，导致后续 _sort 访问 null camera
+    const swallowTouch = () => {};
+    overlay.on(Node.EventType.TOUCH_START, swallowTouch);
+    overlay.on(Node.EventType.TOUCH_MOVE, swallowTouch);
+    overlay.on(Node.EventType.TOUCH_END, swallowTouch);
 
     // 半透明黑色背景（提高不透明度，180 → 220）
     const bg = overlay.addComponent(Graphics);
@@ -877,6 +957,10 @@ export class GameApp extends Component {
           this.shakeNode(this.playView, 4, 0.2);
           this.context.vibrate(30);
           this.scheduleOnce(() => {
+            // 先清理触摸事件拦截，再销毁节点，防止残留指针处理器
+            overlay.off(Node.EventType.TOUCH_START, swallowTouch);
+            overlay.off(Node.EventType.TOUCH_MOVE, swallowTouch);
+            overlay.off(Node.EventType.TOUCH_END, swallowTouch);
             overlay.destroy();
           }, 0.5);
         }
@@ -948,7 +1032,8 @@ export class GameApp extends Component {
 
     const step = steps[this.tutorialStep];
     if (!step) {
-      overlay.destroy();
+      this.clearTouchListenersRecursive(overlay);
+      this.scheduleOnce(() => overlay.destroy());
       return;
     }
 
@@ -998,10 +1083,15 @@ export class GameApp extends Component {
     overlay.on(Node.EventType.TOUCH_END, () => {
       if (this.tutorialStep < steps.length - 1) {
         this.tutorialStep++;
-        this.showTutorialStep();
+        // 延迟到下一帧推进教程步骤，避免在 TOUCH_END 事件分发中
+        // 销毁带触摸监听器的 overlay 节点导致指针处理器残留
+        this.scheduleOnce(() => this.showTutorialStep());
       } else {
-        overlay.destroy();
+        // 同样的原因：不在 TOUCH_END 回调中直接 destroy
+        const toDestroy = overlay;
+        toDestroy.off(Node.EventType.TOUCH_END); // 先移除监听器
         this.tutorialOverlay = null;
+        this.scheduleOnce(() => toDestroy.destroy());
       }
     });
   }
@@ -1094,7 +1184,8 @@ export class GameApp extends Component {
     }
 
     // 完成按钮 — 中下
-    const finishBtn = this.createButton(this.playView, 'FinishBtn', '完成修复', 160, 44, () => this.finishLevel());
+    const finishBtn = this.createButton(this.playView, 'FinishBtn', '完成修复', 160, 44,
+      () => { this.scheduleOnce(() => this.finishLevel()); });
     finishBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 40, 0);
     const finishGfx = finishBtn.getComponent(Graphics);
     if (finishGfx) {
@@ -1272,8 +1363,14 @@ export class GameApp extends Component {
     }
 
     const level = levelConfigs[this.currentLevelIndex];
-    if (coverage >= level.targetCoverage) {
-      this.finishLevel();
+    if (coverage >= level.targetCoverage && this.state !== GameState.Result) {
+      // 延迟到下一帧执行通关，避免在引擎事件分发栈帧中同步调用
+      // showResult() 的 destroyAllChildren + addComponent(BlockInputEvents)
+      // 会触发 PointerEventDispatcher 重新排序处理器列表，访问已销毁节点的
+      // cameraPriority 导致 null reference 崩溃
+      this.scheduleOnce(() => {
+        this.finishLevel();
+      });
     }
   }
 
@@ -1543,6 +1640,9 @@ export class GameApp extends Component {
   }
 
   private finishLevel(): void {
+    // 防止 scheduleOnce 延迟期间被多个路径（覆盖率/计时器/按钮）重复触发
+    if (this.state !== GameState.Playing) return;
+
     // 使用 ScratchBoard 的真实覆盖率，而非 LevelRunner 中从未更新的覆盖率
     const actualCoverage = this.scratchBoard?.getCoverage() ?? 0;
     const level = levelConfigs[this.currentLevelIndex];
@@ -1570,15 +1670,20 @@ export class GameApp extends Component {
     // 触发通关闪光效果
     this.scratchBoard?.triggerFlashEffect();
 
-    // 触发通关闪光效果
-    this.scratchBoard?.triggerFlashEffect();
-
     // 通关庆祝特效
     if (this.celebrationEffects && this.lastResult.completed) {
       this.celebrationEffects.play(this.lastResult.stars);
     }
 
-    this.showResult();
+    // 根据结果触发不同的动效
+    if (this.lastResult.completed) {
+      this.showCompleteCeremony(() => {
+        this.showResult();
+      });
+    } else {
+      this.showFailureEffect();
+      this.scheduleOnce(() => this.showResult(), 1.5);
+    }
   }
 
   /**
@@ -1661,8 +1766,9 @@ export class GameApp extends Component {
   private showPause(): void {
     this.state = GameState.Paused;
     this.pauseStartTime = Date.now(); // 记录暂停开始时间
-    this.pauseView.active = true;
-    this.pauseView.destroyAllChildren();
+    // 先销毁后激活：pauseView 当前处于非激活状态时清理旧子节点
+    this.safeDestroyAllChildren(this.pauseView);
+    this.pauseView.active = true; // pauseView 速度优先，不用过场动画
     this.buildPauseUI();
   }
 
@@ -1709,14 +1815,157 @@ export class GameApp extends Component {
   // ==================== Result View ====================
 
   private showResult(): void {
+    // 防止 scheduleOnce 延迟期间重复触（如 timer 超时也调用 finishLevel）
+    if (this.state === GameState.Result) return;
+
     this.state = GameState.Result;
-    this.hideAllViews();
+    // 隐藏除 playView 外的所有视图，保留 ScratchBoard 活跃以便修复前后对比
+    this.loadingView.active = false;
+    this.menuView.active = false;
+    this.pauseView.active = false;
+    this.collectionView.active = false;
+    this.settingsView.active = false;
+    // playView 保持活跃（ScratchBoard 在其子节点中）
+
+    // 先销毁再激活：在 resultView 处于非激活状态时清理所有旧子节点，
+    // 确保旧节点的触摸监听器在 PointerEventDispatcher 中被同步移除，
+    // 防止节点在激活后又被标记销毁导致处理器残留，进而 _sort 访问 null camera 崩溃
+    this.safeDestroyAllChildren(this.resultView);
+    // resultView 从底部滑入（特殊过场，不与 crossFadeView 混用）
     this.resultView.active = true;
-    this.resultView.destroyAllChildren();
+    this.resultView.setPosition(0, -DESIGN_HEIGHT, 0);
+    tween(this.resultView)
+      .to(0.3, { position: new Vec3(0, 0, 0) }, { easing: 'backOut' })
+      .start();
+
+    // 移除上一次可能残留的触摸拦截监听器
+    if (this.resultSwallowTouch) {
+      this.resultView.off(Node.EventType.TOUCH_START, this.resultSwallowTouch);
+      this.resultView.off(Node.EventType.TOUCH_MOVE, this.resultSwallowTouch);
+      this.resultView.off(Node.EventType.TOUCH_END, this.resultSwallowTouch);
+    }
+
+    // 激活结果页
+    this.resultView.active = true;
+
+    // 使用显式触摸事件拦截代替 BlockInputEvents
+    // BlockInputEvents 销毁时引擎未同步清理指针处理器，导致 _sort 访问 null camera 崩溃
+    // 确保 resultView 有 UITransform 组件，否则引擎的 _sortPointerEventProcessorList
+    // 在缓存 cameraPriority 时调用 _getUITransformComp() 返回 null → trans!.cameraPriority 崩溃
+    if (!this.resultView.getComponent(UITransform)) {
+      this.resultView.addComponent(UITransform);
+    }
+    this.resultSwallowTouch = () => {};
+    this.resultView.on(Node.EventType.TOUCH_START, this.resultSwallowTouch);
+    this.resultView.on(Node.EventType.TOUCH_MOVE, this.resultSwallowTouch);
+    this.resultView.on(Node.EventType.TOUCH_END, this.resultSwallowTouch);
+
     this.buildResultUI();
   }
 
+  /**
+   * 关卡失败动效：灰色遮罩 + 叹息浮动 + 强烈震动 + 失败音效
+   */
+  private showFailureEffect(): void {
+    const failOverlay = new Node('FailOverlay');
+    failOverlay.setParent(this.playView);
+    failOverlay.layer = UI_2D_LAYER;
+    const failUT = failOverlay.addComponent(UITransform);
+    failUT.setContentSize(BOARD_SIZE, BOARD_SIZE);
+    failOverlay.setPosition(0, 30, 0);
+
+    const failGfx = failOverlay.addComponent(Graphics);
+    failGfx.fillColor = new Color(100, 100, 100, 130);
+    failGfx.roundRect(-BOARD_SIZE / 2, -BOARD_SIZE / 2, BOARD_SIZE, BOARD_SIZE, 12);
+    failGfx.fill();
+
+    // 叹息表情浮动 + 震动 + 音效
+    this.showFloatingText('😢 还差一点...', new Color(255, 150, 150), 0);
+    this.shakeNode(this.playView, 6, 0.3);
+    this.audio.playEffect('sfx-lose', 0.6);
+
+    // 1 秒后淡出移除
+    this.scheduleOnce(() => {
+      if (failOverlay && failOverlay.isValid) {
+        tween(failOverlay)
+          .to(0.3, { scale: new Vec3(1.1, 1.1, 1) })
+          .call(() => failOverlay.destroy())
+          .start();
+      }
+    }, 1.0);
+  }
+
+  /**
+   * 通关仪式感动画：白屏闪光 + "修复完成!" 大字弹入，约 1 秒
+   */
+  private showCompleteCeremony(onDone: () => void): void {
+    const flashOverlay = new Node('CompleteFlash');
+    flashOverlay.setParent(this.playView);
+    flashOverlay.layer = UI_2D_LAYER;
+    const flashUT = flashOverlay.addComponent(UITransform);
+    flashUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+    flashOverlay.setPosition(0, 0, 0);
+
+    const flashGfx = flashOverlay.addComponent(Graphics);
+    flashGfx.fillColor = new Color(255, 255, 255, 0);
+    flashGfx.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
+    flashGfx.fill();
+
+    const textNode = new Node('CompleteText');
+    textNode.setParent(flashOverlay);
+    textNode.layer = UI_2D_LAYER;
+    const textUT = textNode.addComponent(UITransform);
+    textUT.setContentSize(600, 200);
+    textNode.setPosition(0, 0, 0);
+    const textLabel = textNode.addComponent(Label);
+    textLabel.string = '修复完成!';
+    textLabel.fontSize = 72;
+    textLabel.color = new Color(16, 185, 129, 0);
+    textLabel.horizontalAlign = HorizontalTextAlignment.CENTER;
+    textLabel.verticalAlign = VerticalTextAlignment.CENTER;
+    textLabel.overflow = Overflow.SHRINK_CONTENT;
+
+    const anim = { flashAlpha: 0, textAlpha: 0, textScale: 0.3 };
+    tween(anim)
+      .to(0.2, { flashAlpha: 180 }, {
+        onUpdate: () => {
+          flashGfx.clear();
+          flashGfx.fillColor = new Color(255, 255, 255, Math.floor(anim.flashAlpha));
+          flashGfx.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
+          flashGfx.fill();
+        },
+      })
+      .to(0.1, { textAlpha: 255, textScale: 1 }, {
+        onUpdate: () => {
+          textLabel.color = new Color(16, 185, 129, Math.floor(anim.textAlpha));
+          textNode.setScale(anim.textScale, anim.textScale);
+        },
+        easing: 'backOut',
+      })
+      .delay(0.5)
+      .to(0.2, { flashAlpha: 0, textAlpha: 0 }, {
+        onUpdate: () => {
+          flashGfx.clear();
+          flashGfx.fillColor = new Color(255, 255, 255, Math.floor(anim.flashAlpha));
+          flashGfx.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
+          flashGfx.fill();
+          textLabel.color = new Color(16, 185, 129, Math.floor(anim.textAlpha));
+        },
+      })
+      .call(() => {
+        flashOverlay.destroy();
+        onDone();
+      })
+      .start();
+
+    this.shakeNode(this.playView, 5, 0.3);
+    this.audio.playEffect('sfx-reward', 0.8);
+  }
+
   private buildResultUI(): void {
+    // 重置修复前后对比状态（每次重建 UI 时恢复为"查看修复后"）
+    this.showingBefore = false;
+
     const result = this.lastResult;
     if (!result) return;
 
@@ -2021,6 +2270,20 @@ export class GameApp extends Component {
   private toggleBeforeAfter(btnNode: Node): void {
     this.showingBefore = !this.showingBefore;
     this.scratchBoard?.setDirtVisible(this.showingBefore);
+
+    // 隐藏/显示结算面板，露出背后的 ScratchBoard
+    const panelNode = this.resultView.getChildByName('Panel');
+    const bgNode = this.resultView.getChildByName('Bg');
+    if (this.showingBefore) {
+      // 查看修复前：隐藏面板和背景，露出 ScratchBoard（污渍层已设为可见）
+      if (panelNode) panelNode.active = false;
+      if (bgNode) bgNode.active = false;
+    } else {
+      // 查看修复后：恢复面板和背景
+      if (panelNode) panelNode.active = true;
+      if (bgNode) bgNode.active = true;
+    }
+
     const label = btnNode.getComponentInChildren(Label);
     if (label) {
       label.string = this.showingBefore ? '👀 查看修复后' : '👀 查看修复前';
@@ -2054,8 +2317,9 @@ export class GameApp extends Component {
       this.collectionTab = 'album';
     }
     this.hideAllViews();
-    this.collectionView.active = true;
-    this.collectionView.destroyAllChildren();
+    // 先销毁后激活：collectionView 处于非激活状态时清理旧子节点
+    this.safeDestroyAllChildren(this.collectionView);
+    this.crossFadeView(this.getCurrentView(), this.collectionView, 0.3);
     this.buildCollectionUI();
   }
 
@@ -2222,8 +2486,9 @@ export class GameApp extends Component {
   private showSettings(): void {
     this.state = GameState.Settings;
     this.hideAllViews();
-    this.settingsView.active = true;
-    this.settingsView.destroyAllChildren();
+    // 先销毁后激活：settingsView 处于非激活状态时清理旧子节点
+    this.safeDestroyAllChildren(this.settingsView);
+    this.crossFadeView(this.getCurrentView(), this.settingsView, 0.3);
     this.buildSettingsUI();
   }
 
@@ -2344,8 +2609,7 @@ export class GameApp extends Component {
 
     const yesBtn = this.createButton(overlay, 'Yes', '确认重置', 180, 44, () => {
       GameContext.resetProgressForTesting(this.context);
-      overlay.destroy();
-      this.showMenu();
+      this.scheduleOnce(() => this.showMenu());
     });
     yesBtn.setPosition(-100, -60, 0);
     const yesGfx = yesBtn.getComponent(Graphics);
@@ -2355,11 +2619,40 @@ export class GameApp extends Component {
       yesGfx.fill();
     }
 
-    const noBtn = this.createButton(overlay, 'No', '取消', 180, 44, () => overlay.destroy());
+    const noBtn = this.createButton(overlay, 'No', '取消', 180, 44, () => {
+      this.clearTouchListenersRecursive(overlay);
+      this.scheduleOnce(() => overlay.destroy());
+    });
     noBtn.setPosition(100, -60, 0);
   }
 
   // ==================== UI Helpers ====================
+
+  /**
+   * 递归移除节点及其所有子节点上的触摸事件监听器。
+   * 必须在 destroyAllChildren() 之前调用，防止 Cocos 引擎的
+   * PointerEventDispatcher 持有已销毁节点的残留处理器
+   * 导致 _sortPointerEventProcessorList 访问 null camera 崩溃。
+   */
+  private clearTouchListenersRecursive(node: Node): void {
+    node.off(Node.EventType.TOUCH_START);
+    node.off(Node.EventType.TOUCH_MOVE);
+    node.off(Node.EventType.TOUCH_END);
+    node.off(Node.EventType.TOUCH_CANCEL);
+    for (const child of node.children) {
+      this.clearTouchListenersRecursive(child);
+    }
+  }
+
+  /**
+   * 安全销毁所有子节点：先递归移除触摸监听器，再销毁。
+   */
+  private safeDestroyAllChildren(node: Node): void {
+    for (const child of node.children) {
+      this.clearTouchListenersRecursive(child);
+    }
+    node.destroyAllChildren();
+  }
 
   private createGraphics(parent: Node, name: string): Graphics {
     const node = new Node(name);
