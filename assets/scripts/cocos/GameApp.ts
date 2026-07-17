@@ -5,6 +5,7 @@ import {
   Label,
   Graphics,
   UITransform,
+  BlockInputEvents,
   Color,
   Size,
   Overflow,
@@ -799,23 +800,57 @@ export class GameApp extends Component {
    * 开局 "3-2-1-GO!" 倒计时遮罩
    */
   private startCountdown(): void {
-    // 创建全屏遮罩，阻止游戏开始前的触摸
     const overlay = new Node('CountdownOverlay');
     overlay.setParent(this.playView);
+    // 确保 overlay 是 playView 的最后一个子节点（最顶层渲染）
+    overlay.setSiblingIndex(overlay.parent!.children.length - 1);
     overlay.layer = UI_2D_LAYER;
     const overlayUT = overlay.addComponent(UITransform);
     overlayUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
     overlay.setPosition(0, 0, 0);
 
-    // 半透明背景
+    // 阻止触摸穿透到 ScratchBoard
+    overlay.addComponent(BlockInputEvents);
+
+    // 半透明黑色背景（提高不透明度，180 → 220）
     const bg = overlay.addComponent(Graphics);
-    bg.fillColor = new Color(0, 0, 0, 180);
+    bg.fillColor = new Color(0, 0, 0, 220);
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
-    // 计数标签
-    const label = this.createLabel(overlay, 'CountdownLabel', '3', 100, Color.WHITE);
-    label.node.setPosition(0, 0, 0);
+    // 倒计时装饰容器（含圆环 + 数字）
+    const decorNode = new Node('CountdownDecor');
+    decorNode.setParent(overlay);
+    decorNode.layer = UI_2D_LAYER;
+    const decorUT = decorNode.addComponent(UITransform);
+    decorUT.setContentSize(400, 400);
+    // 视觉上略高于屏幕中心，避开棋盘区域
+    decorNode.setPosition(0, 80, 0);
+
+    // 半透明白色圆环 + 浅填充
+    const ring = decorNode.addComponent(Graphics);
+    ring.strokeColor = new Color(255, 255, 255, 80);
+    ring.lineWidth = 6;
+    ring.circle(0, 0, 150);
+    ring.stroke();
+    ring.fillColor = new Color(255, 255, 255, 15);
+    ring.circle(0, 0, 150);
+    ring.fill();
+
+    // 倒计时数字（手动创建以支持大字号；contentSize 必须远大于字符尺寸，否则 Label 会被 UITransform 边界裁切）
+    const labelNode = new Node('CountdownLabel');
+    labelNode.setParent(decorNode);
+    labelNode.layer = UI_2D_LAYER;
+    const labelUT = labelNode.addComponent(UITransform);
+    labelUT.setContentSize(600, 320);
+    const label = labelNode.addComponent(Label);
+    label.string = '3';
+    label.fontSize = 180;
+    label.color = Color.WHITE;
+    label.overflow = Overflow.SHRINK_CONTENT;
+    label.horizontalAlign = HorizontalTextAlignment.CENTER;
+    label.verticalAlign = VerticalTextAlignment.CENTER;
+    labelNode.setPosition(0, 0, 0);
 
     // 倒计时序列
     const steps = [
@@ -830,9 +865,9 @@ export class GameApp extends Component {
         label.string = step.text;
         label.color = step.color;
 
-        // 弹跳缩放动画
-        label.node.setScale(0.3, 0.3);
-        tween(label.node)
+        // 弹跳缩放动画（整体播放，含圆环 + 文字）
+        decorNode.setScale(0.3, 0.3);
+        tween(decorNode)
           .to(0.25, { scale: new Vec3(1.3, 1.3, 1) }, { easing: 'backOut' })
           .to(0.15, { scale: new Vec3(1, 1, 1) })
           .start();
