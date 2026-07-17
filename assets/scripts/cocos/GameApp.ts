@@ -29,6 +29,7 @@ import { CelebrationEffects } from './effects/CelebrationEffects.ts';
 import type { LevelConfig, LevelResult, RepairToolType, ToolConfig } from '../domain/types.ts';
 import { AchievementSystem } from '../domain/achievement.ts';
 import { AchievementTracker } from '../domain/achievementTracker.ts';
+import { AchievementPanel } from './AchievementPanel.ts';
 
 const { ccclass } = _decorator;
 
@@ -122,6 +123,7 @@ export class GameApp extends Component {
   private comboEffects: ComboEffects | null = null;
   private achievementSystem: AchievementSystem = new AchievementSystem();
   private achievementTracker: AchievementTracker = new AchievementTracker(this.achievementSystem);
+  private achievementPanel: AchievementPanel | null = null;
   private celebrationEffects: CelebrationEffects | null = null;
   private comboEffectsGraphics: Graphics | null = null;
   private celebrationEffectsGraphics: Graphics | null = null;
@@ -440,8 +442,16 @@ export class GameApp extends Component {
 
     // 右上角设置按钮（增大）
     this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 60, DESIGN_HEIGHT / 2 - 80, () => this.showSettings());
+    // 成就按钮（设置按钮旁边）
+    this.createIconButton(this.menuView, 'AchievementBtn', '🏆', -DESIGN_WIDTH / 2 + 130, DESIGN_HEIGHT / 2 - 80, () => this.achievementPanel?.toggle());
     // 左上角图鉴按钮（增大）
     this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
+
+    // 初始化成就面板（覆盖在关卡卡片之上）
+    if (!this.achievementPanel) {
+      this.achievementPanel = new AchievementPanel(this.achievementSystem);
+    }
+    this.achievementPanel.build(this.menuView, BOARD_SIZE);
 
     // 星数显示
     const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 36, new Color(245, 158, 11));
@@ -479,8 +489,7 @@ export class GameApp extends Component {
 
     if (this.menuPage > 0) {
       const prevBtn = this.createButton(this.menuView, 'PrevBtn', '← 上一页', 220, 64, () => {
-        this.menuPage--;
-        this.showMenu();
+        this.animatePageTransition('right');
       });
       prevBtn.setPosition(-170, -DESIGN_HEIGHT / 2 + 100, 0);
       const prevGfx = prevBtn.getComponent(Graphics);
@@ -493,8 +502,7 @@ export class GameApp extends Component {
 
     if (this.menuPage < totalPages - 1) {
       const nextBtn = this.createButton(this.menuView, 'NextBtn', '下一页 →', 220, 64, () => {
-        this.menuPage++;
-        this.showMenu();
+        this.animatePageTransition('left');
       });
       nextBtn.setPosition(170, -DESIGN_HEIGHT / 2 + 100, 0);
       const nextGfx = nextBtn.getComponent(Graphics);
@@ -675,6 +683,40 @@ export class GameApp extends Component {
   }
 
   /**
+   * 关卡选择页左右滑动翻页动画
+   */
+  private animatePageTransition(direction: 'left' | 'right'): void {
+    const currentCards = this.menuView.children.filter(c => c.name.startsWith('Level_') || c.name === 'SecretLevel');
+    const targetX = direction === 'left' ? -DESIGN_WIDTH : DESIGN_WIDTH;
+
+    // 当前卡片滑出
+    currentCards.forEach((card, i) => {
+      tween(card)
+        .delay(i * 0.03)
+        .to(0.25, { position: new Vec3(card.position.x + targetX, card.position.y, 0) }, { easing: 'sineIn' })
+        .start();
+    });
+
+    // 翻页 + 重建
+    this.scheduleOnce(() => {
+      this.menuPage += direction === 'left' ? 1 : -1;
+      this.safeDestroyAllChildren(this.menuView);
+      this.buildMenuUI();
+
+      // 新卡片从反方向滑入
+      const newCards = this.menuView.children.filter(c => c.name.startsWith('Level_') || c.name === 'SecretLevel');
+      newCards.forEach((card, i) => {
+        const finalX = card.position.x;
+        card.setPosition(card.position.x - targetX, card.position.y, 0);
+        tween(card)
+          .delay(i * 0.03)
+          .to(0.25, { position: new Vec3(finalX, card.position.y, 0) }, { easing: 'sineOut' })
+          .start();
+      });
+    }, 0.3);
+  }
+
+  /**
    * 显示解锁信息弹窗 — 点击未解锁卡片时弹出
    */
   private showLockInfoPopup(level: LevelConfig): void {
@@ -774,6 +816,8 @@ export class GameApp extends Component {
     this.safeDestroyAllChildren(this.playView);
     this.crossFadeView(this.getCurrentView(), this.playView, 0.35);
     this.buildPlayUI();
+    // 确保成就解锁通知在游戏中可见
+    this.achievementPanel?.setToastParent(this.playView);
 
     const level = levelConfigs[this.currentLevelIndex];
     this.startTime = Date.now();
@@ -1268,6 +1312,10 @@ export class GameApp extends Component {
       effectLabel.node.setPosition(0, -40, 0);
 
       btn.on(Node.EventType.TOUCH_END, () => {
+        // 切换前如果连击≥3，显示"连击已保存"提示
+        if (this.currentCombo >= 3) {
+          this.showToolSwitchComboSaved();
+        }
         this.selectedToolIndex = index;
         this.scratchBoard?.switchTool(tool);
         this.updateToolButtons();
@@ -1513,12 +1561,13 @@ export class GameApp extends Component {
                       combo >= 5 ? `🔥 ${combo}连击！` :
                       `${combo}连击！`;
 
-    // 纯文字，无背景 —— 在游戏板上方居中显示
+    // 连击文字跟随最后刮除位置显示
+    const pos = this.scratchBoard?.lastScratchPosition ?? { x: 0, y: 0 };
     this.comboFlashNode = new Node('ComboFlash');
     this.comboFlashNode.layer = UI_2D_LAYER;
     const flashUT = this.comboFlashNode.addComponent(UITransform);
     flashUT.setContentSize(DESIGN_WIDTH, 80);
-    this.comboFlashNode.setPosition(0, 0, 0); // 居中显示，与游戏板重叠但在文字层
+    this.comboFlashNode.setPosition(pos.x, pos.y, 0);
     this.comboFlashNode.setParent(this.playView);
 
     this.comboFlashLabel = this.createLabel(this.comboFlashNode, 'ComboText', comboText, 48, new Color(255, 220, 80));
@@ -1544,7 +1593,9 @@ export class GameApp extends Component {
     const floater = new Node('FloatingText');
     floater.layer = UI_2D_LAYER;
     floater.setParent(this.playView);
-    floater.setPosition(0, fromY, 0);
+    // 跟随最近的刮除位置（X 轴），Y 轴保持原参数
+    const pos = this.scratchBoard?.lastScratchPosition ?? { x: 0, y: 0 };
+    floater.setPosition(pos.x, Math.max(fromY, pos.y + 20), 0);
 
     const label = floater.addComponent(Label);
     label.string = text;
@@ -1576,6 +1627,35 @@ export class GameApp extends Component {
         .call(() => floater.destroy())
         .start();
     }, 0.5);
+  }
+
+  /** 工具切换时连击保存提示 */
+  private showToolSwitchComboSaved(): void {
+    const tip = this.createLabel(
+      this.playView, 'ComboSaved',
+      `💾 连击 x${this.currentCombo} 已保存`,
+      28, new Color(255, 220, 80),
+    );
+    tip.node.setPosition(0, -DESIGN_HEIGHT / 2 + 200, 0);
+
+    tip.node.setScale(0.5, 0.5);
+    tween(tip.node)
+      .to(0.2, { scale: new Vec3(1.2, 1.2, 1) }, { easing: 'backOut' })
+      .to(0.1, { scale: new Vec3(1, 1, 1) })
+      .delay(0.5)
+      .to(0.3, { scale: new Vec3(0.8, 0.8, 1) })
+      .start();
+
+    const origColor = tip.color.clone();
+    const fadeObj = { alpha: 255 };
+    this.scheduleOnce(() => {
+      tween(fadeObj)
+        .to(0.3, { alpha: 0 }, {
+          onUpdate: () => { tip.color = new Color(origColor.r, origColor.g, origColor.b, Math.floor(fadeObj.alpha)); },
+        })
+        .call(() => tip.node.destroy())
+        .start();
+    }, 1.0);
   }
 
   /**

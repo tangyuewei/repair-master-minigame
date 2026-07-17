@@ -51,6 +51,8 @@ export class AudioManager extends Component {
 
   playMusic(name: string, volume = 0.3): void {
     if (!this.settings?.soundEnabled) return;
+    // 优先使用程序化 BGM（无需音频文件）
+    if (this.playProceduralMusic(name)) return;
     if (!this.audioSource) return;
     this.loadAndPlay(name, volume, true);
   }
@@ -135,12 +137,84 @@ export class AudioManager extends Component {
         osc.stop(now + 0.05);
         return true;
       }
+      case 'sfx-lose': {
+        // 失败音：锯齿波下降音调
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(400, now);
+        osc.frequency.linearRampToValueAtTime(150, now + 0.5);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.4, now);
+        g.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.5);
+        return true;
+      }
       default:
         return false;
     }
   }
 
+  // ── 程序化背景音乐（简单的旋律循环）──
+
+  private musicGainNode: GainNode | null = null;
+  private musicPlaying = false;
+
+  private playProceduralMusic(name: string): boolean {
+    if (name !== 'bgm-menu') return false; // 目前只支持菜单 BGM
+
+    const ctx = this.getAudioCtx();
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') ctx.resume();
+
+    this.stopMusic();
+
+    const now = ctx.currentTime;
+    this.musicGainNode = ctx.createGain();
+    this.musicGainNode.gain.value = 0.06;
+    this.musicGainNode.connect(ctx.destination);
+
+    // C 大调上行音阶循环，缓慢轻松
+    const notes = [262, 294, 330, 349, 392, 349, 330, 294]; // C4 D4 E4 F4 G4 F4 E4 D4
+    const noteDuration = 0.6;
+
+    this.musicPlaying = true;
+    const scheduleNext = (index: number) => {
+      if (!this.musicPlaying || !this.musicGainNode) return;
+      this.scheduleOnce(() => {
+        if (!this.musicPlaying || !this.musicGainNode) return;
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.12, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + noteDuration * 0.85);
+        osc.frequency.value = notes[index % notes.length];
+        osc.connect(g);
+        g.connect(this.musicGainNode!);
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + noteDuration);
+        osc.onended = () => {
+          try { osc.disconnect(); g.disconnect(); } catch { /* cleanup */ }
+        };
+        scheduleNext(index + 1);
+      }, noteDuration * 0.7);
+    };
+    scheduleNext(0);
+    return true;
+  }
+
+  private stopMusic(): void {
+    this.musicPlaying = false;
+    if (this.musicGainNode) {
+      try { this.musicGainNode.disconnect(); } catch { /* already disconnected */ }
+      this.musicGainNode = null;
+    }
+  }
+
   stop(): void {
+    this.stopMusic();
     this.audioSource?.stop();
   }
 

@@ -115,6 +115,8 @@ export class ScratchBoard extends Component {
   // ---- 工具光标渲染 ----
   private toolCursorGfx!: Graphics;
   private lastCursorPos: { x: number; y: number } | null = null;
+  /** 最近刮除位置（棋盘坐标，相对棋盘中心），供 GameApp 连击浮动文字定位 */
+  public lastScratchPosition: { x: number; y: number } = { x: 0, y: 0 };
 
   // ---- 特效层 ----
   private effectsGraphics: Graphics | null = null;
@@ -782,6 +784,11 @@ export class ScratchBoard extends Component {
   private processScratch(nx: number, ny: number): void {
     // 更新光标位置
     this.lastCursorPos = { x: nx, y: ny };
+    // 更新最后一次刮除位置（供 GameApp 连击浮动文字跟随显示）
+    this.lastScratchPosition = {
+      x: (nx - 0.5) * this.boardSize,
+      y: ((1 - ny) - 0.5) * this.boardSize,
+    };
     this.updateToolCursor();
 
     // 添加拖尾点
