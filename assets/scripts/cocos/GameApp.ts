@@ -17,6 +17,7 @@ import {
   director,
   tween,
   Vec3,
+  EventTouch,
 } from 'cc';
 import { levelConfigs } from '../config/levels.ts';
 import { toolConfigs } from '../config/tools.ts';
@@ -62,6 +63,17 @@ const TOOL_ICONS: Record<RepairToolType, string> = {
   sponge: '🧽',
   roller: '🎨',
 };
+
+// ── 每日签到存储键 ──────────────────────────────────────────────
+const DAILY_SIGN_KEY = 'repair-master.daily.v1';
+
+interface DailySignData {
+  lastSignDate: string;   // YYYY-MM-DD
+  streak: number;         // 连续签到天数 0-7
+  totalRewards: string[]; // 已领取奖励 ID
+}
+
+const DAILY_REWARDS = ['⏱ +5秒', '🔄 +1撤销', '🖌 软毛刷', '⏱ +10秒', '🔄 +2撤销', '🧽 清洁海绵', '🎁 大礼包'];
 
 enum GameState {
   Loading,
@@ -266,15 +278,23 @@ export class GameApp extends Component {
     barBg.fillColor = new Color(16, 185, 129);
     bar.roundRect(-150, -200, 0, 16, 8);
     bar.fill();
+
+    const progressText = this.createLabel(this.loadingView, 'ProgressText', '0%', 28, new Color(120, 130, 140));
+    progressText.node.setPosition(0, -230, 0);
   }
 
   private updateLoadingProgress(pct: number): void {
     const bar = this.loadingView.getChildByName('Bar')?.getComponent(Graphics);
-    if (!bar) return;
-    bar.clear();
-    bar.fillColor = new Color(16, 185, 129);
-    bar.roundRect(-150, -200, 300 * pct, 16, 8);
-    bar.fill();
+    if (bar) {
+      bar.clear();
+      bar.fillColor = new Color(16, 185, 129);
+      bar.roundRect(-150, -200, 300 * pct, 16, 8);
+      bar.fill();
+    }
+    const progressText = this.loadingView.getChildByName('ProgressText')?.getComponent(Label);
+    if (progressText) {
+      progressText.string = `${Math.round(pct * 100)}%`;
+    }
   }
 
   private preloadTextures(): void {
@@ -444,6 +464,8 @@ export class GameApp extends Component {
     this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 60, DESIGN_HEIGHT / 2 - 80, () => this.showSettings());
     // 成就按钮（设置按钮旁边）
     this.createIconButton(this.menuView, 'AchievementBtn', '🏆', -DESIGN_WIDTH / 2 + 130, DESIGN_HEIGHT / 2 - 80, () => this.achievementPanel?.toggle());
+    // 每日签到按钮
+    this.createIconButton(this.menuView, 'SignInBtn', '🎁', -DESIGN_WIDTH / 2 + 200, DESIGN_HEIGHT / 2 - 80, () => this.showDailySignIn());
     // 左上角图鉴按钮（增大）
     this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
 
@@ -804,6 +826,198 @@ export class GameApp extends Component {
     if (current) result.push(current);
 
     return result.length > 0 ? result : [text];
+  }
+
+  // ── 每日签到 ──────────────────────────────────────────────────
+
+  private loadDailyData(): DailySignData {
+    try {
+      const raw = localStorage.getItem(DAILY_SIGN_KEY);
+      return raw ? JSON.parse(raw) : { lastSignDate: '', streak: 0, totalRewards: [] };
+    } catch { return { lastSignDate: '', streak: 0, totalRewards: [] }; }
+  }
+
+  private saveDailyData(data: DailySignData): void {
+    try { localStorage.setItem(DAILY_SIGN_KEY, JSON.stringify(data)); } catch { /* ignore */ }
+  }
+
+  private showDailySignIn(): void {
+    const data = this.loadDailyData();
+    const today = new Date().toISOString().split('T')[0];
+    const canSign = data.lastSignDate !== today;
+
+    const popup = new Node('DailySignIn');
+    popup.layer = UI_2D_LAYER;
+    const popupUT = popup.addComponent(UITransform);
+    popupUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+    popup.setPosition(0, 0, 0);
+    popup.setParent(this.menuView);
+
+    // 半透明遮罩
+    const overlay = popup.addComponent(Graphics);
+    overlay.fillColor = new Color(0, 0, 0, 200);
+    overlay.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
+    overlay.fill();
+
+    // 面板
+    const panelW = 620;
+    const panelH = 400;
+    const panelNode = new Node('Panel');
+    panelNode.layer = UI_2D_LAYER;
+    panelNode.setParent(popup);
+    const panelUT = panelNode.addComponent(UITransform);
+    panelUT.setContentSize(panelW, panelH);
+    panelNode.setPosition(0, 0, 0);
+    const panelGfx = panelNode.addComponent(Graphics);
+    panelGfx.fillColor = new Color(35, 42, 50);
+    panelGfx.roundRect(-panelW / 2, -panelH / 2, panelW, panelH, 20);
+    panelGfx.fill();
+
+    // 标题
+    const titleNode = new Node('Title');
+    titleNode.layer = UI_2D_LAYER;
+    titleNode.setParent(panelNode);
+    const titleUT = titleNode.addComponent(UITransform);
+    titleUT.setContentSize(500, 60);
+    titleNode.setPosition(0, panelH / 2 - 45, 0);
+    const titleLbl = titleNode.addComponent(Label);
+    titleLbl.string = `🎁 每日签到 (${data.streak}/7)`;
+    titleLbl.fontSize = 36;
+    titleLbl.color = new Color(255, 215, 0);
+    titleLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
+
+    // 7天格子
+    const slotSize = 70;
+    const slotGap = 12;
+    const totalWidth = 7 * slotSize + 6 * slotGap;
+    const startX = -totalWidth / 2 + slotSize / 2;
+    const slotY = 20;
+
+    for (let i = 0; i < 7; i++) {
+      const dayNode = new Node(`Day${i + 1}`);
+      dayNode.layer = UI_2D_LAYER;
+      dayNode.setParent(panelNode);
+      const dayUT = dayNode.addComponent(UITransform);
+      dayUT.setContentSize(slotSize, slotSize);
+      dayNode.setPosition(startX + i * (slotSize + slotGap), slotY, 0);
+
+      const dayGfx = dayNode.addComponent(Graphics);
+      const signed = i < data.streak;
+      const isToday = canSign && i === data.streak;
+      if (signed) {
+        dayGfx.fillColor = new Color(16, 185, 129, 200);
+      } else if (isToday) {
+        dayGfx.fillColor = new Color(255, 215, 0, 60);
+        dayGfx.strokeColor = new Color(255, 215, 0, 200);
+        dayGfx.lineWidth = 2;
+      } else {
+        dayGfx.fillColor = new Color(50, 55, 65, 200);
+      }
+      dayGfx.roundRect(-slotSize / 2, -slotSize / 2, slotSize, slotSize, 12);
+      dayGfx.fill();
+      if (isToday) dayGfx.stroke();
+
+      const dayLblNode = new Node('DayLabel');
+      dayLblNode.layer = UI_2D_LAYER;
+      dayLblNode.setParent(dayNode);
+      const dayLblUT = dayLblNode.addComponent(UITransform);
+      dayLblUT.setContentSize(slotSize - 10, 20);
+      dayLblNode.setPosition(0, 12, 0);
+      const dayLbl = dayLblNode.addComponent(Label);
+      dayLbl.string = `Day ${i + 1}`;
+      dayLbl.fontSize = 16;
+      dayLbl.color = signed ? Color.WHITE : new Color(150, 150, 150);
+      dayLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
+
+      const rwdLblNode = new Node('RwdLabel');
+      rwdLblNode.layer = UI_2D_LAYER;
+      rwdLblNode.setParent(dayNode);
+      const rwdLblUT = rwdLblNode.addComponent(UITransform);
+      rwdLblUT.setContentSize(slotSize - 10, 18);
+      rwdLblNode.setPosition(0, -14, 0);
+      const rwdLbl = rwdLblNode.addComponent(Label);
+      rwdLbl.string = signed ? '✅' : DAILY_REWARDS[i];
+      rwdLbl.fontSize = signed ? 24 : 14;
+      rwdLbl.color = signed ? Color.WHITE : new Color(180, 180, 180);
+      rwdLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
+    }
+
+    // 签到按钮
+    if (canSign) {
+      const signBtn = new Node('SignBtn');
+      signBtn.layer = UI_2D_LAYER;
+      signBtn.setParent(panelNode);
+      const signBtnUT = signBtn.addComponent(UITransform);
+      signBtnUT.setContentSize(240, 50);
+      signBtn.setPosition(0, -panelH / 2 + 55, 0);
+      const signBtnGfx = signBtn.addComponent(Graphics);
+      signBtnGfx.fillColor = new Color(16, 185, 129);
+      signBtnGfx.roundRect(-120, -25, 240, 50, 25);
+      signBtnGfx.fill();
+      const signBtnLbl = signBtn.addComponent(Label);
+      signBtnLbl.string = '签到领奖';
+      signBtnLbl.fontSize = 26;
+      signBtnLbl.color = Color.WHITE;
+      signBtnLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
+      signBtnLbl.verticalAlign = VerticalTextAlignment.CENTER;
+
+      signBtn.on(Node.EventType.TOUCH_END, () => {
+        data.lastSignDate = today;
+        data.streak = Math.min(data.streak + 1, 7);
+        data.totalRewards.push(DAILY_REWARDS[data.streak - 1]);
+        this.saveDailyData(data);
+        // 替换显示
+        this.clearTouchListenersRecursive(popup);
+        this.scheduleOnce(() => popup.destroy());
+        this.showDailySignIn();
+      });
+    }
+
+    // 关闭按钮
+    const closeBtn = new Node('CloseBtn');
+    closeBtn.layer = UI_2D_LAYER;
+    closeBtn.setParent(panelNode);
+    const closeBtnUT = closeBtn.addComponent(UITransform);
+    closeBtnUT.setContentSize(240, 50);
+    closeBtn.setPosition(0, -panelH / 2 + 55, 0);
+    if (!canSign) {
+      const closeBtnGfx = closeBtn.addComponent(Graphics);
+      closeBtnGfx.fillColor = new Color(60, 68, 75);
+      closeBtnGfx.roundRect(-120, -25, 240, 50, 25);
+      closeBtnGfx.fill();
+      const closeLbl = closeBtn.addComponent(Label);
+      closeLbl.string = '关闭';
+      closeLbl.fontSize = 26;
+      closeLbl.color = new Color(200, 200, 200);
+      closeLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
+      closeLbl.verticalAlign = VerticalTextAlignment.CENTER;
+    } else {
+      closeBtn.setPosition(0, -panelH / 2 + 110, 0);
+      const closeBtnGfx = closeBtn.addComponent(Graphics);
+      closeBtnGfx.fillColor = new Color(60, 68, 75);
+      closeBtnGfx.roundRect(-120, -25, 240, 50, 25);
+      closeBtnGfx.fill();
+      const closeLbl = closeBtn.addComponent(Label);
+      closeLbl.string = '关闭';
+      closeLbl.fontSize = 26;
+      closeLbl.color = new Color(200, 200, 200);
+      closeLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
+      closeLbl.verticalAlign = VerticalTextAlignment.CENTER;
+    }
+
+    closeBtn.on(Node.EventType.TOUCH_END, () => {
+      this.clearTouchListenersRecursive(popup);
+      this.scheduleOnce(() => popup.destroy());
+    });
+
+    // 遮罩点击关闭
+    popup.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
+      const uiPos = e.getUILocation();
+      if (uiPos.x < -panelW / 2 || uiPos.x > panelW / 2 || uiPos.y < -panelH / 2 || uiPos.y > panelH / 2) {
+        this.clearTouchListenersRecursive(popup);
+        this.scheduleOnce(() => popup.destroy());
+      }
+    });
   }
 
   // ==================== Play View ====================
@@ -1376,6 +1590,18 @@ export class GameApp extends Component {
     }
   }
 
+  /** 阶段标签闪烁动画（波次推进感） */
+  private flashStageLabel(level: LevelConfig): void {
+    if (level.stages.length <= 1) return;
+    const hintNode = this.playView.getChildByName('StageHint');
+    if (!hintNode) return;
+    hintNode.setScale(1, 1);
+    tween(hintNode)
+      .to(0.2, { scale: new Vec3(1.5, 1.5, 1) }, { easing: 'backOut' })
+      .to(0.3, { scale: new Vec3(1, 1, 1) })
+      .start();
+  }
+
   private onCoverageUpdate(coverage: number): void {
     if (this.coverageBar) {
       this.coverageBar.clear();
@@ -1396,18 +1622,28 @@ export class GameApp extends Component {
 
     // 覆盖率里程碑提示
     const milestonePct = Math.floor(coverage * 100);
+    let shouldFlashStage = false;
     if (milestonePct >= 25 && this.lastCoverageMilestone < 25) {
       this.lastCoverageMilestone = 25;
       this.showMilestoneToast('💪 25% 完成！继续加油');
+      shouldFlashStage = true;
     } else if (milestonePct >= 50 && this.lastCoverageMilestone < 50) {
       this.lastCoverageMilestone = 50;
       this.showMilestoneToast('🔥 一半完成了！过半了！');
+      shouldFlashStage = true;
     } else if (milestonePct >= 75 && this.lastCoverageMilestone < 75) {
       this.lastCoverageMilestone = 75;
       this.showMilestoneToast('⚡ 75%！即将完成！');
+      shouldFlashStage = true;
     } else if (milestonePct >= 90 && this.lastCoverageMilestone < 90) {
       this.lastCoverageMilestone = 90;
       this.showMilestoneToast('🎯 90%！最后冲刺！');
+    }
+
+    // 里程碑触发阶段标签闪烁（多阶段关卡的波次推进感）
+    if (shouldFlashStage) {
+      const level = levelConfigs[this.currentLevelIndex];
+      this.flashStageLabel(level);
     }
 
     const level = levelConfigs[this.currentLevelIndex];
@@ -1431,6 +1667,7 @@ export class GameApp extends Component {
   }
 
   private onMistake(): void {
+    const wasCombo = this.currentCombo;
     this.mistakes++;
     this.currentCombo = 0;
     if (this.comboLabel) {
@@ -1443,6 +1680,11 @@ export class GameApp extends Component {
 
     // 红色闪烁反馈
     this.scratchBoard?.flashRed(0.15);
+
+    // 连击断裂提示（仅 ≥3 连击时显示）
+    if (wasCombo >= 3) {
+      this.showComboBreakEffect();
+    }
 
     // 连击断裂特效
     if (this.comboEffects) {
@@ -1658,6 +1900,30 @@ export class GameApp extends Component {
     }, 1.0);
   }
 
+  /** 连击断裂视觉提示 */
+  private showComboBreakEffect(): void {
+    const breakNode = new Node('ComboBreak');
+    breakNode.layer = UI_2D_LAYER;
+    breakNode.setParent(this.playView);
+    const breakUT = breakNode.addComponent(UITransform);
+    breakUT.setContentSize(240, 60);
+    breakNode.setPosition(DESIGN_WIDTH / 2 - 150, DESIGN_HEIGHT / 2 - 60, 0);
+
+    const breakLabel = breakNode.addComponent(Label);
+    breakLabel.string = '💔 连击断裂';
+    breakLabel.fontSize = 30;
+    breakLabel.color = new Color(255, 100, 100);
+    breakLabel.horizontalAlign = HorizontalTextAlignment.CENTER;
+
+    breakNode.setScale(0.5, 0.5);
+    tween(breakNode)
+      .to(0.15, { scale: new Vec3(1.3, 1.3, 1) }, { easing: 'backOut' })
+      .to(0.2, { scale: new Vec3(0.8, 0.8, 1) })
+      .delay(0.3)
+      .call(() => breakNode.destroy())
+      .start();
+  }
+
   /**
    * 屏幕震动效果：在错误/连击里程碑时提供触觉+视觉反馈
    * @param node 要震动的节点（通常是 playView 或 playView 的包装容器）
@@ -1757,8 +2023,11 @@ export class GameApp extends Component {
 
     // 根据结果触发不同的动效
     if (this.lastResult.completed) {
-      this.showCompleteCeremony(() => {
-        this.showResult();
+      // 先触发污渍溶解动画，再进入通关仪式
+      this.scratchBoard?.playDirtDissolve(() => {
+        this.showCompleteCeremony(() => {
+          this.showResult();
+        });
       });
     } else {
       this.showFailureEffect();

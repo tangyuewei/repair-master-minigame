@@ -1062,6 +1062,38 @@ export class ScratchBoard extends Component {
     this.brightnessController.setFlashColor(new Color(255, 50, 50, 100), duration);
   }
 
+  /** 污渍溶解动画：从中心向外 radial destination-out 擦除 */
+  playDirtDissolve(onDone: () => void): void {
+    if (!this.offscreenCtx || !this.offscreenCanvas) {
+      onDone();
+      return;
+    }
+    const ctx = this.offscreenCtx;
+    const center = this.offscreenCanvas.width / 2;
+    const maxRadius = Math.sqrt(2) * center;
+    const dissolveSteps = 20;
+    const stepDuration = 0.025;
+
+    let step = 0;
+    const stepFn = () => {
+      if (step >= dissolveSteps) {
+        this.updateDirtTexture();
+        onDone();
+        return;
+      }
+      const r = maxRadius * (step / dissolveSteps);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(center, center, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      step++;
+      this.updateDirtTexture();
+      this.scheduleOnce(stepFn, stepDuration);
+    };
+    stepFn();
+  }
+
   reset(): void {
     this.coverage.reset();
     this.computeForbiddenMask();
