@@ -1697,7 +1697,7 @@ export class GameApp extends Component {
 
     // 标题
     const titleLabel = this.createLabel(
-      panelNode,
+      panel.node,
       'ResultTitle',
       result.completed ? '修复完成!' : '修复失败',
       52,
