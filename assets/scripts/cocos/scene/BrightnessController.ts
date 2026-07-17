@@ -15,6 +15,10 @@ export class BrightnessController {
   private flashAlpha: number = 0;
   private flashGfx: Graphics | null = null;
   private boardSize: number = 600;
+  // 彩色闪光支持
+  private colorFlashAlpha: number = 0;
+  private colorFlashColor: Color = new Color(255, 50, 50, 0);
+  private colorFlashDuration: number = 0;
 
   /**
    * 初始化闪光层引用
@@ -77,17 +81,31 @@ export class BrightnessController {
   }
 
   /**
+   * 彩色闪光（用于错误/警告反馈）
+   */
+  setFlashColor(color: Color, duration: number): void {
+    this.colorFlashAlpha = 1.0;
+    this.colorFlashColor = color;
+    this.colorFlashDuration = duration;
+    this.renderFlashOverlay();
+  }
+
+  /**
    * 更新闪光淡出动画（由 update(dt) 调用）
    * @param dt 帧间隔时间（秒）
    * @returns 如果 flashAlpha > 0 返回 true
    */
   updateFlash(dt: number): boolean {
+    if (this.colorFlashAlpha > 0) {
+      this.colorFlashAlpha = Math.max(0, this.colorFlashAlpha - dt / this.colorFlashDuration);
+      this.renderFlashOverlay();
+    }
     if (this.flashAlpha > 0) {
       this.flashAlpha = Math.max(0, this.flashAlpha - dt * 2); // 300ms 淡出
       this.renderFlashOverlay();
       return true;
     }
-    return false;
+    return this.colorFlashAlpha > 0;
   }
 
   /**
@@ -96,14 +114,25 @@ export class BrightnessController {
   renderFlashOverlay(): void {
     if (!this.flashGfx) return;
 
+    this.flashGfx.clear();
+
+    // 白色通关闪光
     if (this.flashAlpha > 0) {
-      this.flashGfx.clear();
       this.flashGfx.fillColor = new Color(255, 255, 255, Math.round(this.flashAlpha * 255));
       this.flashGfx.rect(-this.boardSize / 2, -this.boardSize / 2, this.boardSize, this.boardSize);
       this.flashGfx.fill();
-    } else {
-      // 闪光结束后清空
-      this.flashGfx.clear();
+    }
+
+    // 彩色警告闪光
+    if (this.colorFlashAlpha > 0) {
+      this.flashGfx.fillColor = new Color(
+        this.colorFlashColor.r,
+        this.colorFlashColor.g,
+        this.colorFlashColor.b,
+        Math.round(this.colorFlashColor.a * this.colorFlashAlpha),
+      );
+      this.flashGfx.rect(-this.boardSize / 2, -this.boardSize / 2, this.boardSize, this.boardSize);
+      this.flashGfx.fill();
     }
   }
 }

@@ -139,6 +139,10 @@ export class ScratchBoard extends Component {
   private undoStack: UndoSnapshot[] = [];
   private readonly MAX_UNDO_STACK = 10; // 最多保存10个撤销点
 
+  // ---- 触摸波纹效果 ----
+  private rippleGraphics: Graphics | null = null;
+  private ripples: Array<{ x: number; y: number; radius: number; alpha: number; maxR: number }> = [];
+
   setup(
     level: LevelConfig,
     tools: ToolConfig[],
@@ -221,7 +225,7 @@ export class ScratchBoard extends Component {
       this.scratchEffects.setStainPalette(this.sceneConfig.stainPalette);
     }
     effectsNode.setParent(this.node);
-    effectsNode.setSiblingIndex(8); // 最顶层：刮除特效（粒子、线条等）
+    effectsNode.setSiblingIndex(9); // 最顶层：刮除特效（RippleLayer 是 8，EffectsLayer 是 9）
   }
 
   update(dt: number): void {
@@ -240,6 +244,9 @@ export class ScratchBoard extends Component {
 
     // 通关闪光淡出（委托给 BrightnessController）
     this.brightnessController.updateFlash(dt);
+
+    // 触摸波纹动画
+    this.updateRipples(dt);
   }
 
   // ============ 构建三层结构 ============
@@ -276,6 +283,9 @@ export class ScratchBoard extends Component {
 
     // 7. 闪亮特效层（在触摸层之上，刮除特效层之下）
     this.createSparkleLayer();
+
+    // 7.5. 触摸波纹层（在 SparkleLayer 之上，EffectsLayer 之下）
+    this.createRippleLayer();
 
     // 注意：EffectsLayer（siblingIndex=8）在 setup() 中通过 initEffects() 创建
   }
@@ -545,6 +555,16 @@ export class ScratchBoard extends Component {
     touchNode.setSiblingIndex(6); // 在工具光标层之上，闪亮特效层之下
   }
 
+  private createRippleLayer(): void {
+    const rippleNode = new Node('RippleLayer');
+    rippleNode.layer = UI_2D_LAYER;
+    const rippleTransform = rippleNode.addComponent(UITransform);
+    rippleTransform.setContentSize(this.boardSize, this.boardSize);
+    this.rippleGraphics = rippleNode.addComponent(Graphics);
+    rippleNode.setParent(this.node);
+    rippleNode.setSiblingIndex(8); // SparkleLayer 是 7，EffectsLayer 是 8，RippleLayer 设为 8 后 EffectsLayer 推为 9
+  }
+
   // ============ 污渍网格生成 ============
 
   private generateStainGrid(): void {
@@ -661,6 +681,8 @@ export class ScratchBoard extends Component {
     const localPos = this.convertTouchToLocal(event);
     if (localPos) {
       this.lastTouchPos = localPos;
+      // 发射触摸波纹
+      this.emitTouchRipple(localPos.x, localPos.y);
       this.processScratch(localPos.x, localPos.y);
     }
   }
@@ -681,6 +703,58 @@ export class ScratchBoard extends Component {
     this.updateToolCursor(); // 回到中心光标
     // 松手后稍等一会儿再清除拖尾（让拖尾自然淡出）
     // 不立即清除，让 ToolTrail.update() 自然衰减
+  }
+
+  /**
+   * 触摸波纹效果：手指按下时从接触点扩散淡出圆环
+   */
+  private emitTouchRipple(nx: number, ny: number): void {
+    const cellSize = this.boardSize / VISUAL_GRID;
+    const halfBoard = this.boardSize / 2;
+    const px = nx * this.boardSize - halfBoard;
+    const py = ny * this.boardSize - halfBoard;
+    const baseRadius = cellSize * 1.5;
+
+    for (let i = 0; i < 2; i++) {
+      this.scheduleOnce(() => {
+        this.ripples.push({
+          x: px, y: py,
+          radius: baseRadius,
+          alpha: 120 - i * 40,
+          maxR: baseRadius * 4,
+        });
+      }, i * 0.04);
+    }
+  }
+
+  /**
+   * 波纹动画：每帧扩散并淡出
+   */
+  private updateRipples(dt: number): void {
+    if (this.ripples.length === 0) return;
+
+    const gfx = this.rippleGraphics;
+    if (!gfx) return;
+
+    gfx.clear();
+    const alive: typeof this.ripples = [];
+
+    for (const ripple of this.ripples) {
+      ripple.radius += dt * 200; // 扩散速度
+      ripple.alpha -= dt * 500;   // 淡出速度
+
+      if (ripple.alpha <= 0 || ripple.radius >= ripple.maxR) continue;
+
+      alive.push(ripple);
+
+      const a = Math.max(0, Math.min(255, Math.floor(ripple.alpha)));
+      gfx.strokeColor = new Color(255, 255, 255, a);
+      gfx.lineWidth = 2;
+      gfx.circle(ripple.x, ripple.y, ripple.radius);
+      gfx.stroke();
+    }
+
+    this.ripples = alive;
   }
 
   private interpolatePoints(from: { x: number; y: number }, to: { x: number; y: number }): void {
@@ -968,6 +1042,17 @@ export class ScratchBoard extends Component {
 
   getCoverage(): number {
     return this.coverage.coverageRatio;
+  }
+
+  /** 切换污渍层可见性（用于修复前后对比） */
+  setDirtVisible(visible: boolean): void {
+    const dirtNode = this.node.getChildByName('DirtRenderLayer');
+    if (dirtNode) dirtNode.active = visible;
+  }
+
+  /** 红色闪烁反馈（错误/禁区触碰时） */
+  flashRed(duration: number = 0.15): void {
+    this.brightnessController.setFlashColor(new Color(255, 50, 50, 100), duration);
   }
 
   reset(): void {

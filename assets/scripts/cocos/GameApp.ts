@@ -15,6 +15,8 @@ import {
   resources,
   SpriteFrame,
   director,
+  tween,
+  Vec3,
 } from 'cc';
 import { levelConfigs } from '../config/levels.ts';
 import { toolConfigs } from '../config/tools.ts';
@@ -83,6 +85,7 @@ export class GameApp extends Component {
   private currentCombo = 0;
   private lastResult: LevelResult | null = null;
   private doubledStars = false;
+  private showingBefore = false; // 结算页修复前后对比状态
   private pauseStartTime = 0; // 暂停开始时间
   private lastCoverageMilestone = 0; // 已触发的覆盖率里程碑
 
@@ -785,7 +788,65 @@ export class GameApp extends Component {
     if (this.currentLevelIndex === 0 && !this.tutorialShown) {
       this.tutorialShown = true;
       this.showTutorial();
+      return;
     }
+
+    // 非新手引导：开局倒计时
+    this.startCountdown();
+  }
+
+  /**
+   * 开局 "3-2-1-GO!" 倒计时遮罩
+   */
+  private startCountdown(): void {
+    // 创建全屏遮罩，阻止游戏开始前的触摸
+    const overlay = new Node('CountdownOverlay');
+    overlay.setParent(this.playView);
+    overlay.layer = UI_2D_LAYER;
+    const overlayUT = overlay.addComponent(UITransform);
+    overlayUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+    overlay.setPosition(0, 0, 0);
+
+    // 半透明背景
+    const bg = overlay.addComponent(Graphics);
+    bg.fillColor = new Color(0, 0, 0, 180);
+    bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
+    bg.fill();
+
+    // 计数标签
+    const label = this.createLabel(overlay, 'CountdownLabel', '3', 100, Color.WHITE);
+    label.node.setPosition(0, 0, 0);
+
+    // 倒计时序列
+    const steps = [
+      { text: '3', color: new Color(255, 255, 255) },
+      { text: '2', color: new Color(255, 255, 200) },
+      { text: '1', color: new Color(255, 200, 100) },
+      { text: 'GO!', color: new Color(100, 255, 100) },
+    ];
+
+    steps.forEach((step, i) => {
+      this.scheduleOnce(() => {
+        label.string = step.text;
+        label.color = step.color;
+
+        // 弹跳缩放动画
+        label.node.setScale(0.3, 0.3);
+        tween(label.node)
+          .to(0.25, { scale: new Vec3(1.3, 1.3, 1) }, { easing: 'backOut' })
+          .to(0.15, { scale: new Vec3(1, 1, 1) })
+          .start();
+
+        // GO! 特殊效果
+        if (step.text === 'GO!') {
+          this.shakeNode(this.playView, 4, 0.2);
+          this.context.vibrate(30);
+          this.scheduleOnce(() => {
+            overlay.destroy();
+          }, 0.5);
+        }
+      }, i * 0.7);
+    });
   }
 
   private showTutorial(): void {
@@ -1129,6 +1190,16 @@ export class GameApp extends Component {
         gfx.fill();
       }
     });
+
+    // 工具选中弹跳动画
+    const selectedBtn = this.toolButtons[this.selectedToolIndex];
+    if (selectedBtn) {
+      selectedBtn.setScale(1, 1);
+      tween(selectedBtn)
+        .to(0.1, { scale: new Vec3(1.15, 1.15, 1) }, { easing: 'backOut' })
+        .to(0.15, { scale: new Vec3(1, 1, 1) })
+        .start();
+    }
   }
 
   private onCoverageUpdate(coverage: number): void {
@@ -1187,6 +1258,12 @@ export class GameApp extends Component {
     }
     this.audio.playEffect('sfx-mistake', 0.5);
 
+    // 错误震动反馈
+    this.shakeNode(this.playView, 4, 0.12);
+
+    // 红色闪烁反馈
+    this.scratchBoard?.flashRed(0.15);
+
     // 连击断裂特效
     if (this.comboEffects) {
       this.comboEffects.onComboBreak();
@@ -1194,6 +1271,8 @@ export class GameApp extends Component {
   }
 
   private onZoneMistake(zoneId: string): void {
+    this.shakeNode(this.playView, 5, 0.2);
+    this.scratchBoard?.flashRed(0.2);
     this.showZoneErrorFlash(zoneId);
   }
 
@@ -1231,6 +1310,21 @@ export class GameApp extends Component {
     const label = this.createLabel(toast, 'ToastText', text, 48, new Color(255, 255, 255));
     label.node.setPosition(0, 0, 0);
 
+    // 里程碑震动反馈
+    this.shakeNode(this.playView, 3, 0.12);
+
+    // 浮动上升文字（Juicy Text）
+    const milestoneColors: Record<string, Color> = {
+      '25': new Color(100, 220, 255),  // 蓝色
+      '50': new Color(255, 200, 50),   // 金色
+      '75': new Color(255, 140, 0),    // 橙色
+      '90': new Color(255, 60, 60),    // 红色
+    };
+    const pctMatch = text.match(/(\d+)%/);
+    const pct = pctMatch ? pctMatch[1] : '';
+    const floatColor = milestoneColors[pct] || new Color(255, 220, 80);
+    this.showFloatingText(text, floatColor, 60);
+
     // 1.5秒后自动清理
     this.scheduleOnce(() => {
       toast.destroy();
@@ -1256,6 +1350,9 @@ export class GameApp extends Component {
         if ((combo === 3 || combo === 5 || combo === 10 || combo === 15 || combo === 20) && combo > (this._lastComboFlash || 0)) {
           this._lastComboFlash = combo;
           this.audio.playEffect('sfx-combo', 0.6);
+          // 连击里程碑震动：级别越高震动越强
+          const shakeIntensity = combo >= 20 ? 6 : combo >= 10 ? 5 : 3;
+          this.shakeNode(this.playView, shakeIntensity, 0.15);
           this.showComboFlash(combo);
         }
       } else if (combo === 0) {
@@ -1303,6 +1400,74 @@ export class GameApp extends Component {
         this.comboFlashLabel = null;
       }
     }, 1.2);
+
+    // 浮动上升文字（Juicy Text）
+    this.showFloatingText(comboText, new Color(255, 220, 80), 0);
+  }
+
+  /**
+   * 浮动文字效果：文字从指定位置放大→上升→淡出，提供"Juicy"视觉反馈
+   */
+  private showFloatingText(text: string, color: Color, fromY: number): void {
+    const floater = new Node('FloatingText');
+    floater.layer = UI_2D_LAYER;
+    floater.setParent(this.playView);
+    floater.setPosition(0, fromY, 0);
+
+    const label = floater.addComponent(Label);
+    label.string = text;
+    label.fontSize = 52;
+    label.color = color;
+    label.horizontalAlign = HorizontalTextAlignment.CENTER;
+    label.verticalAlign = VerticalTextAlignment.CENTER;
+    floater.addComponent(UITransform).setContentSize(400, 80);
+
+    // 动画：放大→上升→淡出→销毁
+    const origColor = color.clone();
+    tween(floater)
+      .to(0.15, { scale: new Vec3(1.3, 1.3, 1) }, { easing: 'backOut' })
+      .to(0.6, {}, { easing: 'sineOut' })
+      .start();
+    tween(floater)
+      .by(0.8, { position: new Vec3(0, 100, 0) })
+      .start();
+
+    // 淡出和销毁
+    this.scheduleOnce(() => {
+      const fadeObj = { alpha: 255 };
+      tween(fadeObj)
+        .to(0.3, { alpha: 0 }, {
+          onUpdate: () => {
+            label.color = new Color(origColor.r, origColor.g, origColor.b, Math.floor(fadeObj.alpha));
+          },
+        })
+        .call(() => floater.destroy())
+        .start();
+    }, 0.5);
+  }
+
+  /**
+   * 屏幕震动效果：在错误/连击里程碑时提供触觉+视觉反馈
+   * @param node 要震动的节点（通常是 playView 或 playView 的包装容器）
+   * @param intensity 震动强度（像素偏移量），推荐 3-6
+   * @param duration 震动持续时间（秒），推荐 0.1-0.2
+   */
+  private shakeNode(node: Node, intensity: number, duration: number): void {
+    const origX = node.position.x;
+    const origY = node.position.y;
+    const shakes = 5;
+    const interval = duration / shakes;
+
+    for (let i = 0; i < shakes; i++) {
+      this.scheduleOnce(() => {
+        const ox = (Math.random() - 0.5) * intensity * 2;
+        const oy = (Math.random() - 0.5) * intensity * 2;
+        node.setPosition(origX + ox, origY + oy, node.position.z);
+      }, i * interval);
+    }
+    this.scheduleOnce(() => {
+      node.setPosition(origX, origY, node.position.z);
+    }, duration);
   }
 
   private performUndo(): void {
@@ -1532,7 +1697,7 @@ export class GameApp extends Component {
 
     // 标题
     const titleLabel = this.createLabel(
-      this.resultView,
+      panelNode,
       'ResultTitle',
       result.completed ? '修复完成!' : '修复失败',
       52,
@@ -1701,6 +1866,24 @@ export class GameApp extends Component {
     }
     btnY -= 80;
 
+    // 修复前后对比按钮
+    const compareBtn = this.createButton(
+      this.resultView,
+      'CompareBtn',
+      '👀 查看修复前',
+      360,
+      56,
+      () => this.toggleBeforeAfter(compareBtn),
+    );
+    compareBtn.setPosition(0, btnY, 0);
+    const compareGfx = compareBtn.getComponent(Graphics);
+    if (compareGfx) {
+      compareGfx.fillColor = new Color(139, 92, 246);
+      compareGfx.roundRect(-180, -28, 360, 56, 28);
+      compareGfx.fill();
+    }
+    btnY -= 80;
+
     // 下一关/重试按钮 & 返回主页 — 并排显示
     const nextBtn = this.createButton(
       this.resultView,
@@ -1739,6 +1922,27 @@ export class GameApp extends Component {
       menuGfx.roundRect(-120, -32, 240, 64, 32);
       menuGfx.fill();
     }
+
+    // 交错入场动画：结果界面元素依次滑入
+    this.animateResultEntrance();
+  }
+
+  /** 结算页元素交错滑入 */
+  private animateResultEntrance(): void {
+    const children = this.resultView.children.filter((c) => c.name !== 'Bg');
+    children.forEach((child, index) => {
+      const origY = child.position.y;
+      child.setPosition(child.position.x, origY - 60, child.position.z);
+      child.setScale(0.9, 0.9);
+
+      tween(child)
+        .delay(index * 0.06)
+        .parallel(
+          tween(child).to(0.35, { position: new Vec3(child.position.x, origY, child.position.z) }, { easing: 'backOut' }),
+          tween(child).to(0.35, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }),
+        )
+        .start();
+    });
   }
 
   private watchAdForDoubleStars(): void {
@@ -1773,6 +1977,18 @@ export class GameApp extends Component {
         // 刷新界面显示双倍成功
         this.buildResultUI();
       }
+    }
+  }
+
+  /**
+   * 修复前后对比切换
+   */
+  private toggleBeforeAfter(btnNode: Node): void {
+    this.showingBefore = !this.showingBefore;
+    this.scratchBoard?.setDirtVisible(this.showingBefore);
+    const label = btnNode.getComponentInChildren(Label);
+    if (label) {
+      label.string = this.showingBefore ? '👀 查看修复后' : '👀 查看修复前';
     }
   }
 
