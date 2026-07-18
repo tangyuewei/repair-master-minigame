@@ -451,11 +451,13 @@ export class GameApp extends Component {
     const LEVELS_PER_PAGE = 6;
     const cols = 2;
     const cardW = 320;
-    const cardH = 260;
+    const cardH = 200;
     const gapX = 20;
-    const gapY = 20;
+    const gapY = 15;
     const startX = -((cols * cardW + (cols - 1) * gapX) / 2) + cardW / 2;
-    const startY = 260;
+    // 模式按钮底部 = modeY - 25 = 375；卡片顶部 = startY + cardH/2
+    // 间距 = 375 - (200 + 100) = 75px；底部行底 = -370，翻页区 = -540，间距 170px
+    const startY = 200;
 
     // 前20关（不含隐藏第21关）
     const visibleLevels = levelConfigs.filter((l) => l.id !== 'level.21');
