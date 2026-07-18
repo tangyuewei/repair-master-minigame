@@ -1,6 +1,6 @@
 import type { ParticleColor, ParticleGraphics } from '../effects/ParticleSystem.ts';
 import type { SceneConfig } from './sceneConfigs.ts';
-import type { ScratchZone } from '../../domain/types.ts';
+import type { RepairTheme, ScratchZone } from '../../domain/types.ts';
 import * as drawers from './decorationDrawers.ts';
 
 /**
@@ -26,48 +26,203 @@ export class SceneRenderer {
     graphics: ParticleGraphics,
     boardSize: number,
   ): void {
-    // 底色填充
-    graphics.fillColor = config.bgColor;
-    graphics.rect(-boardSize / 2, -boardSize / 2, boardSize, boardSize);
-    graphics.fill();
+    const half = boardSize / 2;
 
-    // 四角装饰花纹（简单弧线）
-    const cornerSize = boardSize * 0.08;
-    const offset = boardSize * 0.05;
+    // 1. 渐变底色 — 用 8 条半透明色带叠加模拟渐变
+    const bandCount = 8;
+    const bandH = boardSize / bandCount;
+    for (let i = 0; i < bandCount; i++) {
+      const t = i / (bandCount - 1); // 0→1
+      const r = Math.round(config.bgColor.r + (config.bgColor.r * 0.85 - config.bgColor.r) * t);
+      const g = Math.round(config.bgColor.g + (config.bgColor.g * 0.85 - config.bgColor.g) * t);
+      const b = Math.round(config.bgColor.b + (config.bgColor.b * 0.85 - config.bgColor.b) * t);
+      graphics.fillColor = { r: Math.max(0, r), g: Math.max(0, g), b: Math.max(0, b), a: 255 };
+      const y = half - (i + 1) * bandH;
+      graphics.rect(-half, y, boardSize, bandH + 1); // +1 消除接缝
+      graphics.fill();
+    }
+
+    // 2. 主题纹理图案
+    this.renderBackgroundTexture(graphics, config.theme, boardSize, config.bgAccentColor);
+
+    // 3. 四角主题装饰（圆润弧线 + 填充）
+    this.renderCornerDecorations(graphics, config.theme, boardSize, config.bgAccentColor);
+
+    // 4. 边框（圆角 + 粗线）
     graphics.strokeColor = config.bgAccentColor;
-    graphics.lineWidth = 2;
-
-    // 左上角
-    graphics.moveTo(-boardSize / 2 + offset, -boardSize / 2 + offset + cornerSize);
-    graphics.lineTo(-boardSize / 2 + offset, -boardSize / 2 + offset);
-    graphics.lineTo(-boardSize / 2 + offset + cornerSize, -boardSize / 2 + offset);
-    graphics.stroke();
-
-    // 右上角
-    graphics.moveTo(boardSize / 2 - offset - cornerSize, -boardSize / 2 + offset);
-    graphics.lineTo(boardSize / 2 - offset, -boardSize / 2 + offset);
-    graphics.lineTo(boardSize / 2 - offset, -boardSize / 2 + offset + cornerSize);
-    graphics.stroke();
-
-    // 左下角
-    graphics.moveTo(-boardSize / 2 + offset, boardSize / 2 - offset - cornerSize);
-    graphics.lineTo(-boardSize / 2 + offset, boardSize / 2 - offset);
-    graphics.lineTo(-boardSize / 2 + offset + cornerSize, boardSize / 2 - offset);
-    graphics.stroke();
-
-    // 右下角
-    graphics.moveTo(boardSize / 2 - offset - cornerSize, boardSize / 2 - offset);
-    graphics.lineTo(boardSize / 2 - offset, boardSize / 2 - offset);
-    graphics.lineTo(boardSize / 2 - offset, boardSize / 2 - offset - cornerSize);
-    graphics.stroke();
-
-    // 边框（使用 roundRect）
-    graphics.strokeColor = config.bgAccentColor;
-    graphics.lineWidth = 3;
-    graphics.roundRect(-boardSize / 2, -boardSize / 2, boardSize, boardSize, 16);
+    graphics.lineWidth = 4;
+    graphics.roundRect(-half, -half, boardSize, boardSize, 16);
     graphics.stroke();
 
     graphics.markForUpdateRenderData();
+  }
+
+  /**
+   * 根据主题绘制背景纹理图案
+   */
+  private renderBackgroundTexture(
+    gfx: ParticleGraphics,
+    theme: RepairTheme,
+    boardSize: number,
+    accentColor: ParticleColor,
+  ): void {
+    const half = boardSize / 2;
+    const lineColor: ParticleColor = { r: accentColor.r, g: accentColor.g, b: accentColor.b, a: 30 };
+    gfx.strokeColor = lineColor;
+    gfx.lineWidth = 1;
+
+    switch (theme) {
+      case 'wall': {
+        // 瓷砖网格线
+        const step = boardSize / 6;
+        for (let i = 1; i < 6; i++) {
+          const pos = -half + i * step;
+          gfx.moveTo(pos, -half);
+          gfx.lineTo(pos, half);
+          gfx.stroke();
+          gfx.moveTo(-half, pos);
+          gfx.lineTo(half, pos);
+          gfx.stroke();
+        }
+        break;
+      }
+      case 'floor': {
+        // 木纹平行线条
+        const step = boardSize / 10;
+        for (let i = 1; i < 10; i++) {
+          const y = -half + i * step;
+          gfx.moveTo(-half, y);
+          gfx.lineTo(half, y);
+          gfx.stroke();
+        }
+        // 木纹节疤椭圆
+        gfx.fillColor = { r: accentColor.r, g: accentColor.g, b: accentColor.b, a: 20 };
+        for (let i = 0; i < 3; i++) {
+          const ex = -half + boardSize * (0.2 + i * 0.3);
+          const ey = -half + boardSize * (0.3 + (i % 2) * 0.4);
+          gfx.circle(ex, ey, 6 + i * 2);
+          gfx.fill();
+        }
+        break;
+      }
+      case 'sticker': {
+        // 星星/圆点散点
+        gfx.fillColor = { r: accentColor.r, g: accentColor.g, b: accentColor.b, a: 25 };
+        for (let i = 0; i < 12; i++) {
+          const sx = -half + boardSize * (0.1 + (i * 0.17) % 0.9);
+          const sy = -half + boardSize * (0.1 + ((i * 0.31 + 0.2) % 0.9));
+          gfx.circle(sx, sy, 3 + (i % 3) * 2);
+          gfx.fill();
+        }
+        break;
+      }
+      case 'phone': {
+        // 科技感网格点阵
+        gfx.fillColor = { r: accentColor.r, g: accentColor.g, b: accentColor.b, a: 20 };
+        const dotStep = boardSize / 8;
+        for (let r = 1; r < 8; r++) {
+          for (let c = 1; c < 8; c++) {
+            gfx.circle(-half + c * dotStep, -half + r * dotStep, 2);
+            gfx.fill();
+          }
+        }
+        break;
+      }
+      case 'furniture': {
+        // 暖色木纹横线
+        const step = boardSize / 12;
+        for (let i = 1; i < 12; i++) {
+          const y = -half + i * step;
+          gfx.moveTo(-half, y);
+          gfx.lineTo(half, y);
+          gfx.stroke();
+        }
+        break;
+      }
+      case 'hole': {
+        // 砖墙纹理
+        const brickH = boardSize / 8;
+        const brickW = boardSize / 4;
+        for (let r = 0; r < 8; r++) {
+          const by = -half + r * brickH;
+          const offset = r % 2 === 0 ? 0 : brickW * 0.5;
+          for (let c = -1; c <= 4; c++) {
+            const bx = -half + c * brickW + offset;
+            gfx.strokeColor = { r: accentColor.r, g: accentColor.g, b: accentColor.b, a: 25 };
+            gfx.rect(bx, by, brickW, brickH);
+            gfx.stroke();
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  /**
+   * 四角主题装饰
+   */
+  private renderCornerDecorations(
+    gfx: ParticleGraphics,
+    theme: RepairTheme,
+    boardSize: number,
+    accentColor: ParticleColor,
+  ): void {
+    const half = boardSize / 2;
+    const s = boardSize * 0.06;
+    const off = boardSize * 0.04;
+    const fillCol: ParticleColor = { r: accentColor.r, g: accentColor.g, b: accentColor.b, a: 50 };
+    gfx.fillColor = fillCol;
+    gfx.strokeColor = accentColor;
+    gfx.lineWidth = 2;
+
+    // 根据主题画不同角落装饰
+    const corners = [
+      { x: -half + off + s, y: half - off - s },   // 左上
+      { x: half - off - s, y: half - off - s },     // 右上
+      { x: -half + off + s, y: -half + off + s },   // 左下
+      { x: half - off - s, y: -half + off + s },    // 右下
+    ];
+
+    for (const c of corners) {
+      switch (theme) {
+        case 'wall':
+          // 小瓷砖
+          gfx.roundRect(c.x - s, c.y - s, s * 2, s * 2, 3);
+          gfx.fill();
+          gfx.stroke();
+          break;
+        case 'floor':
+          // 小木板
+          gfx.roundRect(c.x - s * 1.2, c.y - s * 0.5, s * 2.4, s, 2);
+          gfx.fill();
+          gfx.stroke();
+          break;
+        case 'sticker':
+          // 小星星
+          gfx.circle(c.x, c.y, s * 0.6);
+          gfx.fill();
+          gfx.stroke();
+          break;
+        case 'phone':
+          // 小圆点
+          gfx.circle(c.x, c.y, s * 0.4);
+          gfx.fill();
+          gfx.stroke();
+          break;
+        case 'furniture':
+          // 小螺丝
+          gfx.circle(c.x, c.y, s * 0.35);
+          gfx.fill();
+          gfx.stroke();
+          break;
+        case 'hole':
+          // 小砖块
+          gfx.roundRect(c.x - s * 0.8, c.y - s * 0.4, s * 1.6, s * 0.8, 2);
+          gfx.fill();
+          gfx.stroke();
+          break;
+      }
+    }
   }
 
   /**
@@ -87,10 +242,15 @@ export class SceneRenderer {
     const adjustedCleanColor = this.applyBrightness(config.cleanColor, brightness);
     const adjustedLineColor = this.applyBrightness(config.cleanLineColor, brightness);
 
+    const half = boardSize / 2;
+
     // 底色填充
     graphics.fillColor = adjustedCleanColor;
-    graphics.rect(-boardSize / 2, -boardSize / 2, boardSize, boardSize);
+    graphics.rect(-half, -half, boardSize, boardSize);
     graphics.fill();
+
+    // 表面纹理（根据主题）
+    this.renderCleanSurfaceTexture(graphics, config.theme, boardSize, adjustedLineColor);
 
     // 绘制装饰元素
     for (const deco of config.decorations) {
@@ -108,15 +268,118 @@ export class SceneRenderer {
       drawerFn(graphics, cx, cy, w, h, decoColor, decoLineColor);
     }
 
-    // 绘制区域图案（根据 levels 中的 zones 动态计算）
+    // 绘制区域图案
     if (this.zones) {
       for (const zone of this.zones) {
-        if (zone.type === 'target') continue; // 跳过目标区域
+        if (zone.type === 'target') continue;
         this.renderZonePattern(graphics, zone, boardSize, brightness);
       }
     }
 
     graphics.markForUpdateRenderData();
+  }
+
+  /**
+   * 干净表面纹理 — 根据主题叠加质感
+   */
+  private renderCleanSurfaceTexture(
+    gfx: ParticleGraphics,
+    theme: RepairTheme,
+    boardSize: number,
+    lineColor: ParticleColor,
+  ): void {
+    const half = boardSize / 2;
+    const subtleLine: ParticleColor = { r: lineColor.r, g: lineColor.g, b: lineColor.b, a: 40 };
+    gfx.strokeColor = subtleLine;
+    gfx.lineWidth = 1;
+
+    switch (theme) {
+      case 'wall': {
+        // 淡色十字缝隙线（瓷砖感）
+        const step = boardSize / 8;
+        for (let i = 1; i < 8; i++) {
+          const pos = -half + i * step;
+          gfx.moveTo(pos, -half);
+          gfx.lineTo(pos, half);
+          gfx.stroke();
+          gfx.moveTo(-half, pos);
+          gfx.lineTo(half, pos);
+          gfx.stroke();
+        }
+        break;
+      }
+      case 'floor': {
+        // 平行木纹线 + 节疤椭圆
+        const step = boardSize / 14;
+        for (let i = 1; i < 14; i++) {
+          const y = -half + i * step;
+          gfx.moveTo(-half, y);
+          gfx.lineTo(half, y);
+          gfx.stroke();
+        }
+        // 节疤
+        gfx.fillColor = { r: lineColor.r, g: lineColor.g, b: lineColor.b, a: 20 };
+        for (let i = 0; i < 4; i++) {
+          const ex = -half + boardSize * (0.15 + i * 0.25);
+          const ey = -half + boardSize * (0.2 + (i % 2) * 0.5);
+          gfx.circle(ex, ey, 4 + i);
+          gfx.fill();
+        }
+        break;
+      }
+      case 'sticker': {
+        // 散点装饰
+        gfx.fillColor = { r: lineColor.r, g: lineColor.g, b: lineColor.b, a: 18 };
+        for (let i = 0; i < 8; i++) {
+          const sx = -half + boardSize * (0.1 + (i * 0.23) % 0.85);
+          const sy = -half + boardSize * (0.15 + ((i * 0.37 + 0.1) % 0.8));
+          gfx.circle(sx, sy, 2 + (i % 3));
+          gfx.fill();
+        }
+        break;
+      }
+      case 'phone': {
+        // 屏幕反光高光（斜向白色条）
+        gfx.fillColor = { r: 255, g: 255, b: 255, a: 15 };
+        gfx.moveTo(-half + boardSize * 0.2, half);
+        gfx.lineTo(-half + boardSize * 0.35, half);
+        gfx.lineTo(half, -half + boardSize * 0.15);
+        gfx.lineTo(half, -half + boardSize * 0.05);
+        gfx.close();
+        gfx.fill();
+        break;
+      }
+      case 'furniture': {
+        // 微妙刷痕横线
+        const step = boardSize / 16;
+        for (let i = 1; i < 16; i++) {
+          const y = -half + i * step;
+          gfx.moveTo(-half, y);
+          gfx.lineTo(half, y);
+          gfx.stroke();
+        }
+        break;
+      }
+      case 'hole': {
+        // 淡色砖缝
+        const brickH = boardSize / 6;
+        const brickW = boardSize / 3;
+        for (let r = 0; r < 6; r++) {
+          const by = -half + r * brickH;
+          gfx.moveTo(-half, by);
+          gfx.lineTo(half, by);
+          gfx.stroke();
+          const offset = r % 2 === 0 ? 0 : brickW * 0.5;
+          for (let c = 0; c <= 3; c++) {
+            const bx = -half + c * brickW + offset;
+            gfx.moveTo(bx, by);
+            gfx.lineTo(bx, by + brickH);
+            gfx.stroke();
+          }
+        }
+        break;
+      }
+    }
   }
 
   /**

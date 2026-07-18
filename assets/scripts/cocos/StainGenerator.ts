@@ -50,34 +50,335 @@ export class StainGenerator {
       stainColors[i][3] = 255;
     }
 
-    // 叠加污渍团块（更深的颜色）
+    // 叠加主题化污渍团块
     const levelNumber = parseInt(levelId.replace('level', ''));
     const complexity = Math.floor(levelNumber / 5);
-    StainGenerator.paintStainBlobs(stainColors, currentDirtyColor, complexity, stainPalette);
+    StainGenerator.paintThemeStains(stainColors, currentDirtyColor, complexity, levelTheme, stainPalette);
 
     return currentDirtyColor;
   }
 
   /**
+   * 根据主题生成不同风格的污渍图案
+   */
+  private static paintThemeStains(
+    stainColors: Uint8Array[],
+    baseColor: Color,
+    complexity: number,
+    theme: string,
+    stainPalette?: StainPalette,
+  ): void {
+    switch (theme) {
+      case 'wall':
+        StainGenerator.paintKitchenStains(stainColors, baseColor, complexity, stainPalette);
+        break;
+      case 'sticker':
+        StainGenerator.paintStickerResidue(stainColors, baseColor, complexity, stainPalette);
+        break;
+      case 'hole':
+        StainGenerator.paintCrackDebris(stainColors, baseColor, complexity, stainPalette);
+        break;
+      case 'floor':
+        StainGenerator.paintFloorScratches(stainColors, baseColor, complexity, stainPalette);
+        break;
+      case 'furniture':
+        StainGenerator.paintFurnitureWear(stainColors, baseColor, complexity, stainPalette);
+        break;
+      case 'phone':
+        StainGenerator.paintPhoneSmudges(stainColors, baseColor, complexity, stainPalette);
+        break;
+      default:
+        StainGenerator.paintStainBlobs(stainColors, baseColor, complexity, stainPalette);
+        break;
+    }
+  }
+
+  /**
+   * 厨房油污：大团油渍 + 飞溅小油点，颜色偏黄褐
+   */
+  private static paintKitchenStains(
+    stainColors: Uint8Array[],
+    baseColor: Color,
+    complexity: number,
+    palette?: StainPalette,
+  ): void {
+    // 大团油渍（椭圆形，偏黄褐）
+    const blobCount = 4 + complexity * 2;
+    for (let b = 0; b < blobCount; b++) {
+      const cx = 0.1 + Math.random() * 0.8;
+      const cy = 0.1 + Math.random() * 0.8;
+      const rx = 4 + Math.random() * 10;
+      const ry = rx * (0.5 + Math.random() * 0.6);
+      const bR = palette ? palette.blobColor.r : Math.min(255, baseColor.r + 20);
+      const bG = palette ? palette.blobColor.g : Math.max(0, baseColor.g - 10);
+      const bB = palette ? palette.blobColor.b : Math.max(0, baseColor.b - 30);
+      StainGenerator.applyEllipseBlob(stainColors, cx, cy, rx, ry, bR, bG, bB, 0.6);
+    }
+    // 飞溅小油点
+    const speckleCount = 40 + complexity * 25;
+    for (let i = 0; i < speckleCount; i++) {
+      const gx = Math.floor(Math.random() * VISUAL_GRID);
+      const gy = Math.floor(Math.random() * VISUAL_GRID);
+      const idx = gy * VISUAL_GRID + gx;
+      if (palette) {
+        stainColors[idx][0] = palette.speckleColor.r;
+        stainColors[idx][1] = palette.speckleColor.g;
+        stainColors[idx][2] = palette.speckleColor.b;
+      } else {
+        stainColors[idx][0] = Math.min(255, baseColor.r + 30 + Math.random() * 20);
+        stainColors[idx][1] = Math.max(0, baseColor.g - 5 + Math.random() * 15);
+        stainColors[idx][2] = Math.max(0, baseColor.b - 20 - Math.random() * 20);
+      }
+    }
+  }
+
+  /**
+   * 贴纸残留：不规则块状残留，偏胶水质感
+   */
+  private static paintStickerResidue(
+    stainColors: Uint8Array[],
+    baseColor: Color,
+    complexity: number,
+    palette?: StainPalette,
+  ): void {
+    // 方块状残留（矩形而非椭圆）
+    const blobCount = 5 + complexity * 3;
+    for (let b = 0; b < blobCount; b++) {
+      const cx = 0.1 + Math.random() * 0.8;
+      const cy = 0.1 + Math.random() * 0.8;
+      const hw = 3 + Math.random() * 7;
+      const hh = hw * (0.6 + Math.random() * 0.8);
+      const bR = palette ? palette.blobColor.r : Math.max(0, baseColor.r - 20 - Math.random() * 30);
+      const bG = palette ? palette.blobColor.g : Math.max(0, baseColor.g - 20 - Math.random() * 30);
+      const bB = palette ? palette.blobColor.b : Math.max(0, baseColor.b - 15 - Math.random() * 25);
+      // 矩形块
+      const startX = Math.max(0, Math.floor(cx * VISUAL_GRID - hw));
+      const endX = Math.min(VISUAL_GRID - 1, Math.ceil(cx * VISUAL_GRID + hw));
+      const startY = Math.max(0, Math.floor(cy * VISUAL_GRID - hh));
+      const endY = Math.min(VISUAL_GRID - 1, Math.ceil(cy * VISUAL_GRID + hh));
+      for (let gy = startY; gy <= endY; gy++) {
+        for (let gx = startX; gx <= endX; gx++) {
+          const idx = gy * VISUAL_GRID + gx;
+          stainColors[idx][0] = (stainColors[idx][0] + bR) >> 1;
+          stainColors[idx][1] = (stainColors[idx][1] + bG) >> 1;
+          stainColors[idx][2] = (stainColors[idx][2] + bB) >> 1;
+        }
+      }
+    }
+    // 胶质散点
+    const speckleCount = 30 + complexity * 20;
+    for (let i = 0; i < speckleCount; i++) {
+      const gx = Math.floor(Math.random() * VISUAL_GRID);
+      const gy = Math.floor(Math.random() * VISUAL_GRID);
+      const idx = gy * VISUAL_GRID + gx;
+      if (palette) {
+        stainColors[idx][0] = palette.speckleColor.r;
+        stainColors[idx][1] = palette.speckleColor.g;
+        stainColors[idx][2] = palette.speckleColor.b;
+      } else {
+        stainColors[idx][0] = Math.max(0, stainColors[idx][0] - 15 - Math.random() * 25);
+        stainColors[idx][1] = Math.max(0, stainColors[idx][1] - 15 - Math.random() * 25);
+        stainColors[idx][2] = Math.max(0, stainColors[idx][2] - 10 - Math.random() * 20);
+      }
+    }
+  }
+
+  /**
+   * 墙洞裂缝：裂缝纹理 + 碎屑散点，偏灰白
+   */
+  private static paintCrackDebris(
+    stainColors: Uint8Array[],
+    baseColor: Color,
+    complexity: number,
+    palette?: StainPalette,
+  ): void {
+    // 裂缝线条（横向/斜向）
+    const crackCount = 3 + complexity * 2;
+    for (let c = 0; c < crackCount; c++) {
+      const startX = Math.random() * 0.3;
+      const startY = 0.2 + Math.random() * 0.6;
+      const endX = 0.7 + Math.random() * 0.3;
+      const endY = 0.2 + Math.random() * 0.6;
+      const steps = 20;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const px = startX + (endX - startX) * t + (Math.random() - 0.5) * 0.03;
+        const py = startY + (endY - startY) * t + (Math.random() - 0.5) * 0.03;
+        const gx = Math.floor(px * VISUAL_GRID);
+        const gy = Math.floor(py * VISUAL_GRID);
+        if (gx >= 0 && gx < VISUAL_GRID && gy >= 0 && gy < VISUAL_GRID) {
+          const idx = gy * VISUAL_GRID + gx;
+          const dR = palette ? palette.blobColor.r : Math.max(0, baseColor.r - 40);
+          const dG = palette ? palette.blobColor.g : Math.max(0, baseColor.g - 40);
+          const dB = palette ? palette.blobColor.b : Math.max(0, baseColor.b - 40);
+          stainColors[idx][0] = dR;
+          stainColors[idx][1] = dG;
+          stainColors[idx][2] = dB;
+          // 裂缝两侧加宽
+          if (gx + 1 < VISUAL_GRID) stainColors[idx + 1][0] = (stainColors[idx + 1][0] + dR) >> 1;
+          if (gx + 1 < VISUAL_GRID) stainColors[idx + 1][1] = (stainColors[idx + 1][1] + dG) >> 1;
+          if (gx + 1 < VISUAL_GRID) stainColors[idx + 1][2] = (stainColors[idx + 1][2] + dB) >> 1;
+        }
+      }
+    }
+    // 碎屑散点
+    const debrisCount = 50 + complexity * 30;
+    for (let i = 0; i < debrisCount; i++) {
+      const gx = Math.floor(Math.random() * VISUAL_GRID);
+      const gy = Math.floor(Math.random() * VISUAL_GRID);
+      const idx = gy * VISUAL_GRID + gx;
+      if (palette) {
+        stainColors[idx][0] = palette.speckleColor.r;
+        stainColors[idx][1] = palette.speckleColor.g;
+        stainColors[idx][2] = palette.speckleColor.b;
+      } else {
+        stainColors[idx][0] = Math.min(255, baseColor.r + 20 + Math.random() * 30);
+        stainColors[idx][1] = Math.min(255, baseColor.g + 20 + Math.random() * 30);
+        stainColors[idx][2] = Math.min(255, baseColor.b + 20 + Math.random() * 30);
+      }
+    }
+  }
+
+  /**
+   * 地板划痕：平行划痕 + 暗色沟纹，偏深木色
+   */
+  private static paintFloorScratches(
+    stainColors: Uint8Array[],
+    baseColor: Color,
+    complexity: number,
+    palette?: StainPalette,
+  ): void {
+    // 横向划痕
+    const scratchCount = 6 + complexity * 3;
+    for (let s = 0; s < scratchCount; s++) {
+      const y = 0.1 + Math.random() * 0.8;
+      const startX = Math.random() * 0.3;
+      const endX = 0.7 + Math.random() * 0.3;
+      const gy = Math.floor(y * VISUAL_GRID);
+      for (let gx = Math.floor(startX * VISUAL_GRID); gx <= Math.ceil(endX * VISUAL_GRID); gx++) {
+        if (gx >= 0 && gx < VISUAL_GRID && gy >= 0 && gy < VISUAL_GRID) {
+          const idx = gy * VISUAL_GRID + gx;
+          const dR = palette ? palette.blobColor.r : Math.max(0, baseColor.r - 30 - Math.random() * 20);
+          const dG = palette ? palette.blobColor.g : Math.max(0, baseColor.g - 30 - Math.random() * 20);
+          const dB = palette ? palette.blobColor.b : Math.max(0, baseColor.b - 20 - Math.random() * 15);
+          stainColors[idx][0] = (stainColors[idx][0] + dR) >> 1;
+          stainColors[idx][1] = (stainColors[idx][1] + dG) >> 1;
+          stainColors[idx][2] = (stainColors[idx][2] + dB) >> 1;
+        }
+      }
+    }
+    // 暗色沟纹散点
+    const speckleCount = 40 + complexity * 20;
+    for (let i = 0; i < speckleCount; i++) {
+      const gx = Math.floor(Math.random() * VISUAL_GRID);
+      const gy = Math.floor(Math.random() * VISUAL_GRID);
+      const idx = gy * VISUAL_GRID + gx;
+      if (palette) {
+        stainColors[idx][0] = palette.speckleColor.r;
+        stainColors[idx][1] = palette.speckleColor.g;
+        stainColors[idx][2] = palette.speckleColor.b;
+      } else {
+        stainColors[idx][0] = Math.max(0, baseColor.r - 40 - Math.random() * 30);
+        stainColors[idx][1] = Math.max(0, baseColor.g - 40 - Math.random() * 30);
+        stainColors[idx][2] = Math.max(0, baseColor.b - 30 - Math.random() * 20);
+      }
+    }
+  }
+
+  /**
+   * 家具磨损：磨损区域 + 褪色斑块
+   */
+  private static paintFurnitureWear(
+    stainColors: Uint8Array[],
+    baseColor: Color,
+    complexity: number,
+    palette?: StainPalette,
+  ): void {
+    // 磨损区域（大椭圆，偏亮/褪色）
+    const wearCount = 4 + complexity * 2;
+    for (let w = 0; w < wearCount; w++) {
+      const cx = 0.15 + Math.random() * 0.7;
+      const cy = 0.15 + Math.random() * 0.7;
+      const rx = 5 + Math.random() * 8;
+      const ry = rx * (0.4 + Math.random() * 0.5);
+      // 褪色 = 偏亮
+      const wR = palette ? Math.min(255, palette.blobColor.r + 40) : Math.min(255, baseColor.r + 30);
+      const wG = palette ? Math.min(255, palette.blobColor.g + 40) : Math.min(255, baseColor.g + 30);
+      const wB = palette ? Math.min(255, palette.blobColor.b + 40) : Math.min(255, baseColor.b + 30);
+      StainGenerator.applyEllipseBlob(stainColors, cx, cy, rx, ry, wR, wG, wB, 0.4);
+    }
+    // 暗色边缘磨损
+    const speckleCount = 35 + complexity * 20;
+    for (let i = 0; i < speckleCount; i++) {
+      const gx = Math.floor(Math.random() * VISUAL_GRID);
+      const gy = Math.floor(Math.random() * VISUAL_GRID);
+      const idx = gy * VISUAL_GRID + gx;
+      if (palette) {
+        stainColors[idx][0] = palette.speckleColor.r;
+        stainColors[idx][1] = palette.speckleColor.g;
+        stainColors[idx][2] = palette.speckleColor.b;
+      } else {
+        stainColors[idx][0] = Math.max(0, stainColors[idx][0] - 20 - Math.random() * 30);
+        stainColors[idx][1] = Math.max(0, stainColors[idx][1] - 20 - Math.random() * 30);
+        stainColors[idx][2] = Math.max(0, stainColors[idx][2] - 15 - Math.random() * 25);
+      }
+    }
+  }
+
+  /**
+   * 手机指纹油膜 + 碎裂纹路
+   */
+  private static paintPhoneSmudges(
+    stainColors: Uint8Array[],
+    baseColor: Color,
+    complexity: number,
+    palette?: StainPalette,
+  ): void {
+    // 指纹油膜（大椭圆，偏亮/半透明感）
+    const smudgeCount = 3 + complexity * 2;
+    for (let s = 0; s < smudgeCount; s++) {
+      const cx = 0.2 + Math.random() * 0.6;
+      const cy = 0.2 + Math.random() * 0.6;
+      const rx = 4 + Math.random() * 6;
+      const ry = rx * (0.7 + Math.random() * 0.5);
+      const sR = palette ? Math.min(255, palette.blobColor.r + 25) : Math.min(255, baseColor.r + 20);
+      const sG = palette ? Math.min(255, palette.blobColor.g + 25) : Math.min(255, baseColor.g + 20);
+      const sB = palette ? Math.min(255, palette.blobColor.b + 25) : Math.min(255, baseColor.b + 20);
+      StainGenerator.applyEllipseBlob(stainColors, cx, cy, rx, ry, sR, sG, sB, 0.35);
+    }
+    // 碎裂纹路（短线条散点）
+    const crackCount = 30 + complexity * 20;
+    for (let i = 0; i < crackCount; i++) {
+      const gx = Math.floor(Math.random() * VISUAL_GRID);
+      const gy = Math.floor(Math.random() * VISUAL_GRID);
+      const idx = gy * VISUAL_GRID + gx;
+      if (palette) {
+        stainColors[idx][0] = palette.speckleColor.r;
+        stainColors[idx][1] = palette.speckleColor.g;
+        stainColors[idx][2] = palette.speckleColor.b;
+      } else {
+        stainColors[idx][0] = Math.max(0, stainColors[idx][0] - 25 - Math.random() * 35);
+        stainColors[idx][1] = Math.max(0, stainColors[idx][1] - 25 - Math.random() * 35);
+        stainColors[idx][2] = Math.max(0, stainColors[idx][2] - 20 - Math.random() * 30);
+      }
+    }
+  }
+
+  /**
    * 在视觉网格上"画"污渍团块（圆形/椭圆形）
-   * @param stainPalette 可选的污渍配色方案，优先使用 blobColor 和 speckleColor
    */
   private static paintStainBlobs(
     stainColors: Uint8Array[],
     currentDirtyColor: Color,
     complexity: number,
-    stainPalette?: StainPalette
+    stainPalette?: StainPalette,
   ): void {
-    const blobCount = 5 + complexity * 3; // 5~14 个团块
-
+    const blobCount = 5 + complexity * 3;
     for (let b = 0; b < blobCount; b++) {
-      // 团块中心（归一化坐标 0~1）
       const cx = 0.1 + Math.random() * 0.8;
       const cy = 0.1 + Math.random() * 0.8;
-      // 团块半径（网格单位）
-      const rx = 3 + Math.random() * 8; // 3~11 格
-      const ry = rx * (0.6 + Math.random() * 0.8); // 椭圆化
-      // 团块颜色：优先使用 stainPalette，降级使用现有逻辑
+      const rx = 3 + Math.random() * 8;
+      const ry = rx * (0.6 + Math.random() * 0.8);
       let blobColorR: number, blobColorG: number, blobColorB: number;
       if (stainPalette) {
         blobColorR = stainPalette.blobColor.r;
@@ -88,38 +389,15 @@ export class StainGenerator {
         blobColorG = Math.max(0, currentDirtyColor.g - 30 - Math.random() * 40);
         blobColorB = Math.max(0, currentDirtyColor.b - 30 - Math.random() * 40);
       }
-
-      // 将团块应用到网格
-      const centerX = cx * VISUAL_GRID;
-      const centerY = cy * VISUAL_GRID;
-      const minGX = Math.max(0, Math.floor(centerX - rx));
-      const maxGX = Math.min(VISUAL_GRID - 1, Math.ceil(centerX + rx));
-      const minGY = Math.max(0, Math.floor(centerY - ry));
-      const maxGY = Math.min(VISUAL_GRID - 1, Math.ceil(centerY + ry));
-
-      for (let gy = minGY; gy <= maxGY; gy++) {
-        for (let gx = minGX; gx <= maxGX; gx++) {
-          const dx = (gx - centerX) / rx;
-          const dy = (gy - centerY) / ry;
-          if (dx * dx + dy * dy > 1) continue; // 椭圆外
-
-          const idx = gy * VISUAL_GRID + gx;
-          // 团块颜色与基色混合（50% 混合）
-          stainColors[idx][0] = (stainColors[idx][0] + blobColorR) >> 1;
-          stainColors[idx][1] = (stainColors[idx][1] + blobColorG) >> 1;
-          stainColors[idx][2] = (stainColors[idx][2] + blobColorB) >> 1;
-        }
-      }
+      StainGenerator.applyEllipseBlob(stainColors, cx, cy, rx, ry, blobColorR, blobColorG, blobColorB, 0.5);
     }
-
-    // 高难度额外添加一些随机散点（像霉菌）
+    // 高难度额外散点
     if (complexity >= 2) {
       const speckleCount = 50 + complexity * 30;
       for (let i = 0; i < speckleCount; i++) {
         const gx = Math.floor(Math.random() * VISUAL_GRID);
         const gy = Math.floor(Math.random() * VISUAL_GRID);
         const idx = gy * VISUAL_GRID + gx;
-        // 散点颜色：优先使用 stainPalette，降级使用现有逻辑
         if (stainPalette) {
           stainColors[idx][0] = stainPalette.speckleColor.r;
           stainColors[idx][1] = stainPalette.speckleColor.g;
@@ -129,6 +407,37 @@ export class StainGenerator {
           stainColors[idx][1] = Math.max(0, stainColors[idx][1] - 20 - Math.random() * 30);
           stainColors[idx][2] = Math.max(0, stainColors[idx][2] - 20 - Math.random() * 30);
         }
+      }
+    }
+  }
+
+  /**
+   * 通用椭圆污渍团块绘制
+   */
+  private static applyEllipseBlob(
+    stainColors: Uint8Array[],
+    cx: number, cy: number,
+    rx: number, ry: number,
+    bR: number, bG: number, bB: number,
+    blend: number,
+  ): void {
+    const centerX = cx * VISUAL_GRID;
+    const centerY = cy * VISUAL_GRID;
+    const minGX = Math.max(0, Math.floor(centerX - rx));
+    const maxGX = Math.min(VISUAL_GRID - 1, Math.ceil(centerX + rx));
+    const minGY = Math.max(0, Math.floor(centerY - ry));
+    const maxGY = Math.min(VISUAL_GRID - 1, Math.ceil(centerY + ry));
+
+    for (let gy = minGY; gy <= maxGY; gy++) {
+      for (let gx = minGX; gx <= maxGX; gx++) {
+        const dx = (gx - centerX) / rx;
+        const dy = (gy - centerY) / ry;
+        if (dx * dx + dy * dy > 1) continue;
+        const idx = gy * VISUAL_GRID + gx;
+        const inv = 1 - blend;
+        stainColors[idx][0] = Math.round(stainColors[idx][0] * inv + bR * blend);
+        stainColors[idx][1] = Math.round(stainColors[idx][1] * inv + bG * blend);
+        stainColors[idx][2] = Math.round(stainColors[idx][2] * inv + bB * blend);
       }
     }
   }

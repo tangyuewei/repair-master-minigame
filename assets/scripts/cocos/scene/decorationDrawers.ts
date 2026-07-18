@@ -1,11 +1,35 @@
 import type { ParticleColor, ParticleGraphics } from '../effects/ParticleSystem.ts';
 
 /**
- * 装饰元素绘制函数库
- * 每个函数使用 ParticleGraphics 接口绘制简约卡通风格的装饰元素
+ * 装饰元素绘制函数库 — 卡通填充风格
+ * 每个函数使用 ParticleGraphics 接口绘制填充式卡通风格装饰元素
+ * 特点：粗描边(3px) + 填充色块 + 高光点 + 圆润转角
  */
 
-/** 灶台 */
+/** 绘制卡通高光（左上角小白圆，模拟光源） */
+function cartoonHighlight(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  radius: number,
+): void {
+  gfx.fillColor = { r: 255, g: 255, b: 255, a: 120 };
+  gfx.circle(cx, cy, radius);
+  gfx.fill();
+}
+
+/** 绘制卡通阴影（右下方偏移的半透明暗色） */
+function cartoonShadow(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  radius: number,
+): void {
+  gfx.fillColor = { r: 0, g: 0, b: 0, a: 30 };
+  gfx.roundRect(cx - w / 2 + 3, cy - h / 2 + 3, w, h, radius);
+  gfx.fill();
+}
+
+/** 灶台 — 卡通风格：圆角主体 + 橙色火焰 + 炉圈 */
 export function drawStove(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -13,24 +37,37 @@ export function drawStove(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  // 阴影
+  cartoonShadow(gfx, cx, cy, w, h, 10);
   // 灶台主体
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 8);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 10);
   gfx.fill();
   gfx.stroke();
-
-  // 炉灶圆圈
-  gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.circle(cx - w * 0.2, cy, w * 0.12);
-  gfx.stroke();
-  gfx.circle(cx + w * 0.2, cy, w * 0.12);
-  gfx.stroke();
+  // 炉灶圈
+  gfx.fillColor = lineColor;
+  gfx.circle(cx - w * 0.2, cy - h * 0.05, w * 0.13);
+  gfx.fill();
+  gfx.circle(cx + w * 0.2, cy - h * 0.05, w * 0.13);
+  gfx.fill();
+  // 火焰（小三角）
+  gfx.fillColor = { r: 255, g: 140, b: 40, a: 220 };
+  const flameY = cy + h * 0.15;
+  for (let i = -1; i <= 1; i++) {
+    const fx = cx + i * w * 0.12;
+    gfx.moveTo(fx - 4, flameY + 6);
+    gfx.lineTo(fx, flameY - 4);
+    gfx.lineTo(fx + 4, flameY + 6);
+    gfx.close();
+    gfx.fill();
+  }
+  // 高光
+  cartoonHighlight(gfx, cx - w * 0.3, cy - h * 0.3, w * 0.08);
 }
 
-/** 锅铲架 */
+/** 锅铲架 — 卡通横杆 + 挂钩 */
 export function drawPotRack(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -39,23 +76,27 @@ export function drawPotRack(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 3;
-  // 横杆
+  gfx.lineWidth = 4;
   gfx.moveTo(cx - w / 2, cy);
   gfx.lineTo(cx + w / 2, cy);
   gfx.stroke();
-  // 挂钩
-  gfx.strokeColor = color;
+  // 挂钩（填充圆 + 杆）
+  gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
   gfx.lineWidth = 2;
-  gfx.moveTo(cx - w * 0.3, cy);
-  gfx.lineTo(cx - w * 0.3, cy + h * 0.3);
-  gfx.stroke();
-  gfx.moveTo(cx + w * 0.3, cy);
-  gfx.lineTo(cx + w * 0.3, cy + h * 0.3);
-  gfx.stroke();
+  for (const side of [-0.3, 0.3]) {
+    gfx.circle(cx + w * side, cy + h * 0.25, w * 0.06);
+    gfx.fill();
+    gfx.stroke();
+    gfx.strokeColor = lineColor;
+    gfx.lineWidth = 2;
+    gfx.moveTo(cx + w * side, cy);
+    gfx.lineTo(cx + w * side, cy + h * 0.18);
+    gfx.stroke();
+  }
 }
 
-/** 暖光灯 */
+/** 暖光灯 — 半圆灯罩 + 粗光线 + 光晕 */
 export function drawLamp(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -63,29 +104,35 @@ export function drawLamp(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  // 光晕圈
+  gfx.fillColor = { r: color.r, g: color.g, b: color.b, a: 40 };
+  gfx.circle(cx, cy, w * 0.6);
+  gfx.fill();
   // 灯罩
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.circle(cx, cy, w * 0.4);
+  gfx.lineWidth = 3;
+  gfx.circle(cx, cy, w * 0.35);
   gfx.fill();
   gfx.stroke();
-  // 光线
+  // 粗光线
   gfx.strokeColor = color;
-  gfx.lineWidth = 1;
+  gfx.lineWidth = 3;
   for (let i = 0; i < 8; i++) {
     const angle = (i * Math.PI * 2) / 8;
-    const x1 = cx + Math.cos(angle) * w * 0.5;
-    const y1 = cy + Math.sin(angle) * w * 0.5;
-    const x2 = cx + Math.cos(angle) * w * 0.7;
-    const y2 = cy + Math.sin(angle) * w * 0.7;
+    const x1 = cx + Math.cos(angle) * w * 0.42;
+    const y1 = cy + Math.sin(angle) * w * 0.42;
+    const x2 = cx + Math.cos(angle) * w * 0.65;
+    const y2 = cy + Math.sin(angle) * w * 0.65;
     gfx.moveTo(x1, y1);
     gfx.lineTo(x2, y2);
     gfx.stroke();
   }
+  // 高光
+  cartoonHighlight(gfx, cx - w * 0.12, cy - w * 0.12, w * 0.1);
 }
 
-/** 瓷砖花纹 */
+/** 瓷砖花纹 — 填充十字 + 圆角 */
 export function drawTilePattern(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -93,27 +140,24 @@ export function drawTilePattern(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 3);
+  gfx.fill();
+  gfx.stroke();
+  // 十字缝
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 1.5;
-  // 十字形装饰
-  gfx.moveTo(cx, cy - h * 0.4);
-  gfx.lineTo(cx, cy + h * 0.4);
+  gfx.moveTo(cx, cy - h * 0.35);
+  gfx.lineTo(cx, cy + h * 0.35);
   gfx.stroke();
-  gfx.moveTo(cx - w * 0.4, cy);
-  gfx.lineTo(cx + w * 0.4, cy);
-  gfx.stroke();
-  // 对角线
-  gfx.strokeColor = color;
-  gfx.lineWidth = 1;
-  gfx.moveTo(cx - w * 0.3, cy - h * 0.3);
-  gfx.lineTo(cx + w * 0.3, cy + h * 0.3);
-  gfx.stroke();
-  gfx.moveTo(cx + w * 0.3, cy - h * 0.3);
-  gfx.lineTo(cx - w * 0.3, cy + h * 0.3);
+  gfx.moveTo(cx - w * 0.35, cy);
+  gfx.lineTo(cx + w * 0.35, cy);
   gfx.stroke();
 }
 
-/** 浴缸 */
+/** 浴缸 — 椭圆缸体 + 水龙头 + 泡泡 */
 export function drawBathtub(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -121,22 +165,32 @@ export function drawBathtub(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  cartoonShadow(gfx, cx, cy, w, h, 20);
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 浴缸主体（圆角矩形）
+  gfx.lineWidth = 3;
   gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 20);
   gfx.fill();
   gfx.stroke();
-  // 内部线条
-  gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1;
-  gfx.moveTo(cx - w * 0.35, cy - h * 0.1);
-  gfx.lineTo(cx + w * 0.35, cy - h * 0.1);
+  // 水位线
+  gfx.strokeColor = { r: 100, g: 180, b: 220, a: 150 };
+  gfx.lineWidth = 2;
+  gfx.moveTo(cx - w * 0.35, cy - h * 0.05);
+  gfx.lineTo(cx + w * 0.35, cy - h * 0.05);
   gfx.stroke();
+  // 泡泡
+  gfx.fillColor = { r: 220, g: 240, b: 255, a: 180 };
+  gfx.circle(cx - w * 0.15, cy - h * 0.2, w * 0.05);
+  gfx.fill();
+  gfx.circle(cx + w * 0.1, cy - h * 0.25, w * 0.04);
+  gfx.fill();
+  gfx.circle(cx + w * 0.2, cy - h * 0.15, w * 0.03);
+  gfx.fill();
+  // 高光
+  cartoonHighlight(gfx, cx - w * 0.3, cy - h * 0.3, w * 0.06);
 }
 
-/** 花洒 */
+/** 花洒 — 圆头 + 水管 + 水滴 */
 export function drawShowerHead(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -144,27 +198,31 @@ export function drawShowerHead(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
-  // 花洒头
-  gfx.fillColor = color;
-  gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.circle(cx, cy - h * 0.3, w * 0.3);
-  gfx.fill();
-  gfx.stroke();
   // 水管
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 3;
+  gfx.lineWidth = 4;
   gfx.moveTo(cx, cy - h * 0.3);
   gfx.lineTo(cx, cy + h * 0.4);
   gfx.stroke();
-  // 水滴
-  gfx.fillColor = lineColor;
-  gfx.circle(cx - w * 0.15, cy + h * 0.2, 2);
-  gfx.circle(cx + w * 0.15, cy + h * 0.25, 2);
+  // 花洒头
+  gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 3;
+  gfx.circle(cx, cy - h * 0.3, w * 0.3);
   gfx.fill();
+  gfx.stroke();
+  // 水滴
+  gfx.fillColor = { r: 100, g: 180, b: 240, a: 200 };
+  gfx.circle(cx - w * 0.12, cy + h * 0.15, 3);
+  gfx.fill();
+  gfx.circle(cx + w * 0.12, cy + h * 0.22, 3);
+  gfx.fill();
+  gfx.circle(cx, cy + h * 0.28, 2.5);
+  gfx.fill();
+  cartoonHighlight(gfx, cx - w * 0.1, cy - h * 0.38, w * 0.08);
 }
 
-/** 镜子 */
+/** 镜子 — 圆角镜框 + 镜面反光 */
 export function drawMirror(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -172,20 +230,28 @@ export function drawMirror(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
-  // 镜框
+  cartoonShadow(gfx, cx, cy, w, h, 10);
   gfx.fillColor = lineColor;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 8);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 10);
   gfx.fill();
   gfx.stroke();
-  // 镜面
   gfx.fillColor = color;
-  gfx.roundRect(cx - w * 0.4, cy - h * 0.4, w * 0.8, h * 0.8, 4);
+  gfx.roundRect(cx - w * 0.38, cy - h * 0.38, w * 0.76, h * 0.76, 6);
   gfx.fill();
+  // 反光斜线
+  gfx.strokeColor = { r: 255, g: 255, b: 255, a: 100 };
+  gfx.lineWidth = 2;
+  gfx.moveTo(cx - w * 0.15, cy - h * 0.2);
+  gfx.lineTo(cx + w * 0.05, cy + h * 0.1);
+  gfx.stroke();
+  gfx.moveTo(cx - w * 0.05, cy - h * 0.25);
+  gfx.lineTo(cx + w * 0.15, cy + h * 0.05);
+  gfx.stroke();
 }
 
-/** 车窗框 */
+/** 车窗框 — 粗框 + 玻璃色 */
 export function drawWindowFrame(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -193,19 +259,19 @@ export function drawWindowFrame(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  gfx.fillColor = { r: color.r, g: color.g, b: color.b, a: 60 };
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 4;
-  // 外框
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 12);
+  gfx.lineWidth = 5;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 14);
+  gfx.fill();
   gfx.stroke();
-  // 中间分隔线
   gfx.lineWidth = 3;
   gfx.moveTo(cx, cy - h / 2);
   gfx.lineTo(cx, cy + h / 2);
   gfx.stroke();
 }
 
-/** 后视镜 */
+/** 后视镜 — 椭圆镜面 + 支架 */
 export function drawRearviewMirror(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -215,20 +281,19 @@ export function drawRearviewMirror(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 镜面（椭圆形）
+  gfx.lineWidth = 3;
   gfx.circle(cx, cy, w * 0.4);
   gfx.fill();
   gfx.stroke();
-  // 支架
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 3;
+  gfx.lineWidth = 4;
   gfx.moveTo(cx, cy + w * 0.4);
   gfx.lineTo(cx, cy + h * 0.5);
   gfx.stroke();
+  cartoonHighlight(gfx, cx - w * 0.12, cy - w * 0.12, w * 0.1);
 }
 
-/** 阳光 */
+/** 阳光 — 填充太阳 + 粗光线 */
 export function drawSun(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -236,26 +301,34 @@ export function drawSun(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
-  // 太阳主体
+  // 光晕
+  gfx.fillColor = { r: color.r, g: color.g, b: color.b, a: 50 };
+  gfx.circle(cx, cy, w * 0.5);
+  gfx.fill();
+  // 太阳
   gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 3;
   gfx.circle(cx, cy, w * 0.3);
   gfx.fill();
-  // 光线
+  gfx.stroke();
+  // 粗光线
   gfx.strokeColor = color;
-  gfx.lineWidth = 2;
-  for (let i = 0; i < 12; i++) {
-    const angle = (i * Math.PI * 2) / 12;
-    const x1 = cx + Math.cos(angle) * w * 0.35;
-    const y1 = cy + Math.sin(angle) * w * 0.35;
+  gfx.lineWidth = 3;
+  for (let i = 0; i < 10; i++) {
+    const angle = (i * Math.PI * 2) / 10;
+    const x1 = cx + Math.cos(angle) * w * 0.36;
+    const y1 = cy + Math.sin(angle) * w * 0.36;
     const x2 = cx + Math.cos(angle) * w * 0.5;
     const y2 = cy + Math.sin(angle) * w * 0.5;
     gfx.moveTo(x1, y1);
     gfx.lineTo(x2, y2);
     gfx.stroke();
   }
+  cartoonHighlight(gfx, cx - w * 0.08, cy - w * 0.08, w * 0.08);
 }
 
-/** 砖墙纹理 */
+/** 砖墙 — 填充砖块 + 缝隙 */
 export function drawBrickWall(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -263,27 +336,26 @@ export function drawBrickWall(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
-  gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1.5;
-  // 横向砖缝
-  for (let i = 0; i < 4; i++) {
-    const y = cy - h / 2 + (h / 4) * i;
-    gfx.moveTo(cx - w / 2, y);
-    gfx.lineTo(cx + w / 2, y);
-    gfx.stroke();
-  }
-  // 纵向砖缝（交错）
-  for (let i = 0; i < 3; i++) {
-    const y1 = cy - h / 2 + (h / 4) * i;
-    const y2 = cy - h / 2 + (h / 4) * (i + 1);
-    const offsetX = i % 2 === 0 ? -w * 0.2 : w * 0.2;
-    gfx.moveTo(cx + offsetX, y1);
-    gfx.lineTo(cx + offsetX, y2);
-    gfx.stroke();
+  const rows = 4;
+  const brickH = h / rows;
+  for (let r = 0; r < rows; r++) {
+    const by = cy - h / 2 + brickH * r;
+    const offset = r % 2 === 0 ? 0 : w * 0.25;
+    const cols = 3;
+    const brickW = w / cols;
+    for (let c = -1; c <= cols; c++) {
+      const bx = cx - w / 2 + brickW * c + offset;
+      gfx.fillColor = color;
+      gfx.strokeColor = lineColor;
+      gfx.lineWidth = 1.5;
+      gfx.roundRect(bx + 1, by + 1, brickW - 2, brickH - 2, 2);
+      gfx.fill();
+      gfx.stroke();
+    }
   }
 }
 
-/** 藤蔓 */
+/** 藤蔓 — 填充叶子 + 弯曲藤蔓 */
 export function drawVine(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -292,25 +364,24 @@ export function drawVine(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 主藤
+  gfx.lineWidth = 3;
   gfx.moveTo(cx, cy - h / 2);
   gfx.lineTo(cx, cy + h / 2);
   gfx.stroke();
-  // 叶子
+  // 填充叶子
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1.5;
-  for (let i = 0; i < 3; i++) {
-    const y = cy - h * 0.3 + (h * 0.3) * i;
+  gfx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const y = cy - h * 0.35 + (h * 0.25) * i;
     const side = i % 2 === 0 ? -1 : 1;
-    gfx.circle(cx + side * w * 0.3, y, w * 0.15);
+    gfx.circle(cx + side * w * 0.3, y, w * 0.18);
     gfx.fill();
     gfx.stroke();
   }
 }
 
-/** 壁灯 */
+/** 壁灯 — 灯罩 + 支架 + 光晕 */
 export function drawWallLamp(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -318,22 +389,27 @@ export function drawWallLamp(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  // 光晕
+  gfx.fillColor = { r: color.r, g: color.g, b: color.b, a: 40 };
+  gfx.circle(cx, cy, w * 0.5);
+  gfx.fill();
   // 灯罩
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.roundRect(cx - w * 0.3, cy - h * 0.2, w * 0.6, h * 0.4, 6);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w * 0.3, cy - h * 0.2, w * 0.6, h * 0.4, 8);
   gfx.fill();
   gfx.stroke();
   // 支架
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 3;
+  gfx.lineWidth = 4;
   gfx.moveTo(cx, cy + h * 0.2);
   gfx.lineTo(cx, cy + h * 0.5);
   gfx.stroke();
+  cartoonHighlight(gfx, cx - w * 0.15, cy - h * 0.1, w * 0.08);
 }
 
-/** 花盆 */
+/** 花盆 — 梯形盆 + 圆形花 + 叶片 */
 export function drawFlowerPot(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -341,23 +417,31 @@ export function drawFlowerPot(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
-  // 花盆
+  // 花盆（梯形效果用圆角矩形）
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.roundRect(cx - w * 0.4, cy, w * 0.8, h * 0.5, 4);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w * 0.35, cy + h * 0.05, w * 0.7, h * 0.45, 6);
   gfx.fill();
   gfx.stroke();
   // 花朵
   gfx.fillColor = lineColor;
-  gfx.circle(cx, cy - h * 0.2, w * 0.25);
+  gfx.circle(cx, cy - h * 0.15, w * 0.22);
   gfx.fill();
-  gfx.fillColor = color;
-  gfx.circle(cx, cy - h * 0.2, w * 0.15);
+  gfx.stroke();
+  // 花心
+  gfx.fillColor = { r: 255, g: 220, b: 80, a: 255 };
+  gfx.circle(cx, cy - h * 0.15, w * 0.1);
+  gfx.fill();
+  // 叶片
+  gfx.fillColor = { r: 80, g: 160, b: 60, a: 255 };
+  gfx.circle(cx - w * 0.25, cy + h * 0.0, w * 0.1);
+  gfx.fill();
+  gfx.circle(cx + w * 0.25, cy - h * 0.02, w * 0.1);
   gfx.fill();
 }
 
-/** 栏杆 */
+/** 栏杆 — 粗横杆 + 竖杆 */
 export function drawRailing(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -366,14 +450,12 @@ export function drawRailing(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = color;
-  gfx.lineWidth = 3;
-  // 横杆
+  gfx.lineWidth = 4;
   gfx.moveTo(cx - w / 2, cy);
   gfx.lineTo(cx + w / 2, cy);
   gfx.stroke();
-  // 竖杆
-  gfx.lineWidth = 2;
-  for (let i = 0; i < 6; i++) {
+  gfx.lineWidth = 3;
+  for (let i = 0; i <= 5; i++) {
     const x = cx - w / 2 + (w / 5) * i;
     gfx.moveTo(x, cy - h * 0.3);
     gfx.lineTo(x, cy + h * 0.3);
@@ -381,7 +463,7 @@ export function drawRailing(
   }
 }
 
-/** 晾衣绳 */
+/** 晾衣绳 — 绳子 + 彩色衣服 */
 export function drawClothesline(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -391,19 +473,27 @@ export function drawClothesline(
 ): void {
   gfx.strokeColor = color;
   gfx.lineWidth = 2;
-  // 绳子
   gfx.moveTo(cx - w / 2, cy);
   gfx.lineTo(cx + w / 2, cy);
   gfx.stroke();
-  // 衣服（简单的矩形）
-  gfx.fillColor = lineColor;
-  gfx.rect(cx - w * 0.3, cy, w * 0.15, h * 2);
-  gfx.fill();
-  gfx.rect(cx + w * 0.1, cy, w * 0.15, h * 2);
-  gfx.fill();
+  // 彩色衣服
+  const clothColors = [
+    { r: 255, g: 150, b: 150, a: 255 },
+    { r: 150, g: 200, b: 255, a: 255 },
+    { r: 200, g: 255, b: 180, a: 255 },
+  ];
+  for (let i = 0; i < 3; i++) {
+    const x = cx - w * 0.3 + (w * 0.3) * i;
+    gfx.fillColor = clothColors[i];
+    gfx.strokeColor = lineColor;
+    gfx.lineWidth = 1.5;
+    gfx.roundRect(x, cy + 2, w * 0.12, h * 1.5, 2);
+    gfx.fill();
+    gfx.stroke();
+  }
 }
 
-/** 化妆品 */
+/** 化妆品 — 瓶身 + 瓶盖 + 高光 */
 export function drawMakeup(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -413,19 +503,18 @@ export function drawMakeup(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 瓶身
-  gfx.roundRect(cx - w * 0.3, cy - h * 0.1, w * 0.6, h * 0.6, 4);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w * 0.3, cy - h * 0.1, w * 0.6, h * 0.6, 6);
   gfx.fill();
   gfx.stroke();
-  // 瓶盖
   gfx.fillColor = lineColor;
-  gfx.roundRect(cx - w * 0.2, cy - h * 0.4, w * 0.4, h * 0.3, 2);
+  gfx.roundRect(cx - w * 0.2, cy - h * 0.4, w * 0.4, h * 0.3, 4);
   gfx.fill();
   gfx.stroke();
+  cartoonHighlight(gfx, cx - w * 0.15, cy + h * 0.05, w * 0.08);
 }
 
-/** 花瓶 */
+/** 花瓶 — 椭圆瓶身 + 瓶颈 + 高光 */
 export function drawVase(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -435,18 +524,17 @@ export function drawVase(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 瓶身（椭圆形）
+  gfx.lineWidth = 3;
   gfx.circle(cx, cy + h * 0.1, w * 0.4);
   gfx.fill();
   gfx.stroke();
-  // 瓶口
-  gfx.roundRect(cx - w * 0.2, cy - h * 0.4, w * 0.4, h * 0.2, 3);
+  gfx.roundRect(cx - w * 0.18, cy - h * 0.4, w * 0.36, h * 0.25, 4);
   gfx.fill();
   gfx.stroke();
+  cartoonHighlight(gfx, cx - w * 0.15, cy, w * 0.08);
 }
 
-/** 手机 */
+/** 手机 — 圆角外壳 + 屏幕 + 摄像头 */
 export function drawPhone(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -454,20 +542,30 @@ export function drawPhone(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  cartoonShadow(gfx, cx, cy, w, h, 10);
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 手机外壳
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 8);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 10);
   gfx.fill();
   gfx.stroke();
   // 屏幕
-  gfx.fillColor = lineColor;
-  gfx.roundRect(cx - w * 0.4, cy - h * 0.4, w * 0.8, h * 0.7, 4);
+  gfx.fillColor = { r: 40, g: 50, b: 70, a: 255 };
+  gfx.roundRect(cx - w * 0.4, cy - h * 0.38, w * 0.8, h * 0.65, 5);
   gfx.fill();
+  // 摄像头
+  gfx.fillColor = { r: 80, g: 80, b: 100, a: 255 };
+  gfx.circle(cx, cy - h * 0.42, w * 0.04);
+  gfx.fill();
+  // 屏幕反光
+  gfx.strokeColor = { r: 255, g: 255, b: 255, a: 60 };
+  gfx.lineWidth = 1.5;
+  gfx.moveTo(cx - w * 0.2, cy - h * 0.25);
+  gfx.lineTo(cx + w * 0.1, cy + h * 0.1);
+  gfx.stroke();
 }
 
-/** 耳机 */
+/** 耳机 — 头带 + 填充耳罩 */
 export function drawHeadphones(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -476,17 +574,15 @@ export function drawHeadphones(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = color;
-  gfx.lineWidth = 3;
-  // 头带
+  gfx.lineWidth = 4;
   gfx.moveTo(cx - w * 0.4, cy);
   gfx.lineTo(cx - w * 0.4, cy - h * 0.3);
   gfx.lineTo(cx + w * 0.4, cy - h * 0.3);
   gfx.lineTo(cx + w * 0.4, cy);
   gfx.stroke();
-  // 耳罩
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
+  gfx.lineWidth = 3;
   gfx.circle(cx - w * 0.4, cy, w * 0.2);
   gfx.fill();
   gfx.stroke();
@@ -495,7 +591,7 @@ export function drawHeadphones(
   gfx.stroke();
 }
 
-/** 铅笔 */
+/** 铅笔 — 填充笔身 + 笔尖 */
 export function drawPencil(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -505,21 +601,21 @@ export function drawPencil(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 笔身
-  gfx.rect(cx - w / 2, cy - h * 0.3, w, h * 0.6);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h * 0.3, w, h * 0.55, 3);
   gfx.fill();
   gfx.stroke();
   // 笔尖
-  gfx.fillColor = lineColor;
-  gfx.moveTo(cx - w / 2, cy + h * 0.3);
-  gfx.lineTo(cx + w / 2, cy + h * 0.3);
-  gfx.lineTo(cx, cy + h * 0.5);
+  gfx.fillColor = { r: 60, g: 50, b: 40, a: 255 };
+  gfx.moveTo(cx - w / 2, cy + h * 0.25);
+  gfx.lineTo(cx + w / 2, cy + h * 0.25);
+  gfx.lineTo(cx, cy + h * 0.48);
   gfx.close();
   gfx.fill();
+  gfx.stroke();
 }
 
-/** 磁铁 */
+/** 磁铁 — U形 + 高光 */
 export function drawMagnet(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -529,17 +625,17 @@ export function drawMagnet(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // U形磁铁
+  gfx.lineWidth = 3;
   gfx.circle(cx, cy, w * 0.4);
   gfx.fill();
   gfx.stroke();
   gfx.fillColor = lineColor;
-  gfx.circle(cx, cy, w * 0.2);
+  gfx.circle(cx, cy, w * 0.18);
   gfx.fill();
+  cartoonHighlight(gfx, cx - w * 0.15, cy - w * 0.15, w * 0.08);
 }
 
-/** 便签 */
+/** 便签 — 填充纸 + 折角 + 线条 */
 export function drawStickyNote(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -547,25 +643,24 @@ export function drawStickyNote(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  cartoonShadow(gfx, cx, cy, w, h, 3);
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1.5;
-  // 便签纸
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.lineWidth = 2;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 3);
   gfx.fill();
   gfx.stroke();
-  // 文字线条
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1;
+  gfx.lineWidth = 1.5;
   for (let i = 0; i < 3; i++) {
-    const y = cy - h * 0.2 + (h * 0.2) * i;
+    const y = cy - h * 0.15 + (h * 0.18) * i;
     gfx.moveTo(cx - w * 0.3, y);
-    gfx.lineTo(cx + w * 0.3, y);
+    gfx.lineTo(cx + w * 0.25, y);
     gfx.stroke();
   }
 }
 
-/** 水果磁贴 */
+/** 水果磁贴 — 填充水果 + 叶子 + 高光 */
 export function drawFruitMagnet(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -575,18 +670,17 @@ export function drawFruitMagnet(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 水果（圆形）
+  gfx.lineWidth = 3;
   gfx.circle(cx, cy, w * 0.4);
   gfx.fill();
   gfx.stroke();
-  // 叶子
-  gfx.fillColor = lineColor;
-  gfx.circle(cx + w * 0.2, cy - w * 0.3, w * 0.1);
+  gfx.fillColor = { r: 60, g: 150, b: 40, a: 255 };
+  gfx.circle(cx + w * 0.15, cy - w * 0.32, w * 0.12);
   gfx.fill();
+  cartoonHighlight(gfx, cx - w * 0.12, cy - w * 0.12, w * 0.1);
 }
 
-/** 吸顶灯 */
+/** 吸顶灯 — 灯罩 + 光晕 + 光线 */
 export function drawCeilingLight(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -594,29 +688,26 @@ export function drawCeilingLight(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  gfx.fillColor = { r: color.r, g: color.g, b: color.b, a: 40 };
+  gfx.circle(cx, cy, w * 0.55);
+  gfx.fill();
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 灯罩
-  gfx.circle(cx, cy, w * 0.4);
+  gfx.lineWidth = 3;
+  gfx.circle(cx, cy, w * 0.35);
   gfx.fill();
   gfx.stroke();
-  // 光线
   gfx.strokeColor = color;
-  gfx.lineWidth = 1;
+  gfx.lineWidth = 2;
   for (let i = 0; i < 6; i++) {
     const angle = (i * Math.PI * 2) / 6;
-    const x1 = cx + Math.cos(angle) * w * 0.45;
-    const y1 = cy + Math.sin(angle) * w * 0.45;
-    const x2 = cx + Math.cos(angle) * w * 0.6;
-    const y2 = cy + Math.sin(angle) * w * 0.6;
-    gfx.moveTo(x1, y1);
-    gfx.lineTo(x2, y2);
+    gfx.moveTo(cx + Math.cos(angle) * w * 0.4, cy + Math.sin(angle) * w * 0.4);
+    gfx.lineTo(cx + Math.cos(angle) * w * 0.55, cy + Math.sin(angle) * w * 0.55);
     gfx.stroke();
   }
 }
 
-/** 蛛网 */
+/** 蛛网 — 辐射线 + 同心圆 */
 export function drawSpiderWeb(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -625,24 +716,20 @@ export function drawSpiderWeb(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = color;
-  gfx.lineWidth = 1;
-  // 辐射线
+  gfx.lineWidth = 1.5;
   for (let i = 0; i < 8; i++) {
     const angle = (i * Math.PI * 2) / 8;
-    const x = cx + Math.cos(angle) * w * 0.5;
-    const y = cy + Math.sin(angle) * w * 0.5;
     gfx.moveTo(cx, cy);
-    gfx.lineTo(x, y);
+    gfx.lineTo(cx + Math.cos(angle) * w * 0.5, cy + Math.sin(angle) * w * 0.5);
     gfx.stroke();
   }
-  // 同心圆
   for (let r = 1; r <= 3; r++) {
     gfx.circle(cx, cy, (w * 0.5 * r) / 3);
     gfx.stroke();
   }
 }
 
-/** 楼梯 */
+/** 楼梯 — 填充台阶 */
 export function drawStaircase(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -650,20 +737,21 @@ export function drawStaircase(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  gfx.fillColor = color;
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 2;
-  // 台阶
   for (let i = 0; i < 5; i++) {
-    const y = cy - h / 2 + (h / 5) * i;
-    const x = cx - w / 2 + (w / 5) * i;
-    gfx.moveTo(x, y);
-    gfx.lineTo(x + w / 5, y);
-    gfx.lineTo(x + w / 5, y + h / 5);
+    const stepW = w / 5;
+    const stepH = h / 5;
+    const sx = cx - w / 2 + stepW * i;
+    const sy = cy - h / 2 + stepH * i;
+    gfx.roundRect(sx, sy, stepW, stepH, 2);
+    gfx.fill();
     gfx.stroke();
   }
 }
 
-/** 挂画 */
+/** 挂画 — 画框 + 山景画 */
 export function drawPainting(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -671,23 +759,26 @@ export function drawPainting(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
-  // 画框
+  cartoonShadow(gfx, cx, cy, w, h, 5);
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 3;
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 5);
   gfx.fill();
   gfx.stroke();
-  // 画面内容（简单的山形）
-  gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1.5;
-  gfx.moveTo(cx - w * 0.3, cy + h * 0.2);
-  gfx.lineTo(cx, cy - h * 0.1);
-  gfx.lineTo(cx + w * 0.3, cy + h * 0.2);
-  gfx.stroke();
+  // 画面：山 + 太阳
+  gfx.fillColor = { r: 100, g: 160, b: 80, a: 200 };
+  gfx.moveTo(cx - w * 0.35, cy + h * 0.25);
+  gfx.lineTo(cx - w * 0.05, cy - h * 0.1);
+  gfx.lineTo(cx + w * 0.15, cy + h * 0.25);
+  gfx.close();
+  gfx.fill();
+  gfx.fillColor = { r: 255, g: 200, b: 80, a: 200 };
+  gfx.circle(cx + w * 0.25, cy - h * 0.15, w * 0.08);
+  gfx.fill();
 }
 
-/** 键盘 */
+/** 键盘 — 填充 + 按键网格 */
 export function drawKeyboard(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -695,27 +786,26 @@ export function drawKeyboard(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  cartoonShadow(gfx, cx, cy, w, h, 6);
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 键盘主体
+  gfx.lineWidth = 3;
   gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 6);
   gfx.fill();
   gfx.stroke();
-  // 按键
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 1;
-  for (let i = 0; i < 4; i++) {
-    for (let j = 0; j < 8; j++) {
-      const x = cx - w * 0.4 + (w * 0.8 / 8) * j;
-      const y = cy - h * 0.3 + (h * 0.6 / 4) * i;
-      gfx.rect(x, y, w * 0.08, h * 0.12);
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 7; j++) {
+      const kx = cx - w * 0.4 + (w * 0.8 / 7) * j;
+      const ky = cy - h * 0.25 + (h * 0.5 / 3) * i;
+      gfx.roundRect(kx, ky, w * 0.09, h * 0.12, 1);
       gfx.stroke();
     }
   }
 }
 
-/** 鼠标 */
+/** 鼠标 — 填充 + 中键 */
 export function drawMouse(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -725,20 +815,19 @@ export function drawMouse(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 鼠标主体
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 8);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 10);
   gfx.fill();
   gfx.stroke();
-  // 中键
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1;
+  gfx.lineWidth = 1.5;
   gfx.moveTo(cx, cy - h * 0.3);
   gfx.lineTo(cx, cy);
   gfx.stroke();
+  cartoonHighlight(gfx, cx - w * 0.15, cy - h * 0.2, w * 0.08);
 }
 
-/** 咖啡杯 */
+/** 咖啡杯 — 杯身 + 把手 + 蒸汽 */
 export function drawCoffeeCup(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -748,28 +837,27 @@ export function drawCoffeeCup(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 杯身
-  gfx.roundRect(cx - w * 0.3, cy - h * 0.1, w * 0.6, h * 0.5, 4);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w * 0.3, cy - h * 0.05, w * 0.6, h * 0.45, 6);
   gfx.fill();
   gfx.stroke();
   // 把手
   gfx.strokeColor = lineColor;
+  gfx.lineWidth = 3;
+  gfx.circle(cx + w * 0.35, cy + h * 0.12, w * 0.13);
+  gfx.stroke();
+  // 蒸汽（波浪线效果）
+  gfx.strokeColor = { r: 200, g: 200, b: 200, a: 150 };
   gfx.lineWidth = 2;
-  gfx.circle(cx + w * 0.35, cy + h * 0.1, w * 0.15);
+  gfx.moveTo(cx - w * 0.08, cy - h * 0.15);
+  gfx.lineTo(cx - w * 0.05, cy - h * 0.35);
   gfx.stroke();
-  // 蒸汽
-  gfx.strokeColor = color;
-  gfx.lineWidth = 1;
-  gfx.moveTo(cx - w * 0.1, cy - h * 0.2);
-  gfx.lineTo(cx - w * 0.1, cy - h * 0.4);
-  gfx.stroke();
-  gfx.moveTo(cx + w * 0.1, cy - h * 0.2);
-  gfx.lineTo(cx + w * 0.1, cy - h * 0.4);
+  gfx.moveTo(cx + w * 0.08, cy - h * 0.15);
+  gfx.lineTo(cx + w * 0.05, cy - h * 0.35);
   gfx.stroke();
 }
 
-/** 木纹 */
+/** 木纹 — 平行线 + 节疤 */
 export function drawWoodGrain(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -778,22 +866,22 @@ export function drawWoodGrain(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1.5;
-  // 木纹线条
-  for (let i = 0; i < 3; i++) {
-    const y = cy - h * 0.3 + (h * 0.3) * i;
+  gfx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const y = cy - h * 0.3 + (h * 0.2) * i;
     gfx.moveTo(cx - w / 2, y);
     gfx.lineTo(cx + w / 2, y);
     gfx.stroke();
   }
-  // 木结
   gfx.strokeColor = color;
-  gfx.lineWidth = 1;
-  gfx.circle(cx + w * 0.2, cy, w * 0.05);
+  gfx.lineWidth = 1.5;
+  gfx.circle(cx + w * 0.2, cy, w * 0.06);
+  gfx.stroke();
+  gfx.circle(cx - w * 0.25, cy + h * 0.15, w * 0.04);
   gfx.stroke();
 }
 
-/** 踢脚线 */
+/** 踢脚线 — 填充条 */
 export function drawBaseboard(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -804,12 +892,12 @@ export function drawBaseboard(
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 2;
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 2);
   gfx.fill();
   gfx.stroke();
 }
 
-/** 书架 */
+/** 书架 — 填充外框 + 隔板 + 书本 */
 export function drawBookshelf(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -817,21 +905,38 @@ export function drawBookshelf(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  cartoonShadow(gfx, cx, cy, w, h, 4);
+  gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 外框
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
+  gfx.fill();
   gfx.stroke();
   // 隔板
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
   for (let i = 1; i < 3; i++) {
     const y = cy - h / 2 + (h / 3) * i;
     gfx.moveTo(cx - w / 2, y);
     gfx.lineTo(cx + w / 2, y);
     gfx.stroke();
   }
+  // 小书本
+  const bookColors = [
+    { r: 200, g: 60, b: 60, a: 255 },
+    { r: 60, g: 120, b: 200, a: 255 },
+    { r: 60, g: 180, b: 80, a: 255 },
+  ];
+  for (let i = 0; i < 3; i++) {
+    const bx = cx - w * 0.3 + (w * 0.2) * i;
+    const by = cy - h / 2 + h * 0.05;
+    gfx.fillColor = bookColors[i];
+    gfx.roundRect(bx, by, w * 0.12, h * 0.25, 2);
+    gfx.fill();
+  }
 }
 
-/** 椅腿 */
+/** 椅腿 — 粗线条 */
 export function drawChairLeg(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -840,23 +945,22 @@ export function drawChairLeg(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = lineColor;
+  gfx.lineWidth = 4;
+  for (const x of [-0.3, -0.1, 0.1, 0.3]) {
+    gfx.moveTo(cx + w * x, cy - h / 2);
+    gfx.lineTo(cx + w * x, cy + h / 2);
+    gfx.stroke();
+  }
+  // 座面
+  gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
   gfx.lineWidth = 3;
-  // 四条腿
-  gfx.moveTo(cx - w * 0.3, cy - h / 2);
-  gfx.lineTo(cx - w * 0.3, cy + h / 2);
-  gfx.stroke();
-  gfx.moveTo(cx + w * 0.3, cy - h / 2);
-  gfx.lineTo(cx + w * 0.3, cy + h / 2);
-  gfx.stroke();
-  gfx.moveTo(cx - w * 0.15, cy - h / 2);
-  gfx.lineTo(cx - w * 0.15, cy + h / 2);
-  gfx.stroke();
-  gfx.moveTo(cx + w * 0.15, cy - h / 2);
-  gfx.lineTo(cx + w * 0.15, cy + h / 2);
+  gfx.roundRect(cx - w * 0.4, cy - h / 2 - h * 0.08, w * 0.8, h * 0.12, 4);
+  gfx.fill();
   gfx.stroke();
 }
 
-/** 地毯 */
+/** 地毯 — 填充 + 花纹 */
 export function drawCarpet(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -866,19 +970,22 @@ export function drawCarpet(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 8);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 10);
   gfx.fill();
   gfx.stroke();
-  // 花纹
+  // 菱形花纹
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1;
-  gfx.moveTo(cx - w * 0.3, cy);
-  gfx.lineTo(cx + w * 0.3, cy);
+  gfx.lineWidth = 1.5;
+  gfx.moveTo(cx, cy - h * 0.3);
+  gfx.lineTo(cx + w * 0.15, cy);
+  gfx.lineTo(cx, cy + h * 0.3);
+  gfx.lineTo(cx - w * 0.15, cy);
+  gfx.close();
   gfx.stroke();
 }
 
-/** 沙发 */
+/** 沙发 — 圆角靠背 + 坐垫 + 扶手 */
 export function drawSofa(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -886,20 +993,33 @@ export function drawSofa(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  cartoonShadow(gfx, cx, cy, w, h * 0.8, 8);
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 座位
-  gfx.roundRect(cx - w * 0.4, cy - h * 0.1, w * 0.8, h * 0.4, 6);
+  gfx.lineWidth = 3;
+  // 靠背
+  gfx.roundRect(cx - w * 0.4, cy - h * 0.4, w * 0.8, h * 0.3, 8);
   gfx.fill();
   gfx.stroke();
-  // 靠背
-  gfx.roundRect(cx - w * 0.4, cy - h * 0.4, w * 0.8, h * 0.3, 6);
+  // 坐垫
+  gfx.roundRect(cx - w * 0.4, cy - h * 0.1, w * 0.8, h * 0.35, 8);
   gfx.fill();
+  gfx.stroke();
+  // 扶手
+  gfx.fillColor = lineColor;
+  gfx.roundRect(cx - w * 0.45, cy - h * 0.3, w * 0.1, h * 0.5, 4);
+  gfx.fill();
+  gfx.roundRect(cx + w * 0.35, cy - h * 0.3, w * 0.1, h * 0.5, 4);
+  gfx.fill();
+  // 坐垫分格线
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 1.5;
+  gfx.moveTo(cx, cy - h * 0.1);
+  gfx.lineTo(cx, cy + h * 0.25);
   gfx.stroke();
 }
 
-/** 仪表盘 */
+/** 仪表盘 — 填充 + 仪表圈 */
 export function drawDashboard(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -909,20 +1029,19 @@ export function drawDashboard(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 6);
   gfx.fill();
   gfx.stroke();
-  // 仪表
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1;
-  gfx.circle(cx - w * 0.3, cy, w * 0.08);
+  gfx.lineWidth = 2;
+  gfx.circle(cx - w * 0.3, cy, w * 0.1);
   gfx.stroke();
-  gfx.circle(cx + w * 0.3, cy, w * 0.08);
+  gfx.circle(cx + w * 0.3, cy, w * 0.1);
   gfx.stroke();
 }
 
-/** 方向盘 */
+/** 方向盘 — 粗外圈 + 辐条 */
 export function drawSteeringWheel(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -931,21 +1050,23 @@ export function drawSteeringWheel(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = color;
-  gfx.lineWidth = 3;
-  // 外圈
+  gfx.lineWidth = 5;
   gfx.circle(cx, cy, w * 0.4);
   gfx.stroke();
-  // 辐条
-  gfx.lineWidth = 2;
+  gfx.lineWidth = 3;
   gfx.moveTo(cx - w * 0.4, cy);
   gfx.lineTo(cx + w * 0.4, cy);
   gfx.stroke();
   gfx.moveTo(cx, cy - w * 0.4);
   gfx.lineTo(cx, cy + w * 0.4);
   gfx.stroke();
+  // 中心
+  gfx.fillColor = color;
+  gfx.circle(cx, cy, w * 0.1);
+  gfx.fill();
 }
 
-/** 窗户 */
+/** 窗户 — 填充窗框 + 玻璃色 + 十字 */
 export function drawWindow(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -955,21 +1076,25 @@ export function drawWindow(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 窗框
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
   gfx.fill();
   gfx.stroke();
-  // 十字分隔
   gfx.moveTo(cx, cy - h / 2);
   gfx.lineTo(cx, cy + h / 2);
   gfx.stroke();
   gfx.moveTo(cx - w / 2, cy);
   gfx.lineTo(cx + w / 2, cy);
   gfx.stroke();
+  // 玻璃反光
+  gfx.strokeColor = { r: 255, g: 255, b: 255, a: 60 };
+  gfx.lineWidth = 2;
+  gfx.moveTo(cx - w * 0.3, cy - h * 0.3);
+  gfx.lineTo(cx - w * 0.1, cy - h * 0.1);
+  gfx.stroke();
 }
 
-/** 门 */
+/** 门 — 填充 + 门把手 + 面板 */
 export function drawDoor(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -977,20 +1102,30 @@ export function drawDoor(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  cartoonShadow(gfx, cx, cy, w, h, 5);
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 门框
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 5);
   gfx.fill();
   gfx.stroke();
+  // 面板
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 1.5;
+  gfx.roundRect(cx - w * 0.35, cy - h * 0.35, w * 0.7, h * 0.3, 3);
+  gfx.stroke();
+  gfx.roundRect(cx - w * 0.35, cy + h * 0.05, w * 0.7, h * 0.3, 3);
+  gfx.stroke();
   // 门把手
-  gfx.fillColor = lineColor;
-  gfx.circle(cx + w * 0.3, cy, w * 0.05);
+  gfx.fillColor = { r: 200, g: 180, b: 60, a: 255 };
+  gfx.circle(cx + w * 0.3, cy, w * 0.06);
   gfx.fill();
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 1.5;
+  gfx.stroke();
 }
 
-/** 树 */
+/** 树 — 填充树干 + 多层树冠 */
 export function drawTree(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -999,16 +1134,28 @@ export function drawTree(
   lineColor: ParticleColor,
 ): void {
   // 树干
-  gfx.fillColor = lineColor;
-  gfx.rect(cx - w * 0.1, cy, w * 0.2, h * 0.4);
+  gfx.fillColor = { r: 120, g: 80, b: 40, a: 255 };
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  gfx.roundRect(cx - w * 0.08, cy, w * 0.16, h * 0.35, 3);
   gfx.fill();
-  // 树冠
+  gfx.stroke();
+  // 树冠（多层圆）
   gfx.fillColor = color;
-  gfx.circle(cx, cy - h * 0.2, w * 0.4);
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 3;
+  gfx.circle(cx, cy - h * 0.15, w * 0.35);
   gfx.fill();
+  gfx.stroke();
+  gfx.circle(cx - w * 0.15, cy - h * 0.05, w * 0.2);
+  gfx.fill();
+  gfx.stroke();
+  gfx.circle(cx + w * 0.15, cy - h * 0.05, w * 0.2);
+  gfx.fill();
+  gfx.stroke();
 }
 
-/** 路灯 */
+/** 路灯 — 灯杆 + 灯头 + 光晕 */
 export function drawStreetLamp(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1017,21 +1164,24 @@ export function drawStreetLamp(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 3;
-  // 灯杆
-  gfx.moveTo(cx, cy - h * 0.3);
+  gfx.lineWidth = 4;
+  gfx.moveTo(cx, cy - h * 0.2);
   gfx.lineTo(cx, cy + h * 0.5);
   gfx.stroke();
+  // 光晕
+  gfx.fillColor = { r: color.r, g: color.g, b: color.b, a: 40 };
+  gfx.circle(cx, cy - h * 0.3, w * 0.5);
+  gfx.fill();
   // 灯头
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.circle(cx, cy - h * 0.3, w * 0.3);
+  gfx.lineWidth = 3;
+  gfx.circle(cx, cy - h * 0.3, w * 0.25);
   gfx.fill();
   gfx.stroke();
 }
 
-/** 人行道 */
+/** 人行道 — 填充 + 砖缝 */
 export function drawSidewalk(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1041,11 +1191,10 @@ export function drawSidewalk(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1.5;
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.lineWidth = 2;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 3);
   gfx.fill();
   gfx.stroke();
-  // 砖缝
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 1;
   for (let i = 1; i < 4; i++) {
@@ -1056,7 +1205,7 @@ export function drawSidewalk(
   }
 }
 
-/** 冰箱把手 */
+/** 冰箱把手 — 粗线条 */
 export function drawFridgeHandle(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1065,13 +1214,13 @@ export function drawFridgeHandle(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = color;
-  gfx.lineWidth = 4;
+  gfx.lineWidth = 5;
   gfx.moveTo(cx, cy - h * 0.4);
   gfx.lineTo(cx, cy + h * 0.4);
   gfx.stroke();
 }
 
-/** 水渍 */
+/** 水渍 — 不规则填充 */
 export function drawWaterStain(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1081,8 +1230,7 @@ export function drawWaterStain(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1.5;
-  // 不规则形状
+  gfx.lineWidth = 2;
   gfx.circle(cx, cy, w * 0.3);
   gfx.fill();
   gfx.stroke();
@@ -1091,7 +1239,7 @@ export function drawWaterStain(
   gfx.stroke();
 }
 
-/** 书桌 */
+/** 书桌 — 填充桌面 */
 export function drawDesk(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1099,16 +1247,16 @@ export function drawDesk(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  cartoonShadow(gfx, cx, cy, w, h, 4);
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 桌面
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
   gfx.fill();
   gfx.stroke();
 }
 
-/** 书本 */
+/** 书本 — 填充 + 书脊 */
 export function drawBook(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1118,19 +1266,18 @@ export function drawBook(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 3);
   gfx.fill();
   gfx.stroke();
-  // 书脊
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1;
-  gfx.moveTo(cx - w / 2 + w * 0.1, cy - h / 2);
-  gfx.lineTo(cx - w / 2 + w * 0.1, cy + h / 2);
+  gfx.lineWidth = 1.5;
+  gfx.moveTo(cx - w / 2 + w * 0.12, cy - h / 2);
+  gfx.lineTo(cx - w / 2 + w * 0.12, cy + h / 2);
   gfx.stroke();
 }
 
-/** 香水 */
+/** 香水 — 瓶身 + 喷头 + 高光 */
 export function drawPerfume(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1140,19 +1287,18 @@ export function drawPerfume(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 瓶身
-  gfx.roundRect(cx - w * 0.3, cy - h * 0.1, w * 0.6, h * 0.5, 4);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w * 0.3, cy - h * 0.05, w * 0.6, h * 0.45, 6);
   gfx.fill();
   gfx.stroke();
-  // 喷头
   gfx.fillColor = lineColor;
-  gfx.rect(cx - w * 0.1, cy - h * 0.3, w * 0.2, h * 0.2);
+  gfx.roundRect(cx - w * 0.1, cy - h * 0.3, w * 0.2, h * 0.25, 3);
   gfx.fill();
   gfx.stroke();
+  cartoonHighlight(gfx, cx - w * 0.12, cy + h * 0.08, w * 0.08);
 }
 
-/** 门槛 */
+/** 门槛 — 填充 */
 export function drawThreshold(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1163,12 +1309,12 @@ export function drawThreshold(
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 2;
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 2);
   gfx.fill();
   gfx.stroke();
 }
 
-/** 地暖口 */
+/** 地暖口 — 填充 + 格栅 */
 export function drawHeatingVent(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1178,22 +1324,21 @@ export function drawHeatingVent(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
+  gfx.lineWidth = 3;
   gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
   gfx.fill();
   gfx.stroke();
-  // 格栅
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1;
+  gfx.lineWidth = 1.5;
   for (let i = 1; i < 4; i++) {
     const y = cy - h / 2 + (h / 4) * i;
-    gfx.moveTo(cx - w * 0.4, y);
-    gfx.lineTo(cx + w * 0.4, y);
+    gfx.moveTo(cx - w * 0.35, y);
+    gfx.lineTo(cx + w * 0.35, y);
     gfx.stroke();
   }
 }
 
-/** 灯笼 */
+/** 灯笼 — 填充主体 + 顶底装饰 + 高光 */
 export function drawLantern(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1201,22 +1346,33 @@ export function drawLantern(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  // 光晕
+  gfx.fillColor = { r: color.r, g: color.g, b: color.b, a: 35 };
+  gfx.circle(cx, cy, w * 0.5);
+  gfx.fill();
+  // 主体
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 灯笼主体
-  gfx.roundRect(cx - w * 0.3, cy - h * 0.3, w * 0.6, h * 0.6, 8);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w * 0.3, cy - h * 0.3, w * 0.6, h * 0.6, 10);
   gfx.fill();
   gfx.stroke();
-  // 顶底装饰
+  // 顶底
   gfx.fillColor = lineColor;
-  gfx.rect(cx - w * 0.2, cy - h * 0.4, w * 0.4, h * 0.1);
+  gfx.roundRect(cx - w * 0.2, cy - h * 0.4, w * 0.4, h * 0.1, 3);
   gfx.fill();
-  gfx.rect(cx - w * 0.2, cy + h * 0.3, w * 0.4, h * 0.1);
+  gfx.roundRect(cx - w * 0.2, cy + h * 0.3, w * 0.4, h * 0.1, 3);
   gfx.fill();
+  // 穗子
+  gfx.strokeColor = color;
+  gfx.lineWidth = 2;
+  gfx.moveTo(cx, cy + h * 0.4);
+  gfx.lineTo(cx, cy + h * 0.5);
+  gfx.stroke();
+  cartoonHighlight(gfx, cx - w * 0.12, cy - h * 0.15, w * 0.08);
 }
 
-/** 雕花窗 */
+/** 雕花窗 — 填充 + 雕花圆 + 十字 */
 export function drawCarvedWindow(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1226,25 +1382,23 @@ export function drawCarvedWindow(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 窗框
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 6);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 8);
   gfx.fill();
   gfx.stroke();
-  // 雕花（简单的十字 + 圆）
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1.5;
+  gfx.lineWidth = 2;
   gfx.moveTo(cx, cy - h / 2);
   gfx.lineTo(cx, cy + h / 2);
   gfx.stroke();
   gfx.moveTo(cx - w / 2, cy);
   gfx.lineTo(cx + w / 2, cy);
   gfx.stroke();
-  gfx.circle(cx, cy, w * 0.2);
+  gfx.circle(cx, cy, w * 0.18);
   gfx.stroke();
 }
 
-/** 古锁 */
+/** 古锁 — 填充锁身 + 锁环 */
 export function drawAncientLock(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1254,19 +1408,17 @@ export function drawAncientLock(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 锁身
-  gfx.roundRect(cx - w * 0.3, cy - h * 0.1, w * 0.6, h * 0.5, 4);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w * 0.3, cy - h * 0.05, w * 0.6, h * 0.45, 5);
   gfx.fill();
   gfx.stroke();
-  // 锁环
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 3;
-  gfx.circle(cx, cy - h * 0.2, w * 0.2);
+  gfx.lineWidth = 4;
+  gfx.circle(cx, cy - h * 0.18, w * 0.2);
   gfx.stroke();
 }
 
-/** 石柱 */
+/** 石柱 — 填充 + 柱头柱础 */
 export function drawPillar(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1276,20 +1428,18 @@ export function drawPillar(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 柱身
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 3);
   gfx.fill();
   gfx.stroke();
-  // 柱头柱础
   gfx.fillColor = lineColor;
-  gfx.rect(cx - w * 0.6, cy - h / 2, w * 1.2, h * 0.08);
+  gfx.roundRect(cx - w * 0.6, cy - h / 2, w * 1.2, h * 0.06, 2);
   gfx.fill();
-  gfx.rect(cx - w * 0.6, cy + h / 2 - h * 0.08, w * 1.2, h * 0.08);
+  gfx.roundRect(cx - w * 0.6, cy + h / 2 - h * 0.06, w * 1.2, h * 0.06, 2);
   gfx.fill();
 }
 
-/** 壁画框 */
+/** 壁画框 — 双层框 + 画内容 */
 export function drawMuralFrame(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1297,18 +1447,23 @@ export function drawMuralFrame(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  cartoonShadow(gfx, cx, cy, w, h, 4);
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 4;
-  // 外框
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.lineWidth = 5;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
   gfx.stroke();
-  // 内框
   gfx.lineWidth = 2;
-  gfx.rect(cx - w * 0.45, cy - h * 0.45, w * 0.9, h * 0.9);
+  gfx.roundRect(cx - w * 0.44, cy - h * 0.44, w * 0.88, h * 0.88, 3);
   gfx.stroke();
+  // 壁画内容（简单人像轮廓）
+  gfx.fillColor = { r: color.r, g: color.g, b: color.b, a: 80 };
+  gfx.circle(cx, cy - h * 0.1, w * 0.12);
+  gfx.fill();
+  gfx.roundRect(cx - w * 0.1, cy + h * 0.05, w * 0.2, h * 0.2, 3);
+  gfx.fill();
 }
 
-/** 符文 */
+/** 符文 — 发光符文图案 */
 export function drawRune(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1316,24 +1471,31 @@ export function drawRune(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  // 光晕
+  gfx.fillColor = { r: color.r, g: color.g, b: color.b, a: 40 };
+  gfx.circle(cx, cy, w * 0.45);
+  gfx.fill();
   gfx.strokeColor = color;
-  gfx.lineWidth = 2;
-  // 简单的符文图案（十字 + 对角线）
-  gfx.moveTo(cx, cy - h * 0.4);
-  gfx.lineTo(cx, cy + h * 0.4);
+  gfx.lineWidth = 2.5;
+  gfx.moveTo(cx, cy - h * 0.35);
+  gfx.lineTo(cx, cy + h * 0.35);
   gfx.stroke();
-  gfx.moveTo(cx - w * 0.4, cy);
-  gfx.lineTo(cx + w * 0.4, cy);
+  gfx.moveTo(cx - w * 0.35, cy);
+  gfx.lineTo(cx + w * 0.35, cy);
   gfx.stroke();
-  gfx.moveTo(cx - w * 0.3, cy - h * 0.3);
-  gfx.lineTo(cx + w * 0.3, cy + h * 0.3);
+  gfx.moveTo(cx - w * 0.25, cy - h * 0.25);
+  gfx.lineTo(cx + w * 0.25, cy + h * 0.25);
   gfx.stroke();
-  gfx.moveTo(cx + w * 0.3, cy - h * 0.3);
-  gfx.lineTo(cx - w * 0.3, cy + h * 0.3);
+  gfx.moveTo(cx + w * 0.25, cy - h * 0.25);
+  gfx.lineTo(cx - w * 0.25, cy + h * 0.25);
   gfx.stroke();
+  // 中心宝石
+  gfx.fillColor = color;
+  gfx.circle(cx, cy, w * 0.08);
+  gfx.fill();
 }
 
-/** 显微镜 */
+/** 显微镜 — 底座 + 镜筒 + 目镜 */
 export function drawMicroscope(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1341,25 +1503,27 @@ export function drawMicroscope(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  gfx.fillColor = color;
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 3;
-  // 底座
-  gfx.fillColor = color;
-  gfx.rect(cx - w * 0.3, cy + h * 0.3, w * 0.6, h * 0.1);
+  gfx.roundRect(cx - w * 0.3, cy + h * 0.3, w * 0.6, h * 0.1, 3);
   gfx.fill();
   gfx.stroke();
-  // 镜筒
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 4;
   gfx.moveTo(cx, cy + h * 0.3);
-  gfx.lineTo(cx, cy - h * 0.2);
+  gfx.lineTo(cx, cy - h * 0.15);
   gfx.stroke();
-  // 目镜
   gfx.fillColor = color;
-  gfx.circle(cx, cy - h * 0.3, w * 0.15);
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 3;
+  gfx.circle(cx, cy - h * 0.25, w * 0.15);
   gfx.fill();
   gfx.stroke();
+  cartoonHighlight(gfx, cx - w * 0.05, cy - h * 0.3, w * 0.05);
 }
 
-/** 芯片 */
+/** 芯片 — 填充 + 引脚 */
 export function drawChip(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1369,14 +1533,12 @@ export function drawChip(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 芯片主体
-  gfx.rect(cx - w / 2, cy - h / 2, w, h);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
   gfx.fill();
   gfx.stroke();
-  // 引脚
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1;
+  gfx.lineWidth = 2;
   for (let i = 1; i < 4; i++) {
     const x = cx - w / 2 + (w / 4) * i;
     gfx.moveTo(x, cy - h / 2);
@@ -1386,9 +1548,13 @@ export function drawChip(
     gfx.lineTo(x, cy + h * 0.6);
     gfx.stroke();
   }
+  // 芯片标记圆点
+  gfx.fillColor = lineColor;
+  gfx.circle(cx - w * 0.3, cy - h * 0.3, w * 0.05);
+  gfx.fill();
 }
 
-/** 电路纹 */
+/** 电路纹 — 线路 + 节点 */
 export function drawCircuit(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1397,8 +1563,7 @@ export function drawCircuit(
   lineColor: ParticleColor,
 ): void {
   gfx.strokeColor = color;
-  gfx.lineWidth = 1.5;
-  // 电路线条
+  gfx.lineWidth = 2;
   gfx.moveTo(cx - w * 0.4, cy - h * 0.3);
   gfx.lineTo(cx - w * 0.1, cy - h * 0.3);
   gfx.lineTo(cx - w * 0.1, cy);
@@ -1409,14 +1574,14 @@ export function drawCircuit(
   gfx.lineTo(cx + w * 0.1, cy - h * 0.1);
   gfx.lineTo(cx + w * 0.4, cy - h * 0.1);
   gfx.stroke();
-  // 节点
   gfx.fillColor = color;
-  gfx.circle(cx - w * 0.1, cy - h * 0.3, 3);
-  gfx.circle(cx + w * 0.2, cy, 3);
+  gfx.circle(cx - w * 0.1, cy - h * 0.3, 4);
+  gfx.fill();
+  gfx.circle(cx + w * 0.2, cy, 4);
   gfx.fill();
 }
 
-/** 平板电脑 */
+/** 平板电脑 — 填充 + 屏幕 */
 export function drawTablet(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1424,20 +1589,19 @@ export function drawTablet(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  cartoonShadow(gfx, cx, cy, w, h, 8);
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 平板外壳
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 8);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 10);
   gfx.fill();
   gfx.stroke();
-  // 屏幕
-  gfx.fillColor = lineColor;
-  gfx.roundRect(cx - w * 0.42, cy - h * 0.42, w * 0.84, h * 0.84, 4);
+  gfx.fillColor = { r: 30, g: 40, b: 60, a: 255 };
+  gfx.roundRect(cx - w * 0.42, cy - h * 0.42, w * 0.84, h * 0.84, 5);
   gfx.fill();
 }
 
-/** 工具 */
+/** 工具 — 手柄 + 工具头 */
 export function drawTool(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1447,19 +1611,17 @@ export function drawTool(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 工具手柄
-  gfx.roundRect(cx - w * 0.15, cy - h * 0.1, w * 0.3, h * 0.5, 3);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w * 0.15, cy - h * 0.05, w * 0.3, h * 0.45, 4);
   gfx.fill();
   gfx.stroke();
-  // 工具头
   gfx.fillColor = lineColor;
-  gfx.rect(cx - w * 0.25, cy - h * 0.4, w * 0.5, h * 0.3);
+  gfx.roundRect(cx - w * 0.25, cy - h * 0.4, w * 0.5, h * 0.35, 4);
   gfx.fill();
   gfx.stroke();
 }
 
-/** 星星 */
+/** 星星 — 五角星填充 + 描边 + 高光 */
 export function drawStar(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1469,27 +1631,23 @@ export function drawStar(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
+  gfx.lineWidth = 3;
   const points = 5;
-  const outerRadius = w * 0.5;
-  const innerRadius = w * 0.2;
+  const outerR = w * 0.5;
+  const innerR = w * 0.2;
+  gfx.moveTo(cx, cy - outerR);
   for (let i = 0; i < points * 2; i++) {
     const angle = (i * Math.PI) / points - Math.PI / 2;
-    const r = i % 2 === 0 ? outerRadius : innerRadius;
-    const px = cx + Math.cos(angle) * r;
-    const py = cy + Math.sin(angle) * r;
-    if (i === 0) {
-      gfx.moveTo(px, py);
-    } else {
-      gfx.lineTo(px, py);
-    }
+    const r = i % 2 === 0 ? outerR : innerR;
+    gfx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
   }
   gfx.close();
   gfx.fill();
   gfx.stroke();
+  cartoonHighlight(gfx, cx - w * 0.08, cy - w * 0.15, w * 0.06);
 }
 
-/** 玩具熊 */
+/** 玩具熊 — 圆头 + 耳朵 + 身体 + 眼睛鼻子 */
 export function drawTeddyBear(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1497,27 +1655,43 @@ export function drawTeddyBear(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
+  // 身体
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
+  gfx.lineWidth = 3;
+  gfx.circle(cx, cy + h * 0.15, w * 0.32);
+  gfx.fill();
+  gfx.stroke();
   // 头部
-  gfx.circle(cx, cy - h * 0.2, w * 0.3);
+  gfx.circle(cx, cy - h * 0.18, w * 0.28);
   gfx.fill();
   gfx.stroke();
   // 耳朵
-  gfx.circle(cx - w * 0.25, cy - h * 0.35, w * 0.1);
+  gfx.circle(cx - w * 0.25, cy - h * 0.35, w * 0.12);
   gfx.fill();
   gfx.stroke();
-  gfx.circle(cx + w * 0.25, cy - h * 0.35, w * 0.1);
+  gfx.circle(cx + w * 0.25, cy - h * 0.35, w * 0.12);
   gfx.fill();
   gfx.stroke();
-  // 身体
-  gfx.circle(cx, cy + h * 0.15, w * 0.35);
+  // 内耳
+  gfx.fillColor = { r: 220, g: 170, b: 130, a: 255 };
+  gfx.circle(cx - w * 0.25, cy - h * 0.35, w * 0.06);
   gfx.fill();
-  gfx.stroke();
+  gfx.circle(cx + w * 0.25, cy - h * 0.35, w * 0.06);
+  gfx.fill();
+  // 眼睛
+  gfx.fillColor = { r: 30, g: 30, b: 30, a: 255 };
+  gfx.circle(cx - w * 0.1, cy - h * 0.2, w * 0.04);
+  gfx.fill();
+  gfx.circle(cx + w * 0.1, cy - h * 0.2, w * 0.04);
+  gfx.fill();
+  // 鼻子
+  gfx.fillColor = { r: 60, g: 40, b: 30, a: 255 };
+  gfx.circle(cx, cy - h * 0.12, w * 0.05);
+  gfx.fill();
 }
 
-/** 气球 */
+/** 气球 — 椭圆体 + 三角结 + 弯曲绳子 + 高光 */
 export function drawBalloon(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1525,22 +1699,32 @@ export function drawBalloon(
   color: ParticleColor,
   lineColor: ParticleColor,
 ): void {
-  gfx.fillColor = color;
-  gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 气球主体
-  gfx.circle(cx, cy - h * 0.2, w * 0.4);
-  gfx.fill();
-  gfx.stroke();
   // 绳子
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 1;
-  gfx.moveTo(cx, cy + h * 0.2);
-  gfx.lineTo(cx, cy + h * 0.5);
+  gfx.lineWidth = 1.5;
+  gfx.moveTo(cx, cy + h * 0.15);
+  gfx.lineTo(cx + w * 0.05, cy + h * 0.35);
+  gfx.lineTo(cx - w * 0.03, cy + h * 0.5);
   gfx.stroke();
+  // 气球主体
+  gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 3;
+  gfx.circle(cx, cy - h * 0.15, w * 0.38);
+  gfx.fill();
+  gfx.stroke();
+  // 结
+  gfx.fillColor = lineColor;
+  gfx.moveTo(cx - 4, cy + h * 0.15);
+  gfx.lineTo(cx + 4, cy + h * 0.15);
+  gfx.lineTo(cx, cy + h * 0.22);
+  gfx.close();
+  gfx.fill();
+  // 高光
+  cartoonHighlight(gfx, cx - w * 0.12, cy - h * 0.28, w * 0.1);
 }
 
-/** 花坛 */
+/** 花坛 — 填充边框 + 花朵 */
 export function drawFlowerBed(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1550,17 +1734,252 @@ export function drawFlowerBed(
 ): void {
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
-  gfx.lineWidth = 2;
-  // 花坛边框
-  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
+  gfx.lineWidth = 3;
+  gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 5);
   gfx.fill();
   gfx.stroke();
   // 花朵
-  gfx.fillColor = lineColor;
+  const flowerColors = [
+    { r: 255, g: 100, b: 120, a: 255 },
+    { r: 255, g: 200, b: 80, a: 255 },
+    { r: 200, g: 100, b: 255, a: 255 },
+    { r: 100, g: 200, b: 255, a: 255 },
+    { r: 255, g: 150, b: 100, a: 255 },
+  ];
   for (let i = 0; i < 5; i++) {
-    const x = cx - w * 0.4 + (w * 0.8 / 4) * i;
-    gfx.circle(x, cy, w * 0.05);
+    const x = cx - w * 0.38 + (w * 0.76 / 4) * i;
+    gfx.fillColor = flowerColors[i];
+    gfx.circle(x, cy - h * 0.1, w * 0.06);
     gfx.fill();
+    gfx.fillColor = { r: 255, g: 220, b: 60, a: 255 };
+    gfx.circle(x, cy - h * 0.1, w * 0.025);
+    gfx.fill();
+  }
+}
+
+// ============================================
+// 新增卡通装饰元素
+// ============================================
+
+/** 卡通猫咪 — 圆头 + 三角耳 + 眼睛 + 胡须 */
+export function drawCat(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  // 身体
+  gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 3;
+  gfx.circle(cx, cy + h * 0.1, w * 0.3);
+  gfx.fill();
+  gfx.stroke();
+  // 头
+  gfx.circle(cx, cy - h * 0.15, w * 0.25);
+  gfx.fill();
+  gfx.stroke();
+  // 三角耳
+  gfx.moveTo(cx - w * 0.22, cy - h * 0.3);
+  gfx.lineTo(cx - w * 0.12, cy - h * 0.42);
+  gfx.lineTo(cx - w * 0.04, cy - h * 0.28);
+  gfx.close();
+  gfx.fill();
+  gfx.stroke();
+  gfx.moveTo(cx + w * 0.04, cy - h * 0.28);
+  gfx.lineTo(cx + w * 0.12, cy - h * 0.42);
+  gfx.lineTo(cx + w * 0.22, cy - h * 0.3);
+  gfx.close();
+  gfx.fill();
+  gfx.stroke();
+  // 眼睛
+  gfx.fillColor = { r: 40, g: 180, b: 80, a: 255 };
+  gfx.circle(cx - w * 0.08, cy - h * 0.17, w * 0.05);
+  gfx.fill();
+  gfx.circle(cx + w * 0.08, cy - h * 0.17, w * 0.05);
+  gfx.fill();
+  // 瞳孔
+  gfx.fillColor = { r: 20, g: 20, b: 20, a: 255 };
+  gfx.circle(cx - w * 0.08, cy - h * 0.17, w * 0.025);
+  gfx.fill();
+  gfx.circle(cx + w * 0.08, cy - h * 0.17, w * 0.025);
+  gfx.fill();
+  // 鼻子
+  gfx.fillColor = { r: 255, g: 150, b: 150, a: 255 };
+  gfx.circle(cx, cy - h * 0.1, w * 0.03);
+  gfx.fill();
+  // 胡须
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 1;
+  gfx.moveTo(cx - w * 0.25, cy - h * 0.12);
+  gfx.lineTo(cx - w * 0.1, cy - h * 0.1);
+  gfx.stroke();
+  gfx.moveTo(cx + w * 0.1, cy - h * 0.1);
+  gfx.lineTo(cx + w * 0.25, cy - h * 0.12);
+  gfx.stroke();
+}
+
+/** 小黄鸭 — 圆身 + 扁嘴 + 眼睛 */
+export function drawRubberDuck(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  const yellow = { r: 255, g: 220, b: 50, a: 255 };
+  // 身体
+  gfx.fillColor = yellow;
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 3;
+  gfx.circle(cx, cy + h * 0.05, w * 0.35);
+  gfx.fill();
+  gfx.stroke();
+  // 头
+  gfx.circle(cx + w * 0.05, cy - h * 0.22, w * 0.2);
+  gfx.fill();
+  gfx.stroke();
+  // 扁嘴
+  gfx.fillColor = { r: 255, g: 160, b: 40, a: 255 };
+  gfx.roundRect(cx + w * 0.18, cy - h * 0.22, w * 0.18, h * 0.08, 3);
+  gfx.fill();
+  gfx.stroke();
+  // 眼睛
+  gfx.fillColor = { r: 20, g: 20, b: 20, a: 255 };
+  gfx.circle(cx + w * 0.08, cy - h * 0.27, w * 0.035);
+  gfx.fill();
+}
+
+/** 向日葵 — 花瓣 + 花心 + 茎 */
+export function drawSunflower(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  // 茎
+  gfx.strokeColor = { r: 60, g: 140, b: 40, a: 255 };
+  gfx.lineWidth = 3;
+  gfx.moveTo(cx, cy + h * 0.1);
+  gfx.lineTo(cx, cy + h * 0.5);
+  gfx.stroke();
+  // 叶片
+  gfx.fillColor = { r: 80, g: 160, b: 50, a: 255 };
+  gfx.circle(cx - w * 0.15, cy + h * 0.35, w * 0.1);
+  gfx.fill();
+  gfx.circle(cx + w * 0.15, cy + h * 0.25, w * 0.1);
+  gfx.fill();
+  // 花瓣
+  gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  for (let i = 0; i < 10; i++) {
+    const angle = (i * Math.PI * 2) / 10;
+    const px = cx + Math.cos(angle) * w * 0.25;
+    const py = cy - h * 0.05 + Math.sin(angle) * w * 0.25;
+    gfx.circle(px, py, w * 0.1);
+    gfx.fill();
+    gfx.stroke();
+  }
+  // 花心
+  gfx.fillColor = { r: 100, g: 60, b: 20, a: 255 };
+  gfx.circle(cx, cy - h * 0.05, w * 0.15);
+  gfx.fill();
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  gfx.stroke();
+}
+
+/** 云朵 — 多圆组合 */
+export function drawCloud(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  gfx.circle(cx - w * 0.2, cy, w * 0.2);
+  gfx.fill();
+  gfx.stroke();
+  gfx.circle(cx + w * 0.1, cy - h * 0.05, w * 0.25);
+  gfx.fill();
+  gfx.stroke();
+  gfx.circle(cx + w * 0.25, cy + h * 0.05, w * 0.15);
+  gfx.fill();
+  gfx.stroke();
+  // 填充中间缝隙
+  gfx.fillColor = color;
+  gfx.circle(cx, cy + h * 0.05, w * 0.2);
+  gfx.fill();
+}
+
+/** 蝴蝶 — 翅膀 + 身体 */
+export function drawButterfly(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  // 翅膀
+  gfx.fillColor = color;
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 2;
+  gfx.circle(cx - w * 0.2, cy - h * 0.1, w * 0.2);
+  gfx.fill();
+  gfx.stroke();
+  gfx.circle(cx + w * 0.2, cy - h * 0.1, w * 0.2);
+  gfx.fill();
+  gfx.stroke();
+  gfx.circle(cx - w * 0.15, cy + h * 0.1, w * 0.15);
+  gfx.fill();
+  gfx.stroke();
+  gfx.circle(cx + w * 0.15, cy + h * 0.1, w * 0.15);
+  gfx.fill();
+  gfx.stroke();
+  // 身体
+  gfx.fillColor = lineColor;
+  gfx.roundRect(cx - w * 0.03, cy - h * 0.15, w * 0.06, h * 0.3, 2);
+  gfx.fill();
+  // 触角
+  gfx.strokeColor = lineColor;
+  gfx.lineWidth = 1.5;
+  gfx.moveTo(cx, cy - h * 0.15);
+  gfx.lineTo(cx - w * 0.1, cy - h * 0.3);
+  gfx.stroke();
+  gfx.moveTo(cx, cy - h * 0.15);
+  gfx.lineTo(cx + w * 0.1, cy - h * 0.3);
+  gfx.stroke();
+}
+
+/** 彩虹弧 — 多层弧线 */
+export function drawRainbow(
+  gfx: ParticleGraphics,
+  cx: number, cy: number,
+  w: number, h: number,
+  color: ParticleColor,
+  lineColor: ParticleColor,
+): void {
+  const colors = [
+    { r: 255, g: 80, b: 80, a: 200 },
+    { r: 255, g: 160, b: 50, a: 200 },
+    { r: 255, g: 220, b: 50, a: 200 },
+    { r: 80, g: 200, b: 80, a: 200 },
+    { r: 80, g: 150, b: 255, a: 200 },
+    { r: 160, g: 80, b: 200, a: 200 },
+  ];
+  for (let i = 0; i < colors.length; i++) {
+    gfx.strokeColor = colors[i];
+    gfx.lineWidth = 3;
+    const r = w * 0.4 - i * w * 0.05;
+    gfx.moveTo(cx - r, cy);
+    gfx.arc(cx, cy, r, Math.PI, 0, false);
+    gfx.stroke();
   }
 }
 
@@ -1568,10 +1987,7 @@ export function drawFlowerBed(
 // 区域图案绘制函数（Zone Pattern Drawers）
 // ============================================
 
-/**
- * 锁图案 - 用于 preserve 区域
- * 简约线条风格：锁身 + 锁环
- */
+/** 锁图案 */
 export function drawLock(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1581,29 +1997,20 @@ export function drawLock(
 ): void {
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 2;
-  
-  // 锁身（圆角矩形）
   const lockW = w * 0.5;
   const lockH = h * 0.6;
   gfx.roundRect(cx - lockW / 2, cy - lockH / 2 + h * 0.1, lockW, lockH, 4);
   gfx.stroke();
-  
-  // 锁环（半圆形）
   const radius = w * 0.2;
   gfx.moveTo(cx - radius, cy - lockH / 2 + h * 0.1);
   gfx.arc(cx, cy - lockH / 2 + h * 0.1, radius, Math.PI, 0, false);
   gfx.stroke();
-  
-  // 锁孔（小圆圈）
   gfx.fillColor = color;
   gfx.circle(cx, cy + h * 0.05, w * 0.05);
   gfx.fill();
 }
 
-/**
- * 摄像头图案 - 用于 phone 关卡的 preserve 区域
- * 简约线条风格：镜头 + 机身
- */
+/** 摄像头图案 */
 export function drawCamera(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1613,31 +2020,22 @@ export function drawCamera(
 ): void {
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 2;
-  
-  // 摄像头机身（圆角矩形）
   const camW = w * 0.7;
   const camH = h * 0.5;
   gfx.roundRect(cx - camW / 2, cy - camH / 2, camW, camH, 6);
   gfx.stroke();
-  
-  // 镜头（圆圈）
   gfx.fillColor = color;
   gfx.circle(cx, cy, w * 0.15);
   gfx.fill();
   gfx.strokeColor = lineColor;
   gfx.circle(cx, cy, w * 0.15);
   gfx.stroke();
-  
-  // 闪光灯（小矩形）
   gfx.fillColor = color;
   gfx.roundRect(cx + w * 0.2, cy - h * 0.15, w * 0.1, h * 0.1, 2);
   gfx.fill();
 }
 
-/**
- * 水龙头图案 - 用于 bathroom 关卡的 preserve 区域
- * 简约线条风格：龙头 + 水流
- */
+/** 水龙头图案 */
 export function drawFaucet(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1647,30 +2045,20 @@ export function drawFaucet(
 ): void {
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 2;
-  
-  // 龙头主体（L 形）
   gfx.moveTo(cx, cy - h * 0.4);
   gfx.lineTo(cx, cy - h * 0.1);
   gfx.lineTo(cx + w * 0.3, cy - h * 0.1);
   gfx.stroke();
-  
-  // 出水口（小圆圈）
   gfx.fillColor = color;
   gfx.circle(cx + w * 0.3, cy - h * 0.1, w * 0.05);
   gfx.fill();
-  
-  // 水滴（简化）
-  gfx.fillColor = color;
   gfx.circle(cx + w * 0.3, cy + h * 0.1, w * 0.03);
   gfx.fill();
   gfx.circle(cx + w * 0.3, cy + h * 0.2, w * 0.04);
   gfx.fill();
 }
 
-/**
- * 雕花图案 - 用于 furniture 关卡的 forbidden 区域
- * 简约线条风格：对称花纹
- */
+/** 雕花图案 */
 export function drawCarving(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1680,32 +2068,19 @@ export function drawCarving(
 ): void {
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 1.5;
-  
-  // 中心圆
   gfx.circle(cx, cy, w * 0.15);
   gfx.stroke();
-  
-  // 四瓣花纹
   for (let i = 0; i < 4; i++) {
     const angle = (i * Math.PI) / 2;
-    const px = cx + Math.cos(angle) * w * 0.25;
-    const py = cy + Math.sin(angle) * w * 0.25;
-    
-    // 花瓣（小圆圈）
-    gfx.circle(px, py, w * 0.08);
+    gfx.circle(cx + Math.cos(angle) * w * 0.25, cy + Math.sin(angle) * w * 0.25, w * 0.08);
     gfx.stroke();
   }
-  
-  // 外框（方形）
   gfx.lineWidth = 1;
   gfx.roundRect(cx - w * 0.4, cy - h * 0.4, w * 0.8, h * 0.8, 2);
   gfx.stroke();
 }
 
-/**
- * 扬声器图案 - 用于 sensitive 区域
- * 简约线条风格：喇叭形状 + 声波
- */
+/** 扬声器图案 */
 export function drawSpeaker(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1716,8 +2091,6 @@ export function drawSpeaker(
   gfx.fillColor = color;
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 2;
-  
-  // 喇叭主体（梯形）
   const topW = w * 0.3;
   const botW = w * 0.6;
   const speakerH = h * 0.6;
@@ -1728,8 +2101,6 @@ export function drawSpeaker(
   gfx.close();
   gfx.fill();
   gfx.stroke();
-  
-  // 声波（同心弧）
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 1;
   for (let i = 1; i <= 3; i++) {
@@ -1740,10 +2111,7 @@ export function drawSpeaker(
   }
 }
 
-/**
- * 把手图案 - 用于 furniture 关卡的 preserve 区域
- * 简约线条风格：门把手形状
- */
+/** 把手图案 */
 export function drawHandle(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1753,8 +2121,6 @@ export function drawHandle(
 ): void {
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 2;
-  
-  // 把手主体（U 形）
   const handleW = w * 0.4;
   const handleH = h * 0.3;
   gfx.moveTo(cx - handleW / 2, cy + handleH / 2);
@@ -1762,17 +2128,12 @@ export function drawHandle(
   gfx.arc(cx, cy - handleH / 4, handleW / 2, Math.PI, 0, false);
   gfx.lineTo(cx + handleW / 2, cy + handleH / 2);
   gfx.stroke();
-  
-  // 底座（小矩形）
   gfx.fillColor = color;
   gfx.roundRect(cx - w * 0.15, cy + handleH / 2, w * 0.3, h * 0.1, 2);
   gfx.fill();
 }
 
-/**
- * 传感器图案 - 用于 phone 关卡的 sensitive 区域
- * 简约线条风格：感应区 + 波纹
- */
+/** 传感器图案 */
 export function drawSensor(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1782,16 +2143,12 @@ export function drawSensor(
 ): void {
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 1.5;
-  
-  // 传感器主体（菱形）
   gfx.moveTo(cx, cy - h * 0.3);
   gfx.lineTo(cx + w * 0.2, cy);
   gfx.lineTo(cx, cy + h * 0.3);
   gfx.lineTo(cx - w * 0.2, cy);
   gfx.close();
   gfx.stroke();
-  
-  // 感应波纹（同心菱形）
   gfx.lineWidth = 1;
   for (let i = 1; i <= 2; i++) {
     const offset = i * w * 0.1;
@@ -1804,10 +2161,7 @@ export function drawSensor(
   }
 }
 
-/**
- * 窗户图案 - 用于 preserve 区域
- * 简约线条风格：窗框 + 十字
- */
+/** 窗户图案 */
 export function drawWindowPattern(
   gfx: ParticleGraphics,
   cx: number, cy: number,
@@ -1817,21 +2171,14 @@ export function drawWindowPattern(
 ): void {
   gfx.strokeColor = lineColor;
   gfx.lineWidth = 2;
-  
-  // 窗框（矩形）
   gfx.roundRect(cx - w / 2, cy - h / 2, w, h, 4);
   gfx.stroke();
-  
-  // 十字分隔
   gfx.moveTo(cx, cy - h / 2);
   gfx.lineTo(cx, cy + h / 2);
   gfx.stroke();
-  
   gfx.moveTo(cx - w / 2, cy);
   gfx.lineTo(cx + w / 2, cy);
   gfx.stroke();
-  
-  // 窗台（底部线条）
   gfx.lineWidth = 3;
   gfx.moveTo(cx - w / 2 - w * 0.05, cy + h / 2);
   gfx.lineTo(cx + w / 2 + w * 0.05, cy + h / 2);

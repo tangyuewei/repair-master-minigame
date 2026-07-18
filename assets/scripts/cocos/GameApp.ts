@@ -54,12 +54,22 @@ const THEME_LABELS: Record<string, string> = {
 };
 
 const THEME_COLORS: Record<string, Color> = {
-  wall:      new Color(180, 165, 140),
-  sticker:   new Color(200, 180, 150),
-  hole:      new Color(160, 150, 135),
-  floor:     new Color(140, 110, 75),
-  furniture: new Color(130, 90, 55),
-  phone:     new Color(200, 210, 225),
+  wall:      new Color(210, 190, 155),
+  sticker:   new Color(180, 205, 218),
+  hole:      new Color(200, 192, 180),
+  floor:     new Color(175, 140, 75),
+  furniture: new Color(170, 145, 110),
+  phone:     new Color(85, 120, 155),
+};
+
+/** 卡片主题渐变色（上深下浅，整体偏深以保证白色文字可读） */
+const THEME_CARD_GRADIENTS: Record<string, [Color, Color]> = {
+  wall:      [new Color(210, 185, 140), new Color(175, 150, 108)],
+  sticker:   [new Color(170, 198, 215), new Color(135, 165, 190)],
+  hole:      [new Color(200, 192, 178), new Color(165, 155, 140)],
+  floor:     [new Color(185, 148, 78), new Color(148, 112, 55)],
+  furniture: [new Color(178, 148, 108), new Color(140, 112, 75)],
+  phone:     [new Color(88, 128, 168), new Color(55, 85, 125)],
 };
 
 const TOOL_ICONS: Record<RepairToolType, string> = {
@@ -267,7 +277,7 @@ export class GameApp extends Component {
     this.loadingView.active = true;
 
     const bg = this.createGraphics(this.loadingView, 'Bg');
-    bg.fillColor = new Color(245, 240, 232);
+    bg.fillColor = new Color(222, 215, 202);
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
@@ -464,7 +474,7 @@ export class GameApp extends Component {
     const totalPages = Math.ceil(visibleLevels.length / LEVELS_PER_PAGE);
 
     const bg = this.createGraphics(this.menuView, 'Bg');
-    bg.fillColor = new Color(245, 240, 232);
+    bg.fillColor = new Color(222, 215, 202);
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
@@ -499,10 +509,10 @@ export class GameApp extends Component {
     this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
 
     // 星数 + 代币显示
-    const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 36, new Color(245, 158, 11));
+    const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 36, new Color(195, 135, 10));
     starsLabel.node.setPosition(-100, DESIGN_HEIGHT / 2 - 190, 0);
 
-    const coinsLabel = this.createLabel(this.menuView, 'Coins', `💰 ${progress.coins}`, 32, new Color(255, 200, 50));
+    const coinsLabel = this.createLabel(this.menuView, 'Coins', `💰 ${progress.coins}`, 32, new Color(190, 155, 35));
     coinsLabel.node.setPosition(100, DESIGN_HEIGHT / 2 - 190, 0);
 
     // === 模式入口按钮 ===
@@ -641,46 +651,110 @@ export class GameApp extends Component {
     ut.setContentSize(cardW, cardH);
 
     const gfx = card.addComponent(Graphics);
-    if (unlocked) {
-      gfx.fillColor = THEME_COLORS[level.theme] ?? new Color(200, 200, 200);
-    } else {
-      gfx.fillColor = new Color(180, 180, 180);
-    }
-    gfx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 16);
-    gfx.fill();
-
-    gfx.strokeColor = new Color(255, 255, 255, 80);
-    gfx.lineWidth = 3;
-    gfx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 16);
-    gfx.stroke();
-
+    const halfW = cardW / 2;
     const halfH = cardH / 2;
 
-    // 关卡编号 — 大字居中
-    const levelNum = this.createLabel(card, 'Num', `${index + 1}`, 60, new Color(255, 255, 255));
-    levelNum.node.setPosition(0, 20, 0);
+    if (unlocked) {
+      // 渐变色背景（用 6 条色带模拟）
+      const grads = THEME_CARD_GRADIENTS[level.theme];
+      const topCol = grads ? grads[0] : new Color(220, 220, 220);
+      const botCol = grads ? grads[1] : new Color(180, 180, 180);
+      const bandCount = 6;
+      const bandH = cardH / bandCount;
+      for (let i = 0; i < bandCount; i++) {
+        const t = i / (bandCount - 1);
+        const r = Math.round(topCol.r + (botCol.r - topCol.r) * t);
+        const g = Math.round(topCol.g + (botCol.g - topCol.g) * t);
+        const b = Math.round(topCol.b + (botCol.b - topCol.b) * t);
+        gfx.fillColor = new Color(r, g, b, 255);
+        const y = halfH - (i + 1) * bandH;
+        gfx.rect(-halfW, y, cardW, bandH + 1);
+        gfx.fill();
+      }
 
-    // 场景名称 — 编号下方
-    const themeLabel = this.createLabel(card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 28, new Color(255, 255, 255));
-    themeLabel.node.setPosition(0, -halfH + 40, 0);
+      // 主题小图标（上半区居中）
+      this.drawThemeIcon(gfx, level.theme, 0, 30, cardW * 0.3);
 
-    // 星星显示
-    const starsStr = unlocked ? '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars) : '☆☆☆☆☆';
-    const starsLabel = this.createLabel(card, 'Stars', starsStr, 30, new Color(255, 220, 100));
-    starsLabel.node.setPosition(0, -halfH + 75, 0);
+      // 角落装饰
+      gfx.fillColor = new Color(255, 255, 255, 35);
+      gfx.circle(-halfW + 18, halfH - 18, 10);
+      gfx.fill();
+      gfx.circle(halfW - 18, halfH - 18, 8);
+      gfx.fill();
 
-    if (unlocked && bestStars === 0) {
-      const playLabel = this.createLabel(card, 'Play', '点击开始', 28, new Color(255, 255, 255));
-      playLabel.node.setPosition(0, halfH - 35, 0);
-    } else if (!unlocked) {
+      // 底部文字区域暗色遮罩（提升白色文字可读性）
+      gfx.fillColor = new Color(0, 0, 0, 50);
+      gfx.roundRect(-halfW, -halfH, cardW, cardH * 0.45, 16);
+      gfx.fill();
+      // 上半部分遮罩（让数字更突出）
+      gfx.fillColor = new Color(0, 0, 0, 25);
+      gfx.roundRect(-halfW, -halfH + cardH * 0.45, cardW, cardH * 0.35, 0);
+      gfx.fill();
+    } else {
+      // 未解锁：灰色背景 + 暗色遮罩
+      gfx.fillColor = new Color(140, 140, 140);
+      gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
+      gfx.fill();
+      gfx.fillColor = new Color(0, 0, 0, 40);
+      gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
+      gfx.fill();
+    }
+
+    // 卡片圆角边框
+    gfx.strokeColor = new Color(255, 255, 255, 100);
+    gfx.lineWidth = 3;
+    gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
+    gfx.stroke();
+
+    // 已通关卡片：金色边框 + 闪光星
+    if (unlocked && bestStars >= 3) {
+      gfx.strokeColor = new Color(255, 215, 0, 180);
+      gfx.lineWidth = 4;
+      gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
+      gfx.stroke();
+      // 闪光星
+      gfx.fillColor = new Color(255, 215, 0, 150);
+      gfx.circle(halfW - 22, halfH - 22, 8);
+      gfx.fill();
+      gfx.fillColor = new Color(255, 255, 255, 200);
+      gfx.circle(halfW - 22, halfH - 22, 4);
+      gfx.fill();
+    }
+
+    if (!unlocked) {
+      // 未解锁卡片：锁图标居中偏上，数字在下方，"未解锁"文字在底部
       const lockLabel = this.createLabel(card, 'Lock', '🔒', 44, new Color(255, 255, 255));
-      lockLabel.node.setPosition(0, -20, 0);
-      const reqLabel = this.createLabel(card, 'Req', '未解锁', 26, new Color(255, 255, 255));
-      reqLabel.node.setPosition(0, halfH - 35, 0);
+      lockLabel.node.setPosition(0, 20, 0);
+
+      const levelNum = this.createLabel(card, 'Num', `${index + 1}`, 36, new Color(200, 200, 200));
+      levelNum.node.setPosition(0, -30, 0);
+
+      const reqLabel = this.createLabel(card, 'Req', '未解锁', 22, new Color(200, 200, 200));
+      reqLabel.node.setPosition(0, -halfH + 30, 0);
+
       // 点击显示解锁详情
       card.on(Node.EventType.TOUCH_END, () => {
         this.showLockInfoPopup(level);
       });
+    } else {
+      // 已解锁卡片：正常布局
+      // 关卡编号 — 大字居中
+      const levelNum = this.createLabel(card, 'Num', `${index + 1}`, 52, new Color(255, 255, 255));
+      levelNum.node.setPosition(0, -10, 0);
+
+      // 场景名称 — 编号下方
+      const themeLabel = this.createLabel(card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 26, new Color(255, 255, 255));
+      themeLabel.node.setPosition(0, -halfH + 38, 0);
+
+      // 星星显示
+      const starsStr = '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars);
+      const starsLabel = this.createLabel(card, 'Stars', starsStr, 28, new Color(255, 220, 100));
+      starsLabel.node.setPosition(0, -halfH + 68, 0);
+
+      if (bestStars === 0) {
+        const playLabel = this.createLabel(card, 'Play', '点击开始', 26, new Color(255, 255, 255));
+        playLabel.node.setPosition(0, halfH - 32, 0);
+      }
     }
 
     // 新机制提示
@@ -690,6 +764,95 @@ export class GameApp extends Component {
     }
 
     return card;
+  }
+
+  /**
+   * 在卡片上绘制主题小图标（纯 Graphics API）
+   */
+  private drawThemeIcon(gfx: Graphics, theme: string, cx: number, cy: number, size: number): void {
+    const s = size * 0.5;
+    gfx.fillColor = new Color(255, 255, 255, 80);
+    gfx.strokeColor = new Color(255, 255, 255, 120);
+    gfx.lineWidth = 2;
+
+    switch (theme) {
+      case 'wall': {
+        // 小刷子图标
+        gfx.roundRect(cx - s * 0.3, cy - s * 0.6, s * 0.6, s * 0.8, 4);
+        gfx.fill();
+        gfx.stroke();
+        gfx.roundRect(cx - s * 0.15, cy + s * 0.2, s * 0.3, s * 0.5, 2);
+        gfx.fill();
+        gfx.stroke();
+        break;
+      }
+      case 'sticker': {
+        // 星星图标
+        const spikes = 5;
+        const outerR = s * 0.5;
+        const innerR = s * 0.22;
+        gfx.moveTo(cx, cy + outerR);
+        for (let i = 0; i < spikes; i++) {
+          const aOuter = (i * 2 * Math.PI) / spikes - Math.PI / 2;
+          const aInner = ((i + 0.5) * 2 * Math.PI) / spikes - Math.PI / 2;
+          gfx.lineTo(cx + Math.cos(aOuter) * outerR, cy + Math.sin(aOuter) * outerR);
+          gfx.lineTo(cx + Math.cos(aInner) * innerR, cy + Math.sin(aInner) * innerR);
+        }
+        gfx.close();
+        gfx.fill();
+        gfx.stroke();
+        break;
+      }
+      case 'hole': {
+        // 裂缝图标
+        gfx.strokeColor = new Color(255, 255, 255, 100);
+        gfx.lineWidth = 3;
+        gfx.moveTo(cx - s * 0.3, cy - s * 0.5);
+        gfx.lineTo(cx - s * 0.1, cy - s * 0.1);
+        gfx.lineTo(cx + s * 0.15, cy + s * 0.1);
+        gfx.lineTo(cx + s * 0.05, cy + s * 0.5);
+        gfx.stroke();
+        gfx.moveTo(cx - s * 0.1, cy - s * 0.1);
+        gfx.lineTo(cx + s * 0.3, cy - s * 0.2);
+        gfx.stroke();
+        break;
+      }
+      case 'floor': {
+        // 木板图标
+        for (let i = 0; i < 3; i++) {
+          const y = cy - s * 0.35 + i * s * 0.35;
+          gfx.roundRect(cx - s * 0.5, y, s, s * 0.28, 3);
+          gfx.fill();
+          gfx.stroke();
+        }
+        break;
+      }
+      case 'furniture': {
+        // 椅子/沙发图标
+        gfx.roundRect(cx - s * 0.45, cy - s * 0.15, s * 0.9, s * 0.4, 6);
+        gfx.fill();
+        gfx.stroke();
+        gfx.roundRect(cx - s * 0.45, cy - s * 0.45, s * 0.9, s * 0.3, 6);
+        gfx.fill();
+        gfx.stroke();
+        break;
+      }
+      case 'phone': {
+        // 手机图标
+        gfx.roundRect(cx - s * 0.25, cy - s * 0.5, s * 0.5, s, 6);
+        gfx.fill();
+        gfx.stroke();
+        // 屏幕
+        gfx.fillColor = new Color(255, 255, 255, 40);
+        gfx.roundRect(cx - s * 0.18, cy - s * 0.35, s * 0.36, s * 0.6, 3);
+        gfx.fill();
+        // Home 键
+        gfx.fillColor = new Color(255, 255, 255, 80);
+        gfx.circle(cx, cy + s * 0.38, s * 0.06);
+        gfx.fill();
+        break;
+      }
+    }
   }
 
   /** 隐藏关卡卡片 —— 带迷雾、闪烁特效 */
@@ -2912,7 +3075,7 @@ export class GameApp extends Component {
     const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
 
     const bg = this.createGraphics(this.collectionView, 'Bg');
-    bg.fillColor = new Color(245, 240, 232);
+    bg.fillColor = new Color(222, 215, 202);
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
@@ -3251,7 +3414,7 @@ export class GameApp extends Component {
     const settings = this.context.getSettings();
 
     const bg = this.createGraphics(this.settingsView, 'Bg');
-    bg.fillColor = new Color(245, 240, 232);
+    bg.fillColor = new Color(222, 215, 202);
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
@@ -3465,7 +3628,7 @@ export class GameApp extends Component {
     node.setPosition(x, y, 0);
 
     const gfx = node.addComponent(Graphics);
-    gfx.fillColor = new Color(255, 255, 255, 40);
+    gfx.fillColor = new Color(255, 255, 255, 90);
     gfx.roundRect(-40, -40, 80, 80, 40);
     gfx.fill();
 
@@ -3490,7 +3653,7 @@ export class GameApp extends Component {
     node.setPosition(x, y, 0);
 
     const gfx = node.addComponent(Graphics);
-    gfx.fillColor = new Color(255, 215, 0, 60); // 暖金色高亮，区别于普通图标
+    gfx.fillColor = new Color(235, 195, 50, 130); // 暖金色高亮，区别于普通图标
     gfx.roundRect(-40, -40, 80, 80, 40);
     gfx.fill();
 
