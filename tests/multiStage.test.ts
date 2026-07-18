@@ -260,11 +260,11 @@ test('existing LevelRunner tests still pass with the updated class', () => {
   });
   runner.start();
 
-  for (let index = 0; index < 100; index += 1) {
+  for (let index = 0; index < 144; index += 1) {
     runner.recordStroke({
       toolType: 'scraper',
       timestamp: now,
-      points: [{ x: (index % 10) / 10 + 0.05, y: Math.floor(index / 10) / 10 + 0.05 }],
+      points: [{ x: (index % 12 + 0.5) / 12, y: (Math.floor(index / 12) + 0.5) / 12 }],
     });
   }
   const mistake = runner.recordStroke({ toolType: 'roller', timestamp: now, points: [{ x: 0.5, y: 0.5 }] });
@@ -272,7 +272,7 @@ test('existing LevelRunner tests still pass with the updated class', () => {
   const result = runner.finish();
 
   assert.equal(mistake.mistake, true);
-  assert.ok(result.coverage >= level.targetCoverage);
+  assert.ok(result.coverage >= level.targetCoverage, `coverage ${result.coverage} should >= ${level.targetCoverage}`);
   assert.equal(result.completed, true);
   assert.ok(result.longestCombo >= 8);
 });

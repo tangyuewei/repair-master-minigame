@@ -37,6 +37,10 @@ export class ScratchCoverage {
     return this.coveredCells / this.cells.length;
   }
 
+  get totalCells(): number {
+    return this.cells.length;
+  }
+
   get covered(): number {
     return this.coveredCells;
   }

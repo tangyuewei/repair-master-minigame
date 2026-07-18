@@ -860,7 +860,7 @@ export class ScratchBoard extends Component {
         this.saveUndoSnapshot(affectedCells);
         this.eraseCells(affectedCells);
       }
-      this.callbacks?.onCoverageUpdate(result.coverage);
+      this.callbacks?.onCoverageUpdate(this.coverage.coverageRatio);
       this.callbacks?.onToolUse(this.currentTool.type, true);
       return;
     }
@@ -930,10 +930,10 @@ export class ScratchBoard extends Component {
     // 注意：刮到已清理区域（changedCells === 0）不重置连击
     // 这是正常操作，不是错误 — 只有 mistakes 才会重置连击
 
-    this.callbacks?.onCoverageUpdate(result.coverage);
+    this.callbacks?.onCoverageUpdate(this.coverage.coverageRatio);
 
     // 更新亮度（覆盖率阈值：30%/70%）
-    this.checkBrightnessUpdate(result.coverage);
+    this.checkBrightnessUpdate(this.coverage.coverageRatio);
   }
 
   /**
@@ -941,8 +941,8 @@ export class ScratchBoard extends Component {
    */
   private collectAffectedCells(nx: number, ny: number, radius: number): ReadonlySet<number> {
     const centerGX = nx * VISUAL_GRID;
-    // 翻转 Y 轴：Cocos ny=0 是底部，网格索引 0 是顶部
-    const centerGY = (1 - ny) * VISUAL_GRID;
+    // 视觉网格 Y 轴与触摸坐标一致：ny=0 是底部 → gy=0 是底部，ny=1 是顶部 → gy=VISUAL_GRID
+    const centerGY = ny * VISUAL_GRID;
     const radiusG = Math.max(1, Math.ceil(radius * VISUAL_GRID));
 
     const minGX = Math.max(0, Math.floor(centerGX - radiusG));

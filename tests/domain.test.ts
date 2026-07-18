@@ -22,7 +22,7 @@ test('level configuration ships 21 levels (including secret level 21) with requi
     assert.ok(level.maskAsset.includes(level.id));
     assert.ok(level.afterAsset.includes(level.id));
     assert.ok(level.shareCardAsset.includes(level.id));
-    assert.ok(level.targetCoverage >= 0.60 && level.targetCoverage <= 0.90);
+    assert.equal(level.targetCoverage, 1.0);
     // 每个关卡都有独特的场景化名称
     assert.ok(level.scenarioName && level.scenarioName.length > 0, `关卡 ${level.id} 应有场景化名称`);
   }
@@ -30,7 +30,7 @@ test('level configuration ships 21 levels (including secret level 21) with requi
   // 第20关：极难关卡（多阶段 + 区域限制）
   const level20 = getLevelConfig('level.20');
   assert.equal(level20.chapter, 4);
-  assert.ok(level20.targetCoverage >= 0.85, '第20关是多阶段关卡，总体覆盖率要求高');
+  assert.equal(level20.targetCoverage, 1.0, '第20关目标覆盖率为100%');
   assert.ok(level20.allowedTools.length === 1, '第20关仅允许基础刮刀');
   assert.equal(level20.allowedTools[0], 'scraper');
   assert.equal(level20.maxMistakesForFiveStars, 0, '第20关零失误要求');
@@ -40,7 +40,7 @@ test('level configuration ships 21 levels (including secret level 21) with requi
   // 第21关：隐藏关卡（多阶段 + 复杂区域限制）
   const level21 = getLevelConfig('level.21');
   assert.equal(level21.chapter, 5, '第21关在隐藏章节');
-  assert.ok(level21.targetCoverage >= 0.88, '第21关是隐藏多阶段关卡');
+  assert.equal(level21.targetCoverage, 1.0, '第21关目标覆盖率为100%');
   assert.ok(level21.allowedTools.length === 1, '第21关仅允许基础刮刀');
   assert.equal(level21.allowedTools[0], 'scraper');
   assert.equal(level21.maxMistakesForFiveStars, 0, '第21关零失误要求');
@@ -71,7 +71,7 @@ test('scoreLevel awards five stars for fast clean repairs and fails under target
   });
   const perfect = scoreLevel({
     level,
-    coverage: 0.99,
+    coverage: 1.0,
     elapsedSeconds: 20,
     mistakes: 0,
     longestCombo: 10,
@@ -108,7 +108,7 @@ test('scoreLevel awards different stars based on performance', () => {
 
   const good = scoreLevel({
     level,
-    coverage: 0.95,
+    coverage: 1.0,
     elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.7),
     mistakes: level.maxMistakesForFiveStars,
     longestCombo: 2, // combo < 3 (EASY_MULT minCombo) → 无法获得 5 星
@@ -118,7 +118,7 @@ test('scoreLevel awards different stars based on performance', () => {
 
   const excellent = scoreLevel({
     level,
-    coverage: 0.99,
+    coverage: 1.0,
     elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.5),
     mistakes: 0,
     longestCombo: 10,
@@ -139,11 +139,11 @@ test('LevelRunner tracks tool mistakes, combo and completion result', () => {
   });
   runner.start();
 
-  for (let index = 0; index < 100; index += 1) {
+  for (let index = 0; index < 144; index += 1) {
     runner.recordStroke({
       toolType: 'scraper',
       timestamp: now,
-      points: [{ x: (index % 10) / 10 + 0.05, y: Math.floor(index / 10) / 10 + 0.05 }],
+      points: [{ x: (index % 12 + 0.5) / 12, y: (Math.floor(index / 12) + 0.5) / 12 }],
     });
   }
   const mistake = runner.recordStroke({ toolType: 'roller', timestamp: now, points: [{ x: 0.5, y: 0.5 }] });
@@ -151,7 +151,7 @@ test('LevelRunner tracks tool mistakes, combo and completion result', () => {
   const result = runner.finish();
 
   assert.equal(mistake.mistake, true);
-  assert.ok(result.coverage >= level.targetCoverage);
+  assert.ok(result.coverage >= level.targetCoverage, `coverage ${result.coverage} should >= ${level.targetCoverage}`);
   assert.equal(result.completed, true);
   assert.ok(result.longestCombo >= 8);
 });
@@ -162,7 +162,7 @@ test('progress unlocks album entries, scenes and star-gated tools', () => {
   for (const level of levelConfigs.slice(0, 5)) {
     const result = scoreLevel({
       level,
-      coverage: 0.99,
+      coverage: 1.0,
       elapsedSeconds: 20,
       mistakes: 0,
       longestCombo: 10,
@@ -230,7 +230,7 @@ test('secret level 21 is only unlocked after completing level 20 with 5★', () 
     completedLevels: {
       'level.20': {
         levelId: 'level.20',
-        coverage: 0.96,
+        coverage: 1.0,
         elapsedSeconds: 70,
         mistakes: 0,
         longestCombo: 50,
@@ -255,7 +255,7 @@ test('level 20 extreme difficulty - multi-stage with zones', () => {
 
   const fiveStar = scoreLevel({
     level: level20,
-    coverage: 0.92,
+    coverage: 1.0,
     elapsedSeconds: 40,
     mistakes: 0,
     longestCombo: 50,
@@ -265,7 +265,7 @@ test('level 20 extreme difficulty - multi-stage with zones', () => {
 
   const withMistake = scoreLevel({
     level: level20,
-    coverage: 0.92,
+    coverage: 1.0,
     elapsedSeconds: 40,
     mistakes: 1,
     longestCombo: 50,
@@ -291,7 +291,7 @@ test('level 6 unlocks when Lv4 and Lv5 both have ≥3★', () => {
   for (const level of levelConfigs.slice(0, 5)) {
     const result = scoreLevel({
       level,
-      coverage: 0.99,
+      coverage: 1.0,
       elapsedSeconds: 20,
       mistakes: 0,
       longestCombo: 10,
@@ -309,7 +309,7 @@ test('level 11 requires total stars ≥25 and Lv8-Lv10 all ≥4★', () => {
   for (const level of levelConfigs.slice(0, 10)) {
     const result = scoreLevel({
       level,
-      coverage: 0.95,
+      coverage: 1.0,
       elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.7),
       mistakes: level.maxMistakesForFiveStars,
       longestCombo: 5,
@@ -327,7 +327,7 @@ test('level 16 requires total stars ≥40 and Lv11-Lv15 all ≥5★', () => {
   for (const level of levelConfigs.slice(0, 15)) {
     const result = scoreLevel({
       level,
-      coverage: 0.99,
+      coverage: 1.0,
       elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.5),
       mistakes: 0,
       longestCombo: 10,
@@ -344,7 +344,7 @@ test('level 20 requires Lv1-Lv18 all ≥5★', () => {
   for (const level of levelConfigs.slice(0, 19)) {
     const result = scoreLevel({
       level,
-      coverage: 0.99,
+      coverage: 1.0,
       elapsedSeconds: Math.floor(level.timeLimitSeconds * 0.5),
       mistakes: 0,
       longestCombo: 10,
@@ -362,7 +362,7 @@ test('unlocked levels never lock back even if stars drop', () => {
   for (const level of levelConfigs.slice(0, 5)) {
     const result = scoreLevel({
       level,
-      coverage: 0.99,
+      coverage: 1.0,
       elapsedSeconds: 20,
       mistakes: 0,
       longestCombo: 10,

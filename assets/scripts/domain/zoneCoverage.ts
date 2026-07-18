@@ -127,6 +127,8 @@ export class ZoneScratchCoverage {
   private readonly zones: readonly ScratchZone[];
   /** 是否有明确的 target zone 定义 */
   private readonly hasExplicitTarget: boolean;
+  /** 不可擦除的格子数（forbidden + preserve zone 占据的格子） */
+  private readonly nonErasableCells: number;
 
   constructor(options: {
     readonly widthCells: number;
@@ -140,10 +142,38 @@ export class ZoneScratchCoverage {
     });
     this.zoneChecker = new ZoneChecker(this.zones);
     this.hasExplicitTarget = this.zones.some((z) => z.type === 'target');
+
+    // 预计算不可擦除格子数（forbidden 和 preserve zone 占据的格子）
+    this.nonErasableCells = this.computeNonErasableCells(options.widthCells, options.heightCells);
+  }
+
+  /** 遍历网格，统计 forbidden/preserve zone 占据的格子数 */
+  private computeNonErasableCells(widthCells: number, heightCells: number): number {
+    if (this.zones.length === 0) return 0;
+    let count = 0;
+    for (let gy = 0; gy < heightCells; gy++) {
+      for (let gx = 0; gx < widthCells; gx++) {
+        // 格子中心归一化坐标
+        const nx = (gx + 0.5) / widthCells;
+        const ny = (gy + 0.5) / heightCells;
+        const check = this.zoneChecker.checkPoint(nx, ny);
+        if (check.isForbidden || check.isPreserve) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
+  /** 可擦除的总格子数 */
+  private get erasableCells(): number {
+    return this.coverage.totalCells - this.nonErasableCells;
   }
 
   get coverageRatio(): number {
-    return this.coverage.coverage;
+    const erasable = this.erasableCells;
+    if (erasable <= 0) return 1;
+    return this.coverage.covered / erasable;
   }
 
   get covered(): number {

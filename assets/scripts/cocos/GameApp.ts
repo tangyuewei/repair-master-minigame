@@ -150,6 +150,7 @@ export class GameApp extends Component {
   private comboLabel: Label | null = null;
   private toolButtons: Node[] = [];
   private toolbarBtnSize = 120; // 工具按钮大小（与 buildToolbar 同步）
+  private menuPopup: Node | null = null; // 当前打开的菜单弹框（防止重复点击）
 
   // ---- 特效系统 ----
   private comboEffects: ComboEffects | null = null;
@@ -500,13 +501,13 @@ export class GameApp extends Component {
     subtitleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 120, 0);
 
     // 左侧图标组：设置 + 每日签到（账户类）
-    this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 60, DESIGN_HEIGHT / 2 - 80, () => this.showSettings());
+    this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 90, DESIGN_HEIGHT / 2 - 80, () => this.showSettings());
     // 签到按钮：带 "签到" 文字（emoji 不可靠时仍有文字兜底），用暖金色背景突出 CTA
-    this.createSignInIconButton(this.menuView, 'SignInBtn', '🎁', '签到', -DESIGN_WIDTH / 2 + 150, DESIGN_HEIGHT / 2 - 80, () => this.showDailySignIn());
+    this.createSignInIconButton(this.menuView, 'SignInBtn', '🎁', '签到', -DESIGN_WIDTH / 2 + 180, DESIGN_HEIGHT / 2 - 80, () => this.showDailySignIn());
 
     // 右侧图标组：成就 + 图鉴（进度/收藏类）
-    this.createIconButton(this.menuView, 'AchievementBtn', '🏆', DESIGN_WIDTH / 2 - 150, DESIGN_HEIGHT / 2 - 80, () => this.achievementPanel?.toggle());
-    this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
+    this.createIconButton(this.menuView, 'AchievementBtn', '🏆', DESIGN_WIDTH / 2 - 180, DESIGN_HEIGHT / 2 - 80, () => this.achievementPanel?.toggle());
+    this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 90, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
 
     // 星数 + 代币显示
     const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 36, new Color(195, 135, 10));
@@ -3255,7 +3256,7 @@ export class GameApp extends Component {
         this.audio.playEffect('sfx-reward', 0.5);
         this.showFloatingText(`购买成功!`, new Color(16, 185, 129), 0);
         // 刷新商店
-        popup.destroy();
+        this.dismissMenuPopup(popup);
         this.showShop();
       });
       buyBtn.setPosition(180, y, 0);
@@ -3268,7 +3269,7 @@ export class GameApp extends Component {
     });
 
     // 关闭按钮
-    const closeBtn = this.createButton(popup, 'Close', '✕ 关闭', 200, 50, () => popup.destroy());
+    const closeBtn = this.createButton(popup, 'Close', '✕ 关闭', 200, 50, () => this.dismissMenuPopup(popup));
     closeBtn.setPosition(0, -300, 0);
     const closeGfx = closeBtn.getComponent(Graphics);
     if (closeGfx) {
@@ -3308,7 +3309,7 @@ export class GameApp extends Component {
 
       // 开始挑战按钮
       const startBtn = this.createButton(popup, 'StartChallenge', '开始挑战', 240, 56, () => {
-        popup.destroy();
+        this.dismissMenuPopup(popup);
         this.currentLevelIndex = levelIndex;
         // 标记为每日挑战模式（简化处理：直接开始关卡）
         this.showPlay();
@@ -3323,7 +3324,7 @@ export class GameApp extends Component {
     }
 
     // 关闭按钮
-    const closeBtn = this.createButton(popup, 'Close', '✕ 关闭', 200, 50, () => popup.destroy());
+    const closeBtn = this.createButton(popup, 'Close', '✕ 关闭', 200, 50, () => this.dismissMenuPopup(popup));
     closeBtn.setPosition(0, -180, 0);
     const closeGfx = closeBtn.getComponent(Graphics);
     if (closeGfx) {
@@ -3346,7 +3347,7 @@ export class GameApp extends Component {
 
     // 开始按钮
     const startBtn = this.createButton(popup, 'StartEndless', '♾️ 开始挑战', 280, 64, () => {
-      popup.destroy();
+      this.dismissMenuPopup(popup);
       // 简化处理：从随机关卡开始，进入普通游戏流程
       const rng = createEndlessRng();
       const baseLevel = pickRandomLevel(levelConfigs, rng);
@@ -3364,7 +3365,7 @@ export class GameApp extends Component {
     }
 
     // 关闭按钮
-    const closeBtn = this.createButton(popup, 'Close', '✕ 关闭', 200, 50, () => popup.destroy());
+    const closeBtn = this.createButton(popup, 'Close', '✕ 关闭', 200, 50, () => this.dismissMenuPopup(popup));
     closeBtn.setPosition(0, -140, 0);
     const closeGfx = closeBtn.getComponent(Graphics);
     if (closeGfx) {
@@ -3376,7 +3377,13 @@ export class GameApp extends Component {
 
   /** 通用弹窗背景容器 */
   private createPopupOverlay(parent: Node, title: string, width: number, height: number): Node {
+    // 防止重复点击：先销毁已有弹窗
+    if (this.menuPopup && this.menuPopup.isValid) {
+      this.menuPopup.destroy();
+    }
+
     const popup = new Node('Popup');
+    this.menuPopup = popup;
     popup.setParent(parent);
     popup.layer = UI_2D_LAYER;
     const popupUT = popup.addComponent(UITransform);
@@ -3402,7 +3409,13 @@ export class GameApp extends Component {
     return popup;
   }
 
-  // ==================== Settings View ====================
+  /** 关闭菜单弹框并清理引用 */
+  private dismissMenuPopup(popup: Node): void {
+    if (this.menuPopup === popup) {
+      this.menuPopup = null;
+    }
+    popup.destroy();
+  }
 
   private showSettings(): void {
     this.state = GameState.Settings;

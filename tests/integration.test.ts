@@ -89,7 +89,7 @@ test('full progression flow: complete 5 levels, unlock album + tool skin + next 
   for (const level of firstFive) {
     const result = scoreLevel({
       level,
-      coverage: 0.99,
+      coverage: 1.0,
       elapsedSeconds: 20,
       mistakes: 0,
       longestCombo: 10,
