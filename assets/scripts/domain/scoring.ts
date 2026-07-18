@@ -144,5 +144,5 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function roundRatio(value: number): number {
-  return Math.round(value * 10000) / 10000;
+  return Math.round(value * 100) / 100;
 }

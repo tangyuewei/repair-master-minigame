@@ -2173,7 +2173,7 @@ export class GameApp extends Component {
     if (!completed) {
       return {
         levelId: level.id,
-        coverage: Math.round(coverage * 10000) / 10000,
+        coverage: Math.round(coverage * 100) / 100,
         elapsedSeconds,
         mistakes,
         longestCombo,
@@ -2223,7 +2223,7 @@ export class GameApp extends Component {
 
     return {
       levelId: level.id,
-      coverage: Math.round(coverage * 10000) / 10000,
+      coverage: Math.round(coverage * 100) / 100,
       elapsedSeconds,
       mistakes,
       longestCombo,
