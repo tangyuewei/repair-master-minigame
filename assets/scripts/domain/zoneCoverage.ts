@@ -173,7 +173,8 @@ export class ZoneScratchCoverage {
   get coverageRatio(): number {
     const erasable = this.erasableCells;
     if (erasable <= 0) return 1;
-    return this.coverage.covered / erasable;
+    // 限制最大值为1，防止圆形笔刷覆盖禁区边缘格子导致超过100%
+    return Math.min(1, this.coverage.covered / erasable);
   }
 
   get covered(): number {
