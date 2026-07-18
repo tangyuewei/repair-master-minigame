@@ -1826,20 +1826,25 @@ export class GameApp extends Component {
   }
 
   private onCoverageUpdate(coverage: number): void {
+    const level = levelConfigs[this.currentLevelIndex];
+    // 进度条显示相对目标的进度：coverage / targetCoverage
+    // 达到目标时进度条满格，与结算"完成"状态一致
+    const relativeProgress = Math.min(1, coverage / level.targetCoverage);
+
     if (this.coverageBar) {
       this.coverageBar.clear();
-      const pct = Math.min(1, coverage);
-      // 进度条颜色随状态变化
-      const barColor = coverage >= 1.0 ? new Color(16, 185, 129) :    // 完成=绿色
-                       coverage >= 0.75 ? new Color(34, 197, 94) :    // 75%+=亮绿
-                       coverage >= 0.50 ? new Color(234, 179, 8) :    // 50%+=黄色
-                       coverage >= 0.25 ? new Color(249, 115, 22) :   // 25%+=橙色
+      // 进度条颜色随相对进度变化
+      const barColor = relativeProgress >= 1.0 ? new Color(16, 185, 129) :    // 达标=绿色
+                       relativeProgress >= 0.75 ? new Color(34, 197, 94) :    // 75%+=亮绿
+                       relativeProgress >= 0.50 ? new Color(234, 179, 8) :    // 50%+=黄色
+                       relativeProgress >= 0.25 ? new Color(249, 115, 22) :   // 25%+=橙色
                        new Color(100, 116, 139);                       // 初始=灰色
       this.coverageBar.fillColor = barColor;
-      this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 150, 600 * pct, 30, 15);
+      this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 150, 600 * relativeProgress, 30, 15);
       this.coverageBar.fill();
     }
     if (this.coverageLabel) {
+      // 标签显示绝对覆盖率（与结算数值一致）
       this.coverageLabel.string = `${Math.round(coverage * 100)}%`;
     }
 
@@ -1865,11 +1870,9 @@ export class GameApp extends Component {
 
     // 里程碑触发阶段标签闪烁（多阶段关卡的波次推进感）
     if (shouldFlashStage) {
-      const level = levelConfigs[this.currentLevelIndex];
       this.flashStageLabel(level);
     }
 
-    const level = levelConfigs[this.currentLevelIndex];
     // 使用容差比较：显示用 Math.round(coverage*100) 四舍五入到整数百分比，
     // 判定也需对齐，否则 coverage=0.5997 时显示"60%"但 0.5997<0.60 导致不触发完成
     const COVERAGE_EPSILON = 0.005;
