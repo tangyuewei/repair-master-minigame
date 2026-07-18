@@ -1077,18 +1077,20 @@ export class ScratchBoard extends Component {
     let step = 0;
     const stepFn = () => {
       if (step >= dissolveSteps) {
-        this.updateDirtTexture();
+        try { this.updateDirtTexture(); } catch { /* ignore */ }
         onDone();
         return;
       }
-      const r = maxRadius * (step / dissolveSteps);
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.beginPath();
-      ctx.arc(center, center, r, 0, Math.PI * 2);
-      ctx.fill();
+      try {
+        const r = maxRadius * (step / dissolveSteps);
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(center, center, r, 0, Math.PI * 2);
+        ctx.fill();
+      } catch { /* canvas op failed, skip */ }
       ctx.globalCompositeOperation = 'source-over';
       step++;
-      this.updateDirtTexture();
+      try { this.updateDirtTexture(); } catch { /* ignore */ }
       this.scheduleOnce(stepFn, stepDuration);
     };
     stepFn();

@@ -142,6 +142,7 @@ export class GameApp extends Component {
   private comboEffectsNode: Node | null = null;
   private celebrationEffectsNode: Node | null = null;
   private _transitioning = false; // 视图切换动画进行中标志
+  private _finishing = false;     // 结算动画进行中，防止重复触发 finishLevel
   private _lastStageIndex = 0;    // 阶段切换检测
 
   constructor() {
@@ -1024,6 +1025,7 @@ export class GameApp extends Component {
 
   private showPlay(): void {
     this.state = GameState.Playing;
+    this._finishing = false;
     this.hideAllViews();
     // 先销毁后激活：playView 当前处于非激活状态时清理旧子节点，
     // 确保触摸监听器被同步移除，避免处理器残留导致 _sort 访问 null camera 崩溃
@@ -1592,7 +1594,7 @@ export class GameApp extends Component {
 
   /** 阶段标签闪烁动画（波次推进感） */
   private flashStageLabel(level: LevelConfig): void {
-    if (level.stages.length <= 1) return;
+    if (!level.stages || level.stages.length <= 1) return;
     const hintNode = this.playView.getChildByName('StageHint');
     if (!hintNode) return;
     hintNode.setScale(1, 1);
@@ -1647,7 +1649,7 @@ export class GameApp extends Component {
     }
 
     const level = levelConfigs[this.currentLevelIndex];
-    if (coverage >= level.targetCoverage && this.state !== GameState.Result) {
+    if (coverage >= level.targetCoverage && this.state !== GameState.Result && !this._finishing) {
       // 延迟到下一帧执行通关，避免在引擎事件分发栈帧中同步调用
       // showResult() 的 destroyAllChildren + addComponent(BlockInputEvents)
       // 会触发 PointerEventDispatcher 重新排序处理器列表，访问已销毁节点的
@@ -1987,7 +1989,9 @@ export class GameApp extends Component {
 
   private finishLevel(): void {
     // 防止 scheduleOnce 延迟期间被多个路径（覆盖率/计时器/按钮）重复触发
-    if (this.state !== GameState.Playing) return;
+    if (this.state !== GameState.Playing || this._finishing) return;
+    // 标记正在结算中，防止 onCoverageUpdate 在此期间再次调度 finishLevel
+    this._finishing = true;
 
     // 使用 ScratchBoard 的真实覆盖率，而非 LevelRunner 中从未更新的覆盖率
     const actualCoverage = this.scratchBoard?.getCoverage() ?? 0;
@@ -2023,9 +2027,21 @@ export class GameApp extends Component {
 
     // 根据结果触发不同的动效
     if (this.lastResult.completed) {
-      // 先触发污渍溶解动画，再进入通关仪式
+      // 污渍溶解 → 通关仪式 → 结算。加保底超时 3s，防止动画链断裂导致永不结算
+      let ceremonyDone = false;
+      const forceShowResult = () => {
+        if (!ceremonyDone) {
+          ceremonyDone = true;
+          this.showResult();
+        }
+      };
+      this.scheduleOnce(forceShowResult, 3.0);
+
       this.scratchBoard?.playDirtDissolve(() => {
+        if (ceremonyDone) return;
         this.showCompleteCeremony(() => {
+          if (ceremonyDone) return;
+          ceremonyDone = true;
           this.showResult();
         });
       });
@@ -2168,6 +2184,7 @@ export class GameApp extends Component {
     if (this.state === GameState.Result) return;
 
     this.state = GameState.Result;
+    this._finishing = false; // 结算完成，重置动效标志
     // 隐藏除 playView 外的所有视图，保留 ScratchBoard 活跃以便修复前后对比
     this.loadingView.active = false;
     this.menuView.active = false;
