@@ -452,29 +452,35 @@ export class GameApp extends Component {
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
-    // === 顶部标题栏 ===
+    // === 顶部标题栏（设计师重制版）===
+    // 主背景
     const titleBar = this.createGraphics(this.menuView, 'TitleBar');
     titleBar.fillColor = new Color(16, 185, 129);
     titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 160, DESIGN_WIDTH, 160);
     titleBar.fill();
 
-    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 60, new Color(255, 255, 255));
+    // 标题栏底部 4px 装饰条（深一档绿色，作为标题栏底边内嵌装饰）
+    const titleBarAccent = this.createGraphics(this.menuView, 'TitleBarAccent');
+    titleBarAccent.fillColor = new Color(5, 140, 95);
+    titleBarAccent.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 160, DESIGN_WIDTH, 4);
+    titleBarAccent.fill();
+
+    // 主标题（加大字号 50，与图标中心对齐）
+    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 50, new Color(255, 255, 255));
     titleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 80, 0);
 
-    // 右上角设置按钮（增大）
-    this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 60, DESIGN_HEIGHT / 2 - 80, () => this.showSettings());
-    // 成就按钮（设置按钮旁边）
-    this.createIconButton(this.menuView, 'AchievementBtn', '🏆', -DESIGN_WIDTH / 2 + 130, DESIGN_HEIGHT / 2 - 80, () => this.achievementPanel?.toggle());
-    // 每日签到按钮
-    this.createIconButton(this.menuView, 'SignInBtn', '🎁', -DESIGN_WIDTH / 2 + 200, DESIGN_HEIGHT / 2 - 80, () => this.showDailySignIn());
-    // 左上角图鉴按钮（增大）
-    this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
+    // 副标题（英文 tagline，浅色，置于主标题下方）
+    const subtitleLabel = this.createLabel(this.menuView, 'Sub', 'Repair Master', 18, new Color(220, 240, 230));
+    subtitleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 120, 0);
 
-    // 初始化成就面板（覆盖在关卡卡片之上）
-    if (!this.achievementPanel) {
-      this.achievementPanel = new AchievementPanel(this.achievementSystem);
-    }
-    this.achievementPanel.build(this.menuView, BOARD_SIZE);
+    // 左侧图标组：设置 + 每日签到（账户类）
+    this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 60, DESIGN_HEIGHT / 2 - 80, () => this.showSettings());
+    // 签到按钮：带 "签到" 文字（emoji 不可靠时仍有文字兜底），用暖金色背景突出 CTA
+    this.createSignInIconButton(this.menuView, 'SignInBtn', '🎁', '签到', -DESIGN_WIDTH / 2 + 150, DESIGN_HEIGHT / 2 - 80, () => this.showDailySignIn());
+
+    // 右侧图标组：成就 + 图鉴（进度/收藏类）
+    this.createIconButton(this.menuView, 'AchievementBtn', '🏆', DESIGN_WIDTH / 2 - 150, DESIGN_HEIGHT / 2 - 80, () => this.achievementPanel?.toggle());
+    this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
 
     // 星数显示
     const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 36, new Color(245, 158, 11));
@@ -558,6 +564,12 @@ export class GameApp extends Component {
         this.showPlay();
       });
     }
+
+    // === 成就面板（最后构建，确保渲染在所有关卡卡片之上）===
+    if (!this.achievementPanel) {
+      this.achievementPanel = new AchievementPanel(this.achievementSystem);
+    }
+    this.achievementPanel.build(this.menuView, BOARD_SIZE);
   }
 
   private createLevelCard(
@@ -3071,16 +3083,47 @@ export class GameApp extends Component {
     node.setParent(parent);
     node.layer = UI_2D_LAYER;
     const ut = node.addComponent(UITransform);
-    ut.setContentSize(100, 100);
+    // 设计师重制：图标按钮 80x80，背景更轻盈（alpha 40），图标 36pt
+    ut.setContentSize(80, 80);
     node.setPosition(x, y, 0);
 
     const gfx = node.addComponent(Graphics);
-    gfx.fillColor = new Color(255, 255, 255, 60);
-    gfx.roundRect(-50, -50, 100, 100, 50);
+    gfx.fillColor = new Color(255, 255, 255, 40);
+    gfx.roundRect(-40, -40, 80, 80, 40);
     gfx.fill();
 
-    const label = this.createLabel(node, 'Icon', icon, 50, new Color(255, 255, 255));
+    const label = this.createLabel(node, 'Icon', icon, 36, new Color(255, 255, 255));
     label.node.setPosition(0, 0, 0);
+
+    node.on(Node.EventType.TOUCH_END, onClick);
+    return node;
+  }
+
+  /**
+   * 创建带文字的图标按钮（用于"签到"等需要中文标签的 CTA）
+   * 80x80 内部上下分两行：上图标(30pt) + 下文字(14pt)
+   * 即使 emoji 渲染异常，文字依然可读
+   */
+  private createSignInIconButton(parent: Node, name: string, icon: string, text: string, x: number, y: number, onClick: () => void): Node {
+    const node = new Node(name);
+    node.setParent(parent);
+    node.layer = UI_2D_LAYER;
+    const ut = node.addComponent(UITransform);
+    ut.setContentSize(80, 80);
+    node.setPosition(x, y, 0);
+
+    const gfx = node.addComponent(Graphics);
+    gfx.fillColor = new Color(255, 215, 0, 60); // 暖金色高亮，区别于普通图标
+    gfx.roundRect(-40, -40, 80, 80, 40);
+    gfx.fill();
+
+    // 上半：图标
+    const iconLabel = this.createLabel(node, 'Icon', icon, 30, new Color(255, 255, 255));
+    iconLabel.node.setPosition(0, 12, 0);
+
+    // 下半：文字
+    const textLabel = this.createLabel(node, 'Text', text, 14, new Color(255, 255, 255));
+    textLabel.node.setPosition(0, -18, 0);
 
     node.on(Node.EventType.TOUCH_END, onClick);
     return node;
