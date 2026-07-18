@@ -6,6 +6,8 @@ export interface ScoreInput {
   readonly elapsedSeconds: number;
   readonly mistakes: number;
   readonly longestCombo: number;
+  /** 连击奖励累计积分（来自 ComboBonusAccumulator） */
+  readonly comboBonusScore?: number;
 }
 
 /** 前 15 关享受 5 星条件放宽 */
@@ -56,6 +58,7 @@ export function scoreLevel(input: ScoreInput): LevelResult {
       longestCombo: input.longestCombo,
       stars: 0,
       completed: false,
+      comboBonusScore: input.comboBonusScore ?? 0,
     };
   }
 
@@ -132,6 +135,7 @@ export function scoreLevel(input: ScoreInput): LevelResult {
     longestCombo: input.longestCombo,
     stars: clamp(stars, 1, 5),
     completed: true,
+    comboBonusScore: input.comboBonusScore ?? 0,
   };
 }
 

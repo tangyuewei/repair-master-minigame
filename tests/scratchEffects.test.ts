@@ -8,10 +8,10 @@ test('ScratchEffects: 刮除粒子发射', () => {
   effects.emitScratch({ x: 100, y: 200 }, { x: 1, y: 0 }, 'wall');
 
   assert.ok(effects.getParticleCount() > 0, '应发射粒子');
-  assert.ok(effects.getParticleCount() <= 20, '单次刮擦最多 20 个粒子');
+  assert.ok(effects.getParticleCount() <= 35, '单次刮擦最多 35 个粒子（含灰尘云）');
 });
 
-test('ScratchEffects: 粒子上限 80', () => {
+test('ScratchEffects: 粒子上限 150', () => {
   const effects = new ScratchEffects();
 
   // 连续发射多次
@@ -19,7 +19,7 @@ test('ScratchEffects: 粒子上限 80', () => {
     effects.emitScratch({ x: i * 10, y: 0 }, { x: 1, y: 0 }, 'wall');
   }
 
-  assert.ok(effects.getParticleCount() <= 80, '总粒子上限 80');
+  assert.ok(effects.getParticleCount() <= 150, '总粒子上限 150');
 });
 
 test('ScratchEffects: 主题颜色映射', () => {

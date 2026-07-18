@@ -8,6 +8,11 @@ export const emptyProgress: ProgressData = {
   highestStarsByLevel: {},
   totalStars: 0,
   unlockedLevelIds: [],
+  coins: 0,
+  dailyChallenges: {},
+  endlessHighScore: 0,
+  totalComboRecord: 0,
+  purchasedItems: [],
 };
 
 export interface ProgressUnlocks {
@@ -68,6 +73,11 @@ export function applyLevelResult(
     unlockedAlbumEntries,
     unlockedScenes,
     unlockedLevelIds: progress.unlockedLevelIds,
+    coins: progress.coins,
+    dailyChallenges: progress.dailyChallenges,
+    endlessHighScore: progress.endlessHighScore,
+    totalComboRecord: progress.totalComboRecord,
+    purchasedItems: progress.purchasedItems,
   };
   const newlyUnlocked: string[] = [];
   if (allLevels) {
@@ -90,6 +100,11 @@ export function applyLevelResult(
     unlockedAlbumEntries,
     unlockedScenes,
     unlockedLevelIds,
+    coins: progress.coins,
+    dailyChallenges: progress.dailyChallenges,
+    endlessHighScore: progress.endlessHighScore,
+    totalComboRecord: Math.max(progress.totalComboRecord, result.longestCombo),
+    purchasedItems: progress.purchasedItems,
   };
 
   return {

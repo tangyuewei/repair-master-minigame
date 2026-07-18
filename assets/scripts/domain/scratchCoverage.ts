@@ -5,6 +5,12 @@ export interface ScratchCoverageOptions {
   readonly heightCells: number;
 }
 
+/** 导出的覆盖率状态，用于撤销/重做快照 */
+export interface ScratchCoverageState {
+  readonly cells: Uint8Array;
+  readonly coveredCells: number;
+}
+
 export interface ScratchStrokeResult {
   readonly changedCells: number;
   readonly totalCoveredCells: number;
@@ -38,6 +44,20 @@ export class ScratchCoverage {
   reset(): void {
     this.cells.fill(0);
     this.coveredCells = 0;
+  }
+
+  /** 导出当前状态（用于撤销快照） */
+  exportState(): ScratchCoverageState {
+    return {
+      cells: new Uint8Array(this.cells),
+      coveredCells: this.coveredCells,
+    };
+  }
+
+  /** 从导出的状态恢复（用于撤销操作） */
+  restoreState(state: ScratchCoverageState): void {
+    this.cells.set(state.cells);
+    this.coveredCells = state.coveredCells;
   }
 
   applyStroke(points: readonly StrokePoint[], normalizedRadius: number): ScratchStrokeResult {

@@ -116,7 +116,7 @@ test('ComboEffects: update 推进粒子系统', () => {
   assert.ok(effects.getParticleCount() < countBefore, '更新后部分粒子应消失');
 });
 
-test('ComboEffects: 粒子上限 60', () => {
+test('ComboEffects: 粒子上限 100', () => {
   const effects = new ComboEffects();
 
   // 连续触发多个里程碑
@@ -126,7 +126,7 @@ test('ComboEffects: 粒子上限 60', () => {
   effects.onComboUpdate(15);
   effects.onComboUpdate(20);
 
-  assert.ok(effects.getParticleCount() <= 60, '总粒子数不应超过 60');
+  assert.ok(effects.getParticleCount() <= 100, '总粒子数不应超过 100');
 });
 
 test('ComboEffects: 里程碑粒子数量随连击增加', () => {

@@ -120,7 +120,20 @@ export interface LevelResult {
   readonly longestCombo: number;
   readonly stars: number;
   readonly completed: boolean;
+  /** 连击奖励累计积分 */
+  readonly comboBonusScore: number;
 }
+
+/** 每日挑战完成记录 */
+export interface DailyChallengeResult {
+  readonly challengeType: DailyChallengeType;
+  readonly completed: boolean;
+  readonly score: number;
+  readonly starsEarned: number;
+}
+
+/** 每日挑战类型 */
+export type DailyChallengeType = 'speed_run' | 'perfect_combo' | 'no_mistake';
 
 export interface ProgressData {
   readonly completedLevels: Record<string, LevelResult>;
@@ -131,6 +144,16 @@ export interface ProgressData {
   readonly totalStars: number;
   /** 曾经解锁过的关卡 ID 集合 — 已解锁的关卡永远不会被锁回 */
   readonly unlockedLevelIds: readonly string[];
+  /** 代币余额 */
+  readonly coins: number;
+  /** 每日挑战完成记录（key = YYYY-MM-DD） */
+  readonly dailyChallenges: Record<string, DailyChallengeResult>;
+  /** 无尽模式最高分（通过关卡数） */
+  readonly endlessHighScore: number;
+  /** 历史最高连击数 */
+  readonly totalComboRecord: number;
+  /** 已购买的商店物品 ID */
+  readonly purchasedItems: readonly string[];
 }
 
 export interface MonetizationConfig {

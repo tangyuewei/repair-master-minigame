@@ -1,5 +1,6 @@
 import type { StrokePoint, ScratchZone } from './types.ts';
 import { ScratchCoverage } from './scratchCoverage.ts';
+import type { ScratchCoverageState } from './scratchCoverage.ts';
 
 export { ScratchCoverage } from './scratchCoverage.ts';
 
@@ -151,6 +152,16 @@ export class ZoneScratchCoverage {
 
   reset(): void {
     this.coverage.reset();
+  }
+
+  /** 导出逻辑网格状态（用于撤销快照） */
+  exportLogicState(): ScratchCoverageState {
+    return this.coverage.exportState();
+  }
+
+  /** 恢复逻辑网格状态（用于撤销操作） */
+  restoreLogicState(state: ScratchCoverageState): void {
+    this.coverage.restoreState(state);
   }
 
   /**

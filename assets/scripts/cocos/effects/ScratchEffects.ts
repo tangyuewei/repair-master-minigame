@@ -34,7 +34,7 @@ export class ScratchEffects {
   private stainPalette: StainPalette | null = null;
 
   constructor() {
-    this.particleSystem = new ParticleSystem({ maxParticles: 40 });
+    this.particleSystem = new ParticleSystem({ maxParticles: 150 });
   }
 
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */
@@ -69,28 +69,28 @@ export class ScratchEffects {
       ? this.stainPalette.blobColor
       : undefined;
 
-    // 基础数量 2-3，连击时增加
-    const baseCount = 2 + Math.floor(Math.random() * 2);
-    const comboBonus = Math.min(combo, 10); // 连击最多加 10 个
+    // 基础数量 5-8（原 2-3），连击时大幅增加
+    const baseCount = 5 + Math.floor(Math.random() * 4);
+    const comboBonus = Math.min(combo * 2, 20); // 连击最多加 20 个（原 10）
     const count = baseCount + comboBonus;
 
     // 连击时粒子更大、飞更快、范围更广
-    const spread = combo >= 3 ? 300 : 180; // 连击≥3 时几乎全方向飞散
-    const speedMult = 1 + combo * 0.05;    // 连击时速度递增
-    const sizeMult = 1 + combo * 0.03;     // 连击时粒子略大
+    const spread = combo >= 3 ? 340 : 220; // 更广角飞散
+    const speedMult = 1.3 + combo * 0.08;    // 连击时速度递增更明显
+    const sizeMult = 1.2 + combo * 0.05;     // 连击时粒子更大
 
     const config: ParticleConfig = {
       shape: getThemeParticleShape(theme),
-      size: (3 + Math.random() * 4) * sizeMult,
+      size: (4 + Math.random() * 6) * sizeMult,  // 粒子更大 4-10px
       sizeEnd: 0,
       color: { ...color },
       colorEnd: { ...color },
       alpha: 1,
       alphaEnd: 0,
-      speed: (80 + Math.random() * 60) * speedMult,
-      gravity: 0.3,
-      lifetime: 250 + Math.random() * 250, // 250-500ms，稍长
-      rotation: 3 + Math.random() * 3,
+      speed: (120 + Math.random() * 80) * speedMult, // 速度更快更有冲击力
+      gravity: 0.5,  // 更强重力，碎片感更真实
+      lifetime: 300 + Math.random() * 350, // 更长存活时间
+      rotation: 4 + Math.random() * 5,     // 更快旋转
     };
 
     const directionAngle = Math.atan2(direction.y, direction.x);
@@ -104,15 +104,18 @@ export class ScratchEffects {
 
     this.particleSystem.emit(config, emitter);
 
-    // 连击≥5 时额外发射闪光粒子
-    if (combo >= 5) {
+    // 连击≥3 时就发射闪光粒子（原 ≥5），更频繁的满足感
+    if (combo >= 3) {
       this.emitSparkle(position, combo);
     }
+
+    // 每次刮除额外发射 2-3 个"灰尘云"粒子（慢速、大尺寸、低透明度）
+    this.emitDustCloud(position, color);
   }
 
   /** 连击闪光粒子（金色/白色） */
   private emitSparkle(position: { x: number; y: number }, combo: number): void {
-    const sparkCount = Math.min(2 + Math.floor(combo / 5), 6);
+    const sparkCount = Math.min(3 + Math.floor(combo / 3), 10);
     const config: ParticleConfig = {
       shape: 'star',
       size: 2 + combo * 0.5,
@@ -130,6 +133,30 @@ export class ScratchEffects {
       position,
       spread: 360,
       count: sparkCount,
+    };
+    this.particleSystem.emit(config, emitter);
+  }
+
+  /** 灰尘云效果 — 慢速大颗粒，营造"粉尘弥漫"的解压感 */
+  private emitDustCloud(position: { x: number; y: number }, color: ParticleColor): void {
+    const dustCount = 2 + Math.floor(Math.random() * 2);
+    const config: ParticleConfig = {
+      shape: 'circle',
+      size: 8 + Math.random() * 10,
+      sizeEnd: 15 + Math.random() * 8,
+      color: { r: color.r + 40, g: color.g + 40, b: color.b + 40, a: 180 },
+      colorEnd: { r: color.r + 60, g: color.g + 60, b: color.b + 60, a: 0 },
+      alpha: 0.4,
+      alphaEnd: 0,
+      speed: 15 + Math.random() * 20,
+      gravity: -0.05, // 轻微上浮
+      lifetime: 500 + Math.random() * 300,
+      rotation: 1,
+    };
+    const emitter: EmitterConfig = {
+      position,
+      spread: 360,
+      count: dustCount,
     };
     this.particleSystem.emit(config, emitter);
   }

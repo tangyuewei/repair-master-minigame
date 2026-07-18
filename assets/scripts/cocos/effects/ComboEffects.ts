@@ -15,6 +15,7 @@ import {
 } from './ParticleSystem.ts';
 import type { RepairTheme } from '../../domain/types.ts';
 import { THEME_COMBO_GRADIENTS } from '../scene/sceneConfigs.ts';
+import { MILESTONE_LABELS } from '../../domain/comboRewards.ts';
 
 /** 颜色名称类型 */
 export type ComboColorName = 'white' | 'gold' | 'orange' | 'red' | 'gradient';
@@ -37,7 +38,7 @@ export class ComboEffects {
   private theme: RepairTheme | null = null;
 
   constructor() {
-    this.particleSystem = new ParticleSystem({ maxParticles: 30 });
+    this.particleSystem = new ParticleSystem({ maxParticles: 80 });
   }
 
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */
@@ -144,24 +145,29 @@ export class ComboEffects {
   }
 
   /**
-   * 发射连击爆发粒子
+   * 发射连击爆发粒子（里程碑时触发）
    */
   private emitComboBurst(combo: number): void {
-    const particleCount = Math.min(15, 5 + combo);
+    // 里程碑等级越高，粒子越多、越大、越快
+    const tier = combo >= 20 ? 4 : combo >= 15 ? 3 : combo >= 10 ? 2 : combo >= 5 ? 1 : 0;
+    const particleCount = [8, 15, 25, 35, 50][tier];
     const color = this.getComboColorValue();
+    const sizeBase = [4, 6, 8, 10, 14][tier];
+    const speedBase = [80, 120, 160, 200, 260][tier];
 
+    // 主爆发粒子（星形）
     const config: ParticleConfig = {
       shape: 'star',
-      size: 4 + combo * 0.3,
+      size: sizeBase + combo * 0.3,
       sizeEnd: 0,
       color: { ...color },
       colorEnd: { ...color },
       alpha: 1,
       alphaEnd: 0,
-      speed: 100 + combo * 2,
-      gravity: 0.2,
-      lifetime: 500,
-      rotation: 0,
+      speed: speedBase + combo * 2,
+      gravity: 0.15,
+      lifetime: 500 + tier * 100,
+      rotation: 3 + tier * 2,
     };
 
     const emitter: EmitterConfig = {
@@ -171,6 +177,24 @@ export class ComboEffects {
     };
 
     this.particleSystem.emit(config, emitter);
+
+    // 额外发射环形方形碎片（增加视觉层次）
+    if (tier >= 2) {
+      const shardConfig: ParticleConfig = {
+        shape: 'square',
+        size: sizeBase * 0.7,
+        sizeEnd: 0,
+        color: { r: 255, g: 255, b: 255, a: 200 },
+        colorEnd: { r: 255, g: 255, b: 255, a: 0 },
+        alpha: 0.8,
+        alphaEnd: 0,
+        speed: speedBase * 1.3,
+        gravity: 0.3,
+        lifetime: 400 + tier * 80,
+        rotation: 6 + tier * 2,
+      };
+      this.particleSystem.emit(shardConfig, emitter);
+    }
   }
 
   /**

@@ -26,12 +26,13 @@ import { ZoneOverlayRenderer } from './ZoneOverlayRenderer.ts';
 
 const { ccclass } = _decorator;
 
-/** 撤销快照 — 保存视觉网格和覆盖率状态 */
+/** 撤销快照 — 保存视觉网格、逻辑网格和覆盖率状态 */
 interface UndoSnapshot {
   readonly visualGrid: Uint8Array;
   readonly stainColors: Uint8Array[];
   readonly coverage: number;
-  readonly dirtyCells: ReadonlySet<number>; // 被此次刮擦影响的格子索引
+  readonly dirtyCells: ReadonlySet<number>; // 被此次刮擦影响的视觉格子索引
+  readonly logicState: import('../domain/scratchCoverage.ts').ScratchCoverageState; // 逻辑网格状态
 }
 
 const MASK_CELLS = 96; // 域逻辑精度：96x96
@@ -53,6 +54,8 @@ export interface ScratchBoardCallbacks {
   onMistake: () => void;
   onZoneMistake: (zoneId: string) => void;
   onCombo: (combo: number) => void;
+  /** 大面积刮除时的屏幕微震反馈（intensity: 像素振幅） */
+  onScreenShake?: (intensity: number, duration: number) => void;
 }
 
 export interface ScratchBoardContext {
@@ -910,12 +913,18 @@ export class ScratchBoard extends Component {
         );
       }
 
-      // 发射闪亮粒子（当刮除足够多格子时）
+      // 发射闪亮粒子（当刮除足够多格子时，阈值从 5 降到 3）
       const erasedCount = affectedCells.size;
-      if (erasedCount >= 5 && this.sparkleEffects) {
+      if (erasedCount >= 3 && this.sparkleEffects) {
         const pixelX = (nx - 0.5) * this.boardSize;
         const pixelY = ((1 - ny) - 0.5) * this.boardSize;
         this.sparkleEffects.emitSparkles({ x: pixelX, y: pixelY });
+      }
+
+      // 大面积刮除时的屏幕微震反馈（≥8 格触发，越多越强烈）
+      if (erasedCount >= 8 && this.callbacks?.onScreenShake) {
+        const intensity = Math.min(4, 1 + erasedCount * 0.3);
+        this.callbacks.onScreenShake(intensity, 0.12);
       }
     }
     // 注意：刮到已清理区域（changedCells === 0）不重置连击
@@ -960,7 +969,8 @@ export class ScratchBoard extends Component {
   }
 
   /**
-   * 擦除指定的格子 — 在 Canvas 上用 destination-out 混合模式擦除
+   * 擦除指定的格子 — 在 Canvas 上用径向渐变柔和擦除
+   * 参考清理达人：柔和边缘过渡，而非硬边圆形
    */
   private eraseCells(cells: ReadonlySet<number>): void {
     if (cells.size === 0 || !this.offscreenCtx) return;
@@ -970,9 +980,8 @@ export class ScratchBoard extends Component {
 
     // 设置混合模式为 destination-out（擦除）
     ctx.globalCompositeOperation = 'destination-out';
-    ctx.fillStyle = 'rgba(0, 0, 0, 1)'; // 完全不透明的黑色
 
-    // 对每个受影响的格子，绘制圆形擦除
+    // 对每个受影响的格子，绘制径向渐变擦除（柔和边缘）
     // 注意：Canvas Y轴从顶部开始，需要翻转以匹配 Cocos 坐标系
     for (const idx of cells) {
       const gx = idx % VISUAL_GRID;
@@ -983,8 +992,16 @@ export class ScratchBoard extends Component {
       const cy = this.CANVAS_SIZE - (gy + 0.5) * cellSize;
 
       // 擦除半径（略大于格子，确保完全覆盖）
-      const radius = cellSize * 0.7;
+      const radius = cellSize * 0.85;
 
+      // 径向渐变：中心不透明 → 边缘透明（柔和过渡）
+      const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+      gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');      // 中心完全擦除
+      gradient.addColorStop(0.6, 'rgba(0, 0, 0, 0.9)');  // 60% 处仍然很强
+      gradient.addColorStop(0.85, 'rgba(0, 0, 0, 0.4)'); // 85% 开始柔和过渡
+      gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');      // 边缘完全透明
+
+      ctx.fillStyle = gradient;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
@@ -1018,6 +1035,7 @@ export class ScratchBoard extends Component {
       stainColors: stainColorsCopy,
       coverage: this.coverage.coverageRatio,
       dirtyCells,
+      logicState: this.coverage.exportLogicState(),
     };
 
     this.undoStack.push(snapshot);
@@ -1126,6 +1144,9 @@ export class ScratchBoard extends Component {
     // 恢复视觉网格
     this.visualGrid = new Uint8Array(snapshot.visualGrid);
     this.stainColors = snapshot.stainColors;
+
+    // 恢复逻辑网格（96×96）— 确保撤销后覆盖率与视觉一致
+    this.coverage.restoreLogicState(snapshot.logicState);
 
     // 重绘污渍层
     this.renderDirtToCanvas();

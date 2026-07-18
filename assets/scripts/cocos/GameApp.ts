@@ -31,6 +31,11 @@ import type { LevelConfig, LevelResult, RepairToolType, ToolConfig } from '../do
 import { AchievementSystem } from '../domain/achievement.ts';
 import { AchievementTracker } from '../domain/achievementTracker.ts';
 import { AchievementPanel } from './AchievementPanel.ts';
+import { ComboBonusAccumulator, getComboMultiplier, getComboProgress, getNextMilestone, MILESTONE_LABELS } from '../domain/comboRewards.ts';
+import { calcLevelCoins, addCoins } from '../domain/coinSystem.ts';
+import { SHOP_ITEMS, getShopItem, type ShopItem } from '../domain/shopConfig.ts';
+import { getDailyChallengeType, getDailyChallengeLevelIndex, getTodayStr, isDailyChallengeCompleted, CHALLENGE_INFO } from '../domain/dailyChallenge.ts';
+import { generateEndlessLevel, pickRandomLevel, calcEndlessScore, createEndlessRng } from '../domain/endlessMode.ts';
 
 const { ccclass } = _decorator;
 
@@ -96,6 +101,11 @@ export class GameApp extends Component {
   private mistakes = 0;
   private longestCombo = 0;
   private currentCombo = 0;
+  private readonly comboBonusAccumulator = new ComboBonusAccumulator();
+  private comboProgressBar: Graphics | null = null;
+  private comboProgressLabel: Label | null = null;
+  private overtimeUsed = 0;
+  private readonly MAX_OVERTIME = 3;
   private lastResult: LevelResult | null = null;
   private doubledStars = false;
   private showingBefore = false; // 结算页修复前后对比状态
@@ -355,11 +365,15 @@ export class GameApp extends Component {
         }
       }
       if (remaining <= 0) {
-        // 延迟到下一帧执行通关，避免在 update()/事件分发中同步调用 showResult()
-        // 导致 PointerEventDispatcher 在事件分发过程中重排序处理器列表 → cameraPriority null 崩溃
-        this.scheduleOnce(() => {
-          this.finishLevel();
-        });
+        // 时间耗尽时，如果覆盖率未达标且续命次数未用完，显示续命按钮
+        const actualCoverage = this.scratchBoard?.getCoverage() ?? 0;
+        if (actualCoverage < level.targetCoverage && this.overtimeUsed < this.MAX_OVERTIME) {
+          this.showOvertimeButton();
+        } else {
+          this.scheduleOnce(() => {
+            this.finishLevel();
+          });
+        }
       }
     }
 
@@ -482,9 +496,46 @@ export class GameApp extends Component {
     this.createIconButton(this.menuView, 'AchievementBtn', '🏆', DESIGN_WIDTH / 2 - 150, DESIGN_HEIGHT / 2 - 80, () => this.achievementPanel?.toggle());
     this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
 
-    // 星数显示
+    // 星数 + 代币显示
     const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 36, new Color(245, 158, 11));
-    starsLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 190, 0);
+    starsLabel.node.setPosition(-100, DESIGN_HEIGHT / 2 - 190, 0);
+
+    const coinsLabel = this.createLabel(this.menuView, 'Coins', `💰 ${progress.coins}`, 32, new Color(255, 200, 50));
+    coinsLabel.node.setPosition(100, DESIGN_HEIGHT / 2 - 190, 0);
+
+    // === 模式入口按钮 ===
+    const modeY = DESIGN_HEIGHT / 2 - 240;
+    // 每日挑战
+    const todayStr = getTodayStr();
+    const dailyDone = isDailyChallengeCompleted(progress.dailyChallenges, todayStr);
+    const dailyBtn = this.createButton(this.menuView, 'DailyBtn', dailyDone ? '✅ 每日挑战' : '⚡ 每日挑战', 200, 50, () => this.showDailyChallenge());
+    dailyBtn.setPosition(-200, modeY, 0);
+    const dailyGfx = dailyBtn.getComponent(Graphics);
+    if (dailyGfx) {
+      dailyGfx.fillColor = dailyDone ? new Color(60, 68, 75) : new Color(234, 88, 12);
+      dailyGfx.roundRect(-100, -25, 200, 50, 25);
+      dailyGfx.fill();
+    }
+
+    // 无尽模式
+    const endlessBtn = this.createButton(this.menuView, 'EndlessBtn', '♾️ 无尽模式', 200, 50, () => this.showEndlessMode());
+    endlessBtn.setPosition(0, modeY, 0);
+    const endlessGfx = endlessBtn.getComponent(Graphics);
+    if (endlessGfx) {
+      endlessGfx.fillColor = new Color(139, 92, 246);
+      endlessGfx.roundRect(-100, -25, 200, 50, 25);
+      endlessGfx.fill();
+    }
+
+    // 商店
+    const shopBtn = this.createButton(this.menuView, 'ShopBtn', '🛒 商店', 200, 50, () => this.showShop());
+    shopBtn.setPosition(200, modeY, 0);
+    const shopGfx = shopBtn.getComponent(Graphics);
+    if (shopGfx) {
+      shopGfx.fillColor = new Color(59, 130, 246);
+      shopGfx.roundRect(-100, -25, 200, 50, 25);
+      shopGfx.fill();
+    }
 
     // === 关卡卡片（当前页） ===
     const pageStart = this.menuPage * LEVELS_PER_PAGE;
@@ -1033,6 +1084,8 @@ export class GameApp extends Component {
     this.mistakes = 0;
     this.longestCombo = 0;
     this.currentCombo = 0;
+    this.comboBonusAccumulator.reset();
+    this.overtimeUsed = 0;
     this._lastComboFlash = 0;
     this.lastCoverageMilestone = 0;
     this.doubledStars = false;
@@ -1075,6 +1128,7 @@ export class GameApp extends Component {
         onMistake: () => this.onMistake(),
         onZoneMistake: (zoneId) => this.onZoneMistake(zoneId),
         onCombo: (combo) => this.onCombo(combo),
+        onScreenShake: (intensity, duration) => this.shakeNode(this.playView, intensity, duration),
       },
       this.context,
       this.themeTextures.get(level.theme) ?? null,
@@ -1376,6 +1430,15 @@ export class GameApp extends Component {
     this.comboLabel = this.createLabel(this.playView, 'Combo', '', 36, new Color(100, 255, 150));
     this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 180, DESIGN_HEIGHT / 2 - 50, 0);
 
+    // 连击进度条 — 顶栏下方
+    const comboBarBg = this.createGraphics(this.playView, 'ComboBarBg');
+    comboBarBg.fillColor = new Color(50, 58, 65);
+    comboBarBg.roundRect(-200, DESIGN_HEIGHT / 2 - 115, 400, 12, 6);
+    comboBarBg.fill();
+    this.comboProgressBar = this.createGraphics(this.playView, 'ComboBar');
+    this.comboProgressLabel = this.createLabel(this.playView, 'ComboBarLabel', '', 18, new Color(200, 220, 255));
+    this.comboProgressLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 100, 0);
+
     // 暂停按钮 — 右上角
     const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 50, () => this.showPause());
 
@@ -1642,7 +1705,10 @@ export class GameApp extends Component {
     }
 
     const level = levelConfigs[this.currentLevelIndex];
-    if (coverage >= level.targetCoverage && this.state !== GameState.Result && !this._finishing) {
+    // 使用容差比较：显示用 Math.round(coverage*100) 四舍五入到整数百分比，
+    // 判定也需对齐，否则 coverage=0.5997 时显示"60%"但 0.5997<0.60 导致不触发完成
+    const COVERAGE_EPSILON = 0.005;
+    if (coverage >= level.targetCoverage - COVERAGE_EPSILON && this.state !== GameState.Result && !this._finishing) {
       // 延迟到下一帧执行通关，避免在引擎事件分发栈帧中同步调用
       // showResult() 的 destroyAllChildren + addComponent(BlockInputEvents)
       // 会触发 PointerEventDispatcher 重新排序处理器列表，访问已销毁节点的
@@ -1755,6 +1821,12 @@ export class GameApp extends Component {
       this.longestCombo = combo;
     }
 
+    // 累计连击奖励积分（每次刮除基础分 10）
+    this.comboBonusAccumulator.add(10, combo);
+
+    // 更新连击进度条
+    this.updateComboProgressBar(combo);
+
     // 连击特效
     if (this.comboEffects) {
       this.comboEffects.onComboUpdate(combo);
@@ -1762,7 +1834,8 @@ export class GameApp extends Component {
 
     if (this.comboLabel) {
       if (combo >= 3) {
-        this.comboLabel.string = `🔥 x${combo}`;
+        const mult = getComboMultiplier(combo);
+        this.comboLabel.string = mult > 1 ? `🔥 x${combo} (${mult}x)` : `🔥 x${combo}`;
         // 里程碑连击特效：只在达到新里程碑时触发
         if ((combo === 3 || combo === 5 || combo === 10 || combo === 15 || combo === 20) && combo > (this._lastComboFlash || 0)) {
           this._lastComboFlash = combo;
@@ -1775,8 +1848,44 @@ export class GameApp extends Component {
       } else if (combo === 0) {
         // 只有连击归零时才清空显示（被错误重置时）
         this.comboLabel.string = '';
+        // 清空进度条
+        this.updateComboProgressBar(0);
       }
       // combo 为 1 或 2 时保持当前显示不变，不闪烁
+    }
+  }
+
+  /**
+   * 更新连击进度条
+   */
+  private updateComboProgressBar(combo: number): void {
+    if (!this.comboProgressBar) return;
+    this.comboProgressBar.clear();
+
+    if (combo < 3) {
+      if (this.comboProgressLabel) this.comboProgressLabel.string = '';
+      return;
+    }
+
+    const progress = getComboProgress(combo);
+    const barWidth = 400;
+    const filledWidth = barWidth * Math.min(1, progress);
+
+    // 根据连击等级着色
+    const mult = getComboMultiplier(combo);
+    const barColor = mult >= 5 ? new Color(255, 69, 0) :
+                     mult >= 3 ? new Color(255, 140, 0) :
+                     mult >= 2 ? new Color(255, 215, 0) :
+                     new Color(100, 255, 150);
+
+    this.comboProgressBar.fillColor = barColor;
+    this.comboProgressBar.roundRect(-200, DESIGN_HEIGHT / 2 - 115, filledWidth, 12, 6);
+    this.comboProgressBar.fill();
+
+    // 显示距离下一里程碑的进度
+    const next = getNextMilestone(combo);
+    if (next && this.comboProgressLabel) {
+      this.comboProgressLabel.string = `距 x${next.nextMilestone} 还差 ${next.remaining}`;
     }
   }
 
@@ -1793,10 +1902,7 @@ export class GameApp extends Component {
       this.comboFlashLabel = null;
     }
 
-    const comboText = combo >= 20 ? `🔥🔥🔥 ${combo}连击！` :
-                      combo >= 10 ? `🔥🔥 ${combo}连击！` :
-                      combo >= 5 ? `🔥 ${combo}连击！` :
-                      `${combo}连击！`;
+    const comboText = MILESTONE_LABELS[combo] ?? `${combo}连击！`;
 
     // 连击文字跟随最后刮除位置显示
     const pos = this.scratchBoard?.lastScratchPosition ?? { x: 0, y: 0 };
@@ -1997,6 +2103,7 @@ export class GameApp extends Component {
       elapsedSeconds,
       mistakes: this.mistakes,
       longestCombo: this.longestCombo,
+      comboBonusScore: this.comboBonusAccumulator.totalBonus,
     });
 
     // 成就：关卡完成
@@ -2054,9 +2161,12 @@ export class GameApp extends Component {
     elapsedSeconds: number;
     mistakes: number;
     longestCombo: number;
+    comboBonusScore?: number;
   }): LevelResult {
     const { level, coverage, elapsedSeconds, mistakes, longestCombo } = input;
-    const completed = coverage >= level.targetCoverage;
+    // 与 onCoverageUpdate 保持一致的容差比较（见上方 COVERAGE_EPSILON 说明）
+    const COVERAGE_EPSILON = 0.005;
+    const completed = coverage >= level.targetCoverage - COVERAGE_EPSILON;
 
     if (!completed) {
       return {
@@ -2067,6 +2177,7 @@ export class GameApp extends Component {
         longestCombo,
         stars: 0,
         completed: false,
+        comboBonusScore: input.comboBonusScore ?? 0,
       };
     }
 
@@ -2116,6 +2227,7 @@ export class GameApp extends Component {
       longestCombo,
       stars: Math.max(1, Math.min(5, stars)),
       completed: true,
+      comboBonusScore: input.comboBonusScore ?? 0,
     };
   }
 
@@ -2393,6 +2505,7 @@ export class GameApp extends Component {
       ['通关时间', `${result.elapsedSeconds}秒`],
       ['错误次数', `${result.mistakes}`],
       ['最长连击', `${result.longestCombo}`],
+      ['连击奖励', `+${result.comboBonusScore}`],
     ];
 
     stats.forEach((stat, index) => {
@@ -2411,7 +2524,21 @@ export class GameApp extends Component {
     if (result.completed) {
       const progress = this.context.loadProgress();
       const { progress: newProgress, unlocks } = applyLevelResult(progress, level, result, toolConfigs, levelConfigs);
-      this.context.saveProgress(newProgress);
+
+      // 代币奖励
+      const coinReward = calcLevelCoins(result, this.longestCombo);
+      const progressWithCoins = { ...newProgress, coins: addCoins(newProgress.coins, coinReward) };
+      this.context.saveProgress(progressWithCoins);
+
+      // 显示代币奖励
+      if (coinReward > 0) {
+        const coinLabel = this.createLabel(
+          this.resultView, 'CoinReward',
+          `💰 +${coinReward}`,
+          32, new Color(255, 200, 50),
+        );
+        coinLabel.node.setPosition(0, -180, 0);
+      }
 
       if (unlocks.newAlbumEntries.length > 0) {
         const unlockLabel = this.createLabel(
@@ -2531,7 +2658,7 @@ export class GameApp extends Component {
     const nextBtn = this.createButton(
       this.resultView,
       'NextBtn',
-      result.completed ? '下一关' : '重试',
+      result.completed ? '▶ 下一关' : '▶ 重试',
       240,
       64,
       () => {
@@ -2565,6 +2692,29 @@ export class GameApp extends Component {
       menuGfx.roundRect(-120, -32, 240, 64, 32);
       menuGfx.fill();
     }
+    btnY -= 80;
+
+    // “再来一次”按钮 — 通关时显示，位处最醒目位置
+    if (result.completed) {
+      const retryBtn = this.createButton(
+        this.resultView,
+        'RetryBtn',
+        '🔄 再来一次',
+        360,
+        64,
+        () => {
+          // 不改变关卡索引，直接重开当前关
+          this.showPlay();
+        },
+      );
+      retryBtn.setPosition(0, btnY, 0);
+      const retryGfx = retryBtn.getComponent(Graphics);
+      if (retryGfx) {
+        retryGfx.fillColor = new Color(234, 88, 12);
+        retryGfx.roundRect(-180, -32, 360, 64, 32);
+        retryGfx.fill();
+      }
+    }
 
     // 交错入场动画：结果界面元素依次滑入
     this.animateResultEntrance();
@@ -2585,6 +2735,56 @@ export class GameApp extends Component {
           tween(child).to(0.35, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }),
         )
         .start();
+    });
+  }
+
+  /**
+   * 时间耗尽时显示续命按钮（+5秒，最多 3 次）
+   */
+  private _overtimeBtnNode: Node | null = null;
+  private _overtimeScheduled = false;
+  private showOvertimeButton(): void {
+    // 防止重复触发
+    if (this._overtimeBtnNode?.isValid || this._overtimeScheduled) return;
+    this._overtimeScheduled = true;
+
+    const btnNode = new Node('OvertimeBtn');
+    btnNode.layer = UI_2D_LAYER;
+    btnNode.setParent(this.playView);
+    const btnUT = btnNode.addComponent(UITransform);
+    btnUT.setContentSize(300, 70);
+    btnNode.setPosition(0, -BOARD_SIZE / 2 + 60, 0);
+
+    const gfx = btnNode.addComponent(Graphics);
+    gfx.fillColor = new Color(245, 158, 11);
+    gfx.roundRect(-150, -35, 300, 70, 35);
+    gfx.fill();
+
+    const label = this.createLabel(btnNode, 'Label', `⏱ +5秒 (${this.overtimeUsed}/${this.MAX_OVERTIME})`, 30, Color.WHITE);
+    label.node.setPosition(0, 0, 0);
+
+    this._overtimeBtnNode = btnNode;
+
+    // 3 秒后自动消失并结算
+    this.scheduleOnce(() => {
+      if (btnNode.isValid) {
+        btnNode.destroy();
+        this._overtimeBtnNode = null;
+      }
+      this._overtimeScheduled = false;
+      this.finishLevel();
+    }, 3);
+
+    btnNode.on(Node.EventType.TOUCH_END, () => {
+      if (!btnNode.isValid) return;
+      this.overtimeUsed++;
+      // 延长 5 秒：将 startTime 向后推 5 秒
+      this.startTime += 5000;
+      btnNode.destroy();
+      this._overtimeBtnNode = null;
+      this._overtimeScheduled = false;
+      this.context.vibrate(20);
+      this.audio.playEffect('sfx-combo', 0.5);
     });
   }
 
@@ -2609,6 +2809,7 @@ export class GameApp extends Component {
           elapsedSeconds: this.lastResult.elapsedSeconds,
           mistakes: this.lastResult.mistakes,
           longestCombo: this.lastResult.longestCombo,
+          comboBonusScore: this.lastResult.comboBonusScore,
         };
         
         // 应用奖励（会额外增加星星到总星数）
@@ -2838,6 +3039,199 @@ export class GameApp extends Component {
     nameLabel.node.setPosition(0, -size / 2 + 45, 0);
 
     return card;
+  }
+
+  // ==================== Shop / Daily / Endless Popups ====================
+
+  private showShop(): void {
+    const progress = this.context.loadProgress();
+    const popup = this.createPopupOverlay(this.menuView, '商店', 580, 700);
+
+    // 代币余额
+    const coinsLabel = this.createLabel(popup, 'Coins', `💰 ${progress.coins}`, 36, new Color(255, 200, 50));
+    coinsLabel.node.setPosition(0, 280, 0);
+
+    // 商品列表
+    SHOP_ITEMS.forEach((item, i) => {
+      const y = 200 - i * 120;
+      const owned = !item.consumable && progress.purchasedItems.includes(item.id);
+
+      // 物品行背景
+      const rowBg = this.createGraphics(popup, `ShopRow${i}`);
+      rowBg.fillColor = new Color(50, 58, 65);
+      rowBg.roundRect(-250, y - 40, 500, 90, 12);
+      rowBg.fill();
+
+      // 图标 + 名称
+      const nameLabel = this.createLabel(popup, `ShopName${i}`, `${item.icon} ${item.displayName}`, 28, Color.WHITE);
+      nameLabel.node.setPosition(-100, y + 15, 0);
+
+      // 描述
+      const descLabel = this.createLabel(popup, `ShopDesc${i}`, item.description, 20, new Color(160, 170, 180));
+      descLabel.node.setPosition(-100, y - 15, 0);
+
+      // 购买按钮
+      const btnText = owned ? '已拥有' : `💰 ${item.cost}`;
+      const buyBtn = this.createButton(popup, `BuyBtn${i}`, btnText, 120, 44, () => {
+        const current = this.context.loadProgress();
+        const newCoins = current.coins - item.cost;
+        if (newCoins < 0) {
+          this.showFloatingText('代币不足!', new Color(239, 68, 68), 0);
+          return;
+        }
+        const updated = { ...current, coins: newCoins };
+        if (!item.consumable) {
+          updated.purchasedItems = [...current.purchasedItems, item.id];
+        }
+        this.context.saveProgress(updated);
+        this.audio.playEffect('sfx-reward', 0.5);
+        this.showFloatingText(`购买成功!`, new Color(16, 185, 129), 0);
+        // 刷新商店
+        popup.destroy();
+        this.showShop();
+      });
+      buyBtn.setPosition(180, y, 0);
+      const buyGfx = buyBtn.getComponent(Graphics);
+      if (buyGfx) {
+        buyGfx.fillColor = owned ? new Color(60, 68, 75) : new Color(16, 185, 129);
+        buyGfx.roundRect(-60, -22, 120, 44, 22);
+        buyGfx.fill();
+      }
+    });
+
+    // 关闭按钮
+    const closeBtn = this.createButton(popup, 'Close', '✕ 关闭', 200, 50, () => popup.destroy());
+    closeBtn.setPosition(0, -300, 0);
+    const closeGfx = closeBtn.getComponent(Graphics);
+    if (closeGfx) {
+      closeGfx.fillColor = new Color(60, 68, 75);
+      closeGfx.roundRect(-100, -25, 200, 50, 25);
+      closeGfx.fill();
+    }
+  }
+
+  private showDailyChallenge(): void {
+    const progress = this.context.loadProgress();
+    const todayStr = getTodayStr();
+    const challengeType = getDailyChallengeType(todayStr);
+    const levelIndex = getDailyChallengeLevelIndex(todayStr, levelConfigs.length);
+    const info = CHALLENGE_INFO[challengeType];
+    const alreadyDone = isDailyChallengeCompleted(progress.dailyChallenges, todayStr);
+
+    const popup = this.createPopupOverlay(this.menuView, '每日挑战', 560, 500);
+
+    // 挑战信息
+    const titleLabel = this.createLabel(popup, 'ChallengeTitle', `${info.icon} ${info.name}`, 40, new Color(245, 158, 11));
+    titleLabel.node.setPosition(0, 180, 0);
+
+    const descLabel = this.createLabel(popup, 'ChallengeDesc', info.description, 28, new Color(200, 210, 220));
+    descLabel.node.setPosition(0, 120, 0);
+
+    const levelName = levelConfigs[levelIndex].scenarioName ?? levelConfigs[levelIndex].title;
+    const levelLabel = this.createLabel(popup, 'LevelName', `关卡: ${levelName}`, 24, new Color(160, 170, 180));
+    levelLabel.node.setPosition(0, 70, 0);
+
+    if (alreadyDone) {
+      const doneLabel = this.createLabel(popup, 'Done', '✅ 今日挑战已完成!', 32, new Color(16, 185, 129));
+      doneLabel.node.setPosition(0, 10, 0);
+    } else {
+      const rewardLabel = this.createLabel(popup, 'Reward', `奖励: 💰50 + 经验`, 26, new Color(255, 200, 50));
+      rewardLabel.node.setPosition(0, 10, 0);
+
+      // 开始挑战按钮
+      const startBtn = this.createButton(popup, 'StartChallenge', '开始挑战', 240, 56, () => {
+        popup.destroy();
+        this.currentLevelIndex = levelIndex;
+        // 标记为每日挑战模式（简化处理：直接开始关卡）
+        this.showPlay();
+      });
+      startBtn.setPosition(0, -60, 0);
+      const startGfx = startBtn.getComponent(Graphics);
+      if (startGfx) {
+        startGfx.fillColor = new Color(234, 88, 12);
+        startGfx.roundRect(-120, -28, 240, 56, 28);
+        startGfx.fill();
+      }
+    }
+
+    // 关闭按钮
+    const closeBtn = this.createButton(popup, 'Close', '✕ 关闭', 200, 50, () => popup.destroy());
+    closeBtn.setPosition(0, -180, 0);
+    const closeGfx = closeBtn.getComponent(Graphics);
+    if (closeGfx) {
+      closeGfx.fillColor = new Color(60, 68, 75);
+      closeGfx.roundRect(-100, -25, 200, 50, 25);
+      closeGfx.fill();
+    }
+  }
+
+  private showEndlessMode(): void {
+    const progress = this.context.loadProgress();
+    const popup = this.createPopupOverlay(this.menuView, '无尽模式', 560, 500);
+
+    // 历史最高
+    const highScoreLabel = this.createLabel(popup, 'HighScore', `🏆 最高分: ${progress.endlessHighScore}`, 32, new Color(245, 158, 11));
+    highScoreLabel.node.setPosition(0, 160, 0);
+
+    const descLabel = this.createLabel(popup, 'Desc', '从已有关卡中随机抽取\n时间越来越紧！', 26, new Color(200, 210, 220));
+    descLabel.node.setPosition(0, 90, 0);
+
+    // 开始按钮
+    const startBtn = this.createButton(popup, 'StartEndless', '♾️ 开始挑战', 280, 64, () => {
+      popup.destroy();
+      // 简化处理：从随机关卡开始，进入普通游戏流程
+      const rng = createEndlessRng();
+      const baseLevel = pickRandomLevel(levelConfigs, rng);
+      const endlessLevel = generateEndlessLevel(baseLevel, 1, rng);
+      // 使用原始关卡索引开始游戏（简化）
+      this.currentLevelIndex = levelConfigs.indexOf(baseLevel);
+      this.showPlay();
+    });
+    startBtn.setPosition(0, -20, 0);
+    const startGfx = startBtn.getComponent(Graphics);
+    if (startGfx) {
+      startGfx.fillColor = new Color(139, 92, 246);
+      startGfx.roundRect(-140, -32, 280, 64, 32);
+      startGfx.fill();
+    }
+
+    // 关闭按钮
+    const closeBtn = this.createButton(popup, 'Close', '✕ 关闭', 200, 50, () => popup.destroy());
+    closeBtn.setPosition(0, -140, 0);
+    const closeGfx = closeBtn.getComponent(Graphics);
+    if (closeGfx) {
+      closeGfx.fillColor = new Color(60, 68, 75);
+      closeGfx.roundRect(-100, -25, 200, 50, 25);
+      closeGfx.fill();
+    }
+  }
+
+  /** 通用弹窗背景容器 */
+  private createPopupOverlay(parent: Node, title: string, width: number, height: number): Node {
+    const popup = new Node('Popup');
+    popup.setParent(parent);
+    popup.layer = UI_2D_LAYER;
+    const popupUT = popup.addComponent(UITransform);
+    popupUT.setContentSize(width, height);
+    popup.setPosition(0, 0, 0);
+
+    // 半透明遮罩
+    const mask = this.createGraphics(popup, 'Mask');
+    mask.fillColor = new Color(0, 0, 0, 150);
+    mask.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
+    mask.fill();
+
+    // 面板背景
+    const panel = this.createGraphics(popup, 'Panel');
+    panel.fillColor = new Color(35, 42, 50);
+    panel.roundRect(-width / 2, -height / 2, width, height, 20);
+    panel.fill();
+
+    // 标题
+    const titleLabel = this.createLabel(popup, 'PopupTitle', title, 36, Color.WHITE);
+    titleLabel.node.setPosition(0, height / 2 - 40, 0);
+
+    return popup;
   }
 
   // ==================== Settings View ====================
