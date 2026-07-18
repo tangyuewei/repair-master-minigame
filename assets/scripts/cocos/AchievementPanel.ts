@@ -16,7 +16,9 @@ const UI_2D_LAYER = 1 << 25;
 
 export class AchievementPanel {
   private system: AchievementSystem;
-  private panelNode: Node | null = null;
+  private rootNode: Node | null = null;      // 全屏遮罩根节点
+  private panelNode: Node | null = null;     // 中间内容面板
+  private listContent: Node | null = null;
   private toastNode: Node | null = null;
   private toastParent: Node | null = null; // Toast 挂载点（通常是 playView）
   private readonly TOAST_DURATION = 2.5;
@@ -31,31 +33,53 @@ export class AchievementPanel {
     this.toastParent = parent;
   }
 
-  /** 创建成就面板（全屏列表，默认隐藏） */
-  build(parentNode: Node, boardSize: number): void {
+  /** 创建成就面板（全屏弹窗，默认隐藏） */
+  build(parentNode: Node, screenWidth: number, screenHeight: number, boardSize: number): void {
+    // 全屏根节点：用于承载遮罩并统一显隐
+    this.rootNode = new Node('AchievementRoot');
+    this.rootNode.layer = UI_2D_LAYER;
+    this.rootNode.setParent(parentNode);
+    const rootUT = this.rootNode.addComponent(UITransform);
+    rootUT.setContentSize(screenWidth, screenHeight);
+    this.rootNode.setPosition(0, 0, 0);
+    this.rootNode.active = false;
+
+    // 全屏半透明遮罩
+    const overlay = this.rootNode.addComponent(Graphics);
+    overlay.fillColor = new Color(0, 0, 0, 180);
+    overlay.rect(-screenWidth / 2, -screenHeight / 2, screenWidth, screenHeight);
+    overlay.fill();
+
+    // 吞触摸：阻止穿透到下面的关卡卡片，同时点击遮罩区域关闭面板
+    const halfW = boardSize / 2;
+    const halfH = boardSize / 2;
+    this.rootNode.on(Node.EventType.TOUCH_START, (e: EventTouch) => { e.propagationStopped = true; });
+    this.rootNode.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => { e.propagationStopped = true; });
+    this.rootNode.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
+      e.propagationStopped = true;
+      const uiPos = e.getUILocation();
+      if (uiPos.x < -halfW || uiPos.x > halfW || uiPos.y < -halfH || uiPos.y > halfH) {
+        this.toggle(false);
+      }
+    });
+
+    // 中间面板
     this.panelNode = new Node('AchievementPanel');
     this.panelNode.layer = UI_2D_LAYER;
+    this.panelNode.setParent(this.rootNode);
     const ut = this.panelNode.addComponent(UITransform);
     ut.setContentSize(boardSize, boardSize);
     this.panelNode.setPosition(0, 0, 0);
-    this.panelNode.active = false;
 
-    // Mask：裁剪滚动列表超出 600x600 面板的部分
+    // Mask：裁剪滚动列表超出面板的部分
     const mask = this.panelNode.addComponent(Mask);
     mask.type = Mask.Type.RECT;
 
-    // 背景遮罩
+    // 面板背景：不透明深色，避免后面关卡卡片透过来影响可读性
     const bgGfx = this.panelNode.addComponent(Graphics);
-    bgGfx.fillColor = new Color(0, 0, 0, 200);
+    bgGfx.fillColor = new Color(35, 42, 50, 255);
     bgGfx.rect(-boardSize / 2, -boardSize / 2, boardSize, boardSize);
     bgGfx.fill();
-
-    // 吞触摸：阻止穿透到下面的关卡卡片（Critical）
-    // 列表项点击不需穿透，但若用户点空白处也不要触发关卡
-    const swallow = (e: EventTouch) => { e.propagationStopped = true; };
-    this.panelNode.on(Node.EventType.TOUCH_START, swallow);
-    this.panelNode.on(Node.EventType.TOUCH_MOVE, swallow);
-    this.panelNode.on(Node.EventType.TOUCH_END, swallow);
 
     // 标题
     const titleNode = new Node('Title');
@@ -71,6 +95,31 @@ export class AchievementPanel {
     titleLabel.horizontalAlign = 1; // CENTER
     titleLabel.verticalAlign = 1;
 
+    // 关闭按钮（右上角）
+    const closeBtn = new Node('CloseBtn');
+    closeBtn.layer = UI_2D_LAYER;
+    closeBtn.setParent(this.panelNode);
+    const closeBtnUt = closeBtn.addComponent(UITransform);
+    closeBtnUt.setContentSize(44, 44);
+    closeBtn.setPosition(boardSize / 2 - 40, boardSize / 2 - 40, 0);
+    const closeBtnGfx = closeBtn.addComponent(Graphics);
+    closeBtnGfx.fillColor = new Color(80, 85, 95, 255);
+    closeBtnGfx.roundRect(-22, -22, 44, 44, 22);
+    closeBtnGfx.fill();
+    const closeLblNode = new Node('CloseLabel');
+    closeLblNode.layer = UI_2D_LAYER;
+    closeLblNode.setParent(closeBtn);
+    const closeLblUt = closeLblNode.addComponent(UITransform);
+    closeLblUt.setContentSize(44, 44);
+    closeLblNode.setPosition(0, 0, 0);
+    const closeLbl = closeLblNode.addComponent(Label);
+    closeLbl.string = '✕';
+    closeLbl.fontSize = 24;
+    closeLbl.color = Color.WHITE;
+    closeLbl.horizontalAlign = 1;
+    closeLbl.verticalAlign = 1;
+    closeBtn.on(Node.EventType.TOUCH_END, () => this.toggle(false));
+
     // 滚动列表容器（content size 设大，确保所有滚动位置都覆盖面板触摸区）
     this.listContent = new Node('AchievementList');
     this.listContent.layer = UI_2D_LAYER;
@@ -82,11 +131,9 @@ export class AchievementPanel {
     // 拖动滚动
     this.setupDragScroll();
 
-    this.panelNode.setParent(parentNode);
     this.renderList();
   }
 
-  private listContent: Node | null = null;
   private isDragging = false;
   private dragStartScreenY = 0;
   private contentStartY = 0;
@@ -120,9 +167,9 @@ export class AchievementPanel {
 
   /** 显示/隐藏面板 */
   toggle(visible?: boolean): void {
-    if (!this.panelNode) return;
-    this.panelNode.active = visible ?? !this.panelNode.active;
-    if (this.panelNode.active) {
+    if (!this.rootNode) return;
+    this.rootNode.active = visible ?? !this.rootNode.active;
+    if (this.rootNode.active) {
       this.renderList();
     }
   }
@@ -319,7 +366,7 @@ export class AchievementPanel {
     lbl.verticalAlign = 1;
 
     // 挂到 toastParent（通常是 playView 以便游戏中可见）
-    const parent = this.toastParent ?? (this.panelNode ? this.panelNode.parent : null);
+    const parent = this.toastParent ?? (this.rootNode ? this.rootNode.parent : null);
     if (parent) {
       this.toastNode.setParent(parent);
     }

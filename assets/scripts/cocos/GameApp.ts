@@ -569,7 +569,7 @@ export class GameApp extends Component {
     if (!this.achievementPanel) {
       this.achievementPanel = new AchievementPanel(this.achievementSystem);
     }
-    this.achievementPanel.build(this.menuView, BOARD_SIZE);
+    this.achievementPanel.build(this.menuView, DESIGN_WIDTH, DESIGN_HEIGHT, BOARD_SIZE);
   }
 
   private createLevelCard(
@@ -967,12 +967,8 @@ export class GameApp extends Component {
       signBtnGfx.fillColor = new Color(16, 185, 129);
       signBtnGfx.roundRect(-120, -25, 240, 50, 25);
       signBtnGfx.fill();
-      const signBtnLbl = signBtn.addComponent(Label);
-      signBtnLbl.string = '签到领奖';
-      signBtnLbl.fontSize = 26;
-      signBtnLbl.color = Color.WHITE;
-      signBtnLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
-      signBtnLbl.verticalAlign = VerticalTextAlignment.CENTER;
+      const signBtnLbl = this.createLabel(signBtn, 'Label', '签到领奖', 26, Color.WHITE);
+      signBtnLbl.node.setPosition(0, 0, 0);
 
       signBtn.on(Node.EventType.TOUCH_END, () => {
         data.lastSignDate = today;
@@ -993,29 +989,14 @@ export class GameApp extends Component {
     const closeBtnUT = closeBtn.addComponent(UITransform);
     closeBtnUT.setContentSize(240, 50);
     closeBtn.setPosition(0, -panelH / 2 + 55, 0);
-    if (!canSign) {
-      const closeBtnGfx = closeBtn.addComponent(Graphics);
-      closeBtnGfx.fillColor = new Color(60, 68, 75);
-      closeBtnGfx.roundRect(-120, -25, 240, 50, 25);
-      closeBtnGfx.fill();
-      const closeLbl = closeBtn.addComponent(Label);
-      closeLbl.string = '关闭';
-      closeLbl.fontSize = 26;
-      closeLbl.color = new Color(200, 200, 200);
-      closeLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
-      closeLbl.verticalAlign = VerticalTextAlignment.CENTER;
-    } else {
+    const closeBtnGfx = closeBtn.addComponent(Graphics);
+    closeBtnGfx.fillColor = new Color(60, 68, 75);
+    closeBtnGfx.roundRect(-120, -25, 240, 50, 25);
+    closeBtnGfx.fill();
+    const closeLbl = this.createLabel(closeBtn, 'Label', '关闭', 26, new Color(200, 200, 200));
+    closeLbl.node.setPosition(0, 0, 0);
+    if (canSign) {
       closeBtn.setPosition(0, -panelH / 2 + 110, 0);
-      const closeBtnGfx = closeBtn.addComponent(Graphics);
-      closeBtnGfx.fillColor = new Color(60, 68, 75);
-      closeBtnGfx.roundRect(-120, -25, 240, 50, 25);
-      closeBtnGfx.fill();
-      const closeLbl = closeBtn.addComponent(Label);
-      closeLbl.string = '关闭';
-      closeLbl.fontSize = 26;
-      closeLbl.color = new Color(200, 200, 200);
-      closeLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
-      closeLbl.verticalAlign = VerticalTextAlignment.CENTER;
     }
 
     closeBtn.on(Node.EventType.TOUCH_END, () => {
