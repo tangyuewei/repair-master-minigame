@@ -1962,7 +1962,7 @@ export class GameApp extends Component {
     label.node.setPosition(0, 0, 0);
 
     // 里程碑震动反馈
-    this.shakeNode(this.playView, 3, 0.12);
+    this.shakeNode(this.playView, 2, 0.08);
 
     // 浮动上升文字（Juicy Text）
     const milestoneColors: Record<string, Color> = {
@@ -2009,8 +2009,8 @@ export class GameApp extends Component {
           this._lastComboFlash = combo;
           this.audio.playEffect('sfx-combo', 0.6);
           // 连击里程碑震动：级别越高震动越强
-          const shakeIntensity = combo >= 20 ? 6 : combo >= 10 ? 5 : 3;
-          this.shakeNode(this.playView, shakeIntensity, 0.15);
+          const shakeIntensity = combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
+          this.shakeNode(this.playView, shakeIntensity, 0.1);
           this.showComboFlash(combo);
         }
       } else if (combo === 0) {

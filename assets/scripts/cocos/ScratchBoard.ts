@@ -923,8 +923,8 @@ export class ScratchBoard extends Component {
 
       // 大面积刮除时的屏幕微震反馈（≥8 格触发，越多越强烈）
       if (erasedCount >= 8 && this.callbacks?.onScreenShake) {
-        const intensity = Math.min(4, 1 + erasedCount * 0.3);
-        this.callbacks.onScreenShake(intensity, 0.12);
+        const intensity = Math.min(2, 0.5 + erasedCount * 0.15);
+        this.callbacks.onScreenShake(intensity, 0.08);
       }
     }
     // 注意：刮到已清理区域（changedCells === 0）不重置连击
