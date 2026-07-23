@@ -44,11 +44,17 @@ export class AchievementPanel {
     this.rootNode.setPosition(0, 0, 0);
     this.rootNode.active = false;
 
-    // 全屏半透明遮罩
+    // 全屏半透明遮罩（渐变效果）
     const overlay = this.rootNode.addComponent(Graphics);
-    overlay.fillColor = new Color(0, 0, 0, 180);
-    overlay.rect(-screenWidth / 2, -screenHeight / 2, screenWidth, screenHeight);
-    overlay.fill();
+    const ovSteps = 6;
+    for (let i = 0; i < ovSteps; i++) {
+      const t = i / ovSteps;
+      const alpha = Math.round(140 + t * 60);
+      overlay.fillColor = new Color(0, 0, 0, alpha);
+      const yTop = screenHeight / 2 - (screenHeight / ovSteps) * i;
+      overlay.rect(-screenWidth / 2, yTop - screenHeight / ovSteps, screenWidth, screenHeight / ovSteps + 1);
+      overlay.fill();
+    }
 
     // 吞触摸：阻止穿透到下面的关卡卡片，同时点击遮罩区域关闭面板
     const halfW = boardSize / 2;
@@ -75,11 +81,43 @@ export class AchievementPanel {
     const mask = this.panelNode.addComponent(Mask);
     mask.type = Mask.Type.RECT;
 
-    // 面板背景：不透明深色，避免后面关卡卡片透过来影响可读性
+    // 面板背景：深色渐变
     const bgGfx = this.panelNode.addComponent(Graphics);
-    bgGfx.fillColor = new Color(35, 42, 50, 255);
-    bgGfx.rect(-boardSize / 2, -boardSize / 2, boardSize, boardSize);
-    bgGfx.fill();
+    const bgSteps = 8;
+    for (let i = 0; i < bgSteps; i++) {
+      const t = i / bgSteps;
+      const r = Math.round(30 + t * 12);
+      const g = Math.round(36 + t * 14);
+      const b = Math.round(48 + t * 16);
+      bgGfx.fillColor = new Color(r, g, b, 255);
+      const yTop = boardSize / 2 - (boardSize / bgSteps) * i;
+      bgGfx.rect(-boardSize / 2, yTop - boardSize / bgSteps, boardSize, boardSize / bgSteps + 1);
+      bgGfx.fill();
+    }
+
+    // 头部渐变区域（金色调）
+    const headerGfx = new Node('HeaderGfx');
+    headerGfx.layer = UI_2D_LAYER;
+    headerGfx.setParent(this.panelNode);
+    const headerUt = headerGfx.addComponent(UITransform);
+    headerUt.setContentSize(boardSize, 110);
+    headerGfx.setPosition(0, boardSize / 2 - 55, 0);
+    const hdrGfx = headerGfx.addComponent(Graphics);
+    const hdrSteps = 4;
+    for (let i = 0; i < hdrSteps; i++) {
+      const t = i / hdrSteps;
+      const r = Math.round(55 + t * 15);
+      const g = Math.round(45 + t * 10);
+      const b = Math.round(20 + t * 8);
+      hdrGfx.fillColor = new Color(r, g, b, 255);
+      const yTop = 55 - (110 / hdrSteps) * i;
+      hdrGfx.rect(-boardSize / 2, yTop - 110 / hdrSteps, boardSize, 110 / hdrSteps + 1);
+      hdrGfx.fill();
+    }
+    // 头部底部分隔线
+    hdrGfx.fillColor = new Color(255, 215, 0, 60);
+    hdrGfx.rect(-boardSize / 2, -55, boardSize, 2);
+    hdrGfx.fill();
 
     // 标题
     const titleNode = new Node('Title');
@@ -87,7 +125,7 @@ export class AchievementPanel {
     titleNode.setParent(this.panelNode);
     const titleUt = titleNode.addComponent(UITransform);
     titleUt.setContentSize(500, 70);
-    titleNode.setPosition(0, boardSize / 2 - 60, 0);
+    titleNode.setPosition(0, boardSize / 2 - 45, 0);
     const titleLabel = titleNode.addComponent(Label);
     titleLabel.string = '🏆 成就';
     titleLabel.fontSize = 40;
@@ -95,7 +133,24 @@ export class AchievementPanel {
     titleLabel.horizontalAlign = 1; // CENTER
     titleLabel.verticalAlign = 1;
 
-    // 关闭按钮（右上角）
+    // 进度统计（标题下方）
+    const allProgress = this.system.getAllProgress();
+    const unlockedCount = allProgress.filter(p => p.unlocked).length;
+    const totalCount = allProgress.length;
+    const statsNode = new Node('Stats');
+    statsNode.layer = UI_2D_LAYER;
+    statsNode.setParent(this.panelNode);
+    const statsUt = statsNode.addComponent(UITransform);
+    statsUt.setContentSize(400, 30);
+    statsNode.setPosition(0, boardSize / 2 - 85, 0);
+    const statsLabel = statsNode.addComponent(Label);
+    statsLabel.string = `已解锁 ${unlockedCount}/${totalCount}`;
+    statsLabel.fontSize = 22;
+    statsLabel.color = new Color(200, 190, 150, 200);
+    statsLabel.horizontalAlign = 1;
+    statsLabel.verticalAlign = 1;
+
+    // 关闭按钮（右上角，圆形半透明）
     const closeBtn = new Node('CloseBtn');
     closeBtn.layer = UI_2D_LAYER;
     closeBtn.setParent(this.panelNode);
@@ -103,9 +158,13 @@ export class AchievementPanel {
     closeBtnUt.setContentSize(44, 44);
     closeBtn.setPosition(boardSize / 2 - 40, boardSize / 2 - 40, 0);
     const closeBtnGfx = closeBtn.addComponent(Graphics);
-    closeBtnGfx.fillColor = new Color(80, 85, 95, 255);
+    closeBtnGfx.fillColor = new Color(255, 255, 255, 30);
     closeBtnGfx.roundRect(-22, -22, 44, 44, 22);
     closeBtnGfx.fill();
+    closeBtnGfx.strokeColor = new Color(255, 255, 255, 60);
+    closeBtnGfx.lineWidth = 1.5;
+    closeBtnGfx.roundRect(-22, -22, 44, 44, 22);
+    closeBtnGfx.stroke();
     const closeLblNode = new Node('CloseLabel');
     closeLblNode.layer = UI_2D_LAYER;
     closeLblNode.setParent(closeBtn);
@@ -115,17 +174,17 @@ export class AchievementPanel {
     const closeLbl = closeLblNode.addComponent(Label);
     closeLbl.string = '✕';
     closeLbl.fontSize = 24;
-    closeLbl.color = Color.WHITE;
+    closeLbl.color = new Color(255, 255, 255, 200);
     closeLbl.horizontalAlign = 1;
     closeLbl.verticalAlign = 1;
     closeBtn.on(Node.EventType.TOUCH_END, () => this.toggle(false));
 
-    // 滚动列表容器（content size 设大，确保所有滚动位置都覆盖面板触摸区）
+    // 滚动列表容器
     this.listContent = new Node('AchievementList');
     this.listContent.layer = UI_2D_LAYER;
     this.listContent.setParent(this.panelNode);
     const listUt = this.listContent.addComponent(UITransform);
-    listUt.setContentSize(boardSize, 2000); // 足够大以覆盖所有滚动位置
+    listUt.setContentSize(boardSize, 2000);
     this.listContent.setPosition(0, 0, 0);
 
     // 拖动滚动
@@ -234,32 +293,64 @@ export class AchievementPanel {
       itemNode.setPosition(0, itemY, 0);
       itemNode.setParent(this.listContent);
 
-      // 背景卡片
+      // 背景卡片（渐变效果）
       const gfx = itemNode.addComponent(Graphics);
       const halfW = itemWidth / 2;
       const halfH = itemHeight / 2;
-      gfx.fillColor = progress.unlocked
-        ? new Color(16, 185, 129, 60)
-        : new Color(50, 55, 65, 200);
-      gfx.roundRect(-halfW, -halfH, itemWidth, itemHeight, 12);
-      gfx.fill();
+
       if (progress.unlocked) {
-        gfx.strokeColor = new Color(16, 185, 129, 150);
-        gfx.lineWidth = 2;
+        // 解锁成就：金色调渐变背景
+        const steps = 3;
+        for (let i = 0; i < steps; i++) {
+          const t = i / steps;
+          const r = Math.round(25 + t * 10);
+          const g = Math.round(55 + t * 12);
+          const b = Math.round(40 + t * 8);
+          gfx.fillColor = new Color(r, g, b, 220);
+          const ySlice = halfH - (itemHeight / steps) * i;
+          gfx.rect(-halfW, ySlice - itemHeight / steps, itemWidth, itemHeight / steps + 1);
+          gfx.fill();
+        }
+        // 金色边框
+        gfx.strokeColor = new Color(255, 215, 0, 80);
+        gfx.lineWidth = 1.5;
+        gfx.roundRect(-halfW, -halfH, itemWidth, itemHeight, 12);
+        gfx.stroke();
+      } else {
+        // 未解锁：深色卡片
+        gfx.fillColor = new Color(42, 48, 58, 200);
+        gfx.roundRect(-halfW, -halfH, itemWidth, itemHeight, 12);
+        gfx.fill();
+        // 微妙边框
+        gfx.strokeColor = new Color(80, 88, 100, 60);
+        gfx.lineWidth = 1;
         gfx.roundRect(-halfW, -halfH, itemWidth, itemHeight, 12);
         gfx.stroke();
       }
 
-      // 图标 (位置：左侧)
+      // 图标 (位置：左侧，圆形背景)
+      const iconBgNode = new Node('IconBg');
+      iconBgNode.layer = UI_2D_LAYER;
+      iconBgNode.setParent(itemNode);
+      const iconBgUt = iconBgNode.addComponent(UITransform);
+      iconBgUt.setContentSize(52, 52);
+      iconBgNode.setPosition(-halfW + 40, 0, 0);
+      const iconBgGfx = iconBgNode.addComponent(Graphics);
+      iconBgGfx.fillColor = progress.unlocked
+        ? new Color(255, 215, 0, 40)
+        : new Color(60, 65, 75, 150);
+      iconBgGfx.circle(0, 0, 26);
+      iconBgGfx.fill();
+
       const iconNode = new Node('Icon');
       iconNode.layer = UI_2D_LAYER;
       iconNode.setParent(itemNode);
       const iconUt = iconNode.addComponent(UITransform);
-      iconUt.setContentSize(60, 60);
+      iconUt.setContentSize(52, 52);
       iconNode.setPosition(-halfW + 40, 0, 0);
       const iconLbl = iconNode.addComponent(Label);
       iconLbl.string = progress.unlocked ? def.icon : '🔒';
-      iconLbl.fontSize = 32;
+      iconLbl.fontSize = 28;
       iconLbl.color = progress.unlocked ? Color.WHITE : new Color(130, 130, 130);
       iconLbl.horizontalAlign = 1;
       iconLbl.verticalAlign = 1;
@@ -270,11 +361,11 @@ export class AchievementPanel {
       titleNode.setParent(itemNode);
       const titleUt = titleNode.addComponent(UITransform);
       titleUt.setContentSize(itemWidth - 120, 32);
-      titleNode.setPosition(20, 12, 0);
+      titleNode.setPosition(20, 14, 0);
       const titleLbl = titleNode.addComponent(Label);
       titleLbl.string = def.title;
       titleLbl.fontSize = 24;
-      titleLbl.color = progress.unlocked ? new Color(255, 215, 0) : Color.WHITE;
+      titleLbl.color = progress.unlocked ? new Color(255, 215, 0) : new Color(200, 205, 215);
       titleLbl.horizontalAlign = 0;
       titleLbl.verticalAlign = 1;
 
@@ -284,11 +375,11 @@ export class AchievementPanel {
       descNode.setParent(itemNode);
       const descUt = descNode.addComponent(UITransform);
       descUt.setContentSize(itemWidth - 120, 24);
-      descNode.setPosition(20, -14, 0);
+      descNode.setPosition(20, -12, 0);
       const descLbl = descNode.addComponent(Label);
       descLbl.string = def.description;
       descLbl.fontSize = 18;
-      descLbl.color = progress.unlocked ? new Color(180, 200, 180) : new Color(150, 150, 150);
+      descLbl.color = progress.unlocked ? new Color(180, 210, 180, 200) : new Color(130, 135, 145, 160);
       descLbl.horizontalAlign = 0;
       descLbl.verticalAlign = 1;
 
@@ -302,16 +393,27 @@ export class AchievementPanel {
         barNode.setPosition(20, -halfH + 12, 0);
 
         const barGfx = barNode.addComponent(Graphics);
-        barGfx.fillColor = new Color(60, 60, 70, 200);
+        barGfx.fillColor = new Color(50, 55, 65, 200);
         barGfx.roundRect(-(itemWidth - 120) / 2, -4, itemWidth - 120, 8, 4);
         barGfx.fill();
         const ratio = Math.min(progress.currentValue / def.condition.target, 1);
-        barGfx.fillColor = new Color(16, 185, 129, 200);
+        // 进度条渐变色（绿→蓝）
+        const barR = Math.round(16 + ratio * 20);
+        const barG = Math.round(185 - ratio * 30);
+        const barB = Math.round(129 + ratio * 60);
+        barGfx.fillColor = new Color(barR, barG, barB, 220);
         barGfx.roundRect(-(itemWidth - 120) / 2, -4, (itemWidth - 120) * ratio, 8, 4);
         barGfx.fill();
       }
-    });
 
+      // 入场动画（交错延迟滑入）
+      itemNode.setPosition(itemWidth, itemY, 0);
+      tween(itemNode)
+        .delay(index * 0.04)
+        .to(0.25, { position: new Vec3(0, itemY, 0) }, { easing: 'backOut' })
+        .start();
+    });
+    
     // 计算滚动边界
     // 列表总高（第一项中心到末项底边的跨度）
     const totalListSpan = (itemCount - 1) * (itemHeight + gap) + itemHeight;

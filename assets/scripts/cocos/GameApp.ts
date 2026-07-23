@@ -369,10 +369,18 @@ export class GameApp extends Component {
         const min = Math.floor(remaining / 60);
         const sec = Math.floor(remaining % 60);
         this.timerLabel.string = `${min}:${sec.toString().padStart(2, '0')}`;
-        if (remaining <= 15) {
+        if (remaining <= 10) {
+          // 最后 10 秒：红色闪烁 + 放大脉冲
+          const flash = Math.sin(Date.now() * 0.01) > 0;
+          this.timerLabel.color = flash ? new Color(255, 50, 50) : new Color(239, 68, 68);
+          const scale = flash ? 1.15 : 1.0;
+          this.timerLabel.node.setScale(scale, scale, 1);
+        } else if (remaining <= 30) {
           this.timerLabel.color = new Color(239, 68, 68);
+          this.timerLabel.node.setScale(1, 1, 1);
         } else {
-          this.timerLabel.color = new Color(255, 200, 100);
+          this.timerLabel.color = new Color(255, 220, 100);
+          this.timerLabel.node.setScale(1, 1, 1);
         }
       }
       if (remaining <= 0) {
@@ -461,7 +469,7 @@ export class GameApp extends Component {
     // 每页6关，2列×3行
     const LEVELS_PER_PAGE = 6;
     const cols = 2;
-    const cardW = 320;
+    const cardW = 300;
     const cardH = 200;
     const gapX = 20;
     const gapY = 15;
@@ -500,14 +508,14 @@ export class GameApp extends Component {
     const subtitleLabel = this.createLabel(this.menuView, 'Sub', 'Repair Master', 18, new Color(220, 240, 230));
     subtitleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 120, 0);
 
-    // 左侧图标组：设置 + 每日签到（账户类）
-    this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 90, DESIGN_HEIGHT / 2 - 80, () => this.showSettings());
+    // 左侧图标组：设置 + 每日签到（账户类）— 内移适配安全边距
+    this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 70, DESIGN_HEIGHT / 2 - 80, () => this.showSettings());
     // 签到按钮：带 "签到" 文字（emoji 不可靠时仍有文字兜底），用暖金色背景突出 CTA
-    this.createSignInIconButton(this.menuView, 'SignInBtn', '🎁', '签到', -DESIGN_WIDTH / 2 + 180, DESIGN_HEIGHT / 2 - 80, () => this.showDailySignIn());
+    this.createSignInIconButton(this.menuView, 'SignInBtn', '🎁', '签到', -DESIGN_WIDTH / 2 + 160, DESIGN_HEIGHT / 2 - 80, () => this.showDailySignIn());
 
-    // 右侧图标组：成就 + 图鉴（进度/收藏类）
-    this.createIconButton(this.menuView, 'AchievementBtn', '🏆', DESIGN_WIDTH / 2 - 180, DESIGN_HEIGHT / 2 - 80, () => this.achievementPanel?.toggle());
-    this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 90, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
+    // 右侧图标组：成就 + 图鉴（进度/收藏类）— 内移适配安全边距
+    this.createIconButton(this.menuView, 'AchievementBtn', '🏆', DESIGN_WIDTH / 2 - 160, DESIGN_HEIGHT / 2 - 80, () => this.achievementPanel?.toggle());
+    this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
 
     // 星数 + 代币显示
     const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 36, new Color(195, 135, 10));
@@ -521,32 +529,33 @@ export class GameApp extends Component {
     // 每日挑战
     const todayStr = getTodayStr();
     const dailyDone = isDailyChallengeCompleted(progress.dailyChallenges, todayStr);
-    const dailyBtn = this.createButton(this.menuView, 'DailyBtn', dailyDone ? '✅ 每日挑战' : '⚡ 每日挑战', 200, 50, () => this.showDailyChallenge());
-    dailyBtn.setPosition(-200, modeY, 0);
+    const modeBtnW = 180;
+    const dailyBtn = this.createButton(this.menuView, 'DailyBtn', dailyDone ? '✅ 每日挑战' : '⚡ 每日挑战', modeBtnW, 50, () => this.showDailyChallenge());
+    dailyBtn.setPosition(-190, modeY, 0);
     const dailyGfx = dailyBtn.getComponent(Graphics);
     if (dailyGfx) {
       dailyGfx.fillColor = dailyDone ? new Color(60, 68, 75) : new Color(234, 88, 12);
-      dailyGfx.roundRect(-100, -25, 200, 50, 25);
+      dailyGfx.roundRect(-modeBtnW / 2, -25, modeBtnW, 50, 25);
       dailyGfx.fill();
     }
 
     // 无尽模式
-    const endlessBtn = this.createButton(this.menuView, 'EndlessBtn', '♾️ 无尽模式', 200, 50, () => this.showEndlessMode());
+    const endlessBtn = this.createButton(this.menuView, 'EndlessBtn', '♾️ 无尽模式', modeBtnW, 50, () => this.showEndlessMode());
     endlessBtn.setPosition(0, modeY, 0);
     const endlessGfx = endlessBtn.getComponent(Graphics);
     if (endlessGfx) {
       endlessGfx.fillColor = new Color(139, 92, 246);
-      endlessGfx.roundRect(-100, -25, 200, 50, 25);
+      endlessGfx.roundRect(-modeBtnW / 2, -25, modeBtnW, 50, 25);
       endlessGfx.fill();
     }
 
     // 商店
-    const shopBtn = this.createButton(this.menuView, 'ShopBtn', '🛒 商店', 200, 50, () => this.showShop());
-    shopBtn.setPosition(200, modeY, 0);
+    const shopBtn = this.createButton(this.menuView, 'ShopBtn', '🛒 商店', modeBtnW, 50, () => this.showShop());
+    shopBtn.setPosition(190, modeY, 0);
     const shopGfx = shopBtn.getComponent(Graphics);
     if (shopGfx) {
       shopGfx.fillColor = new Color(59, 130, 246);
-      shopGfx.roundRect(-100, -25, 200, 50, 25);
+      shopGfx.roundRect(-modeBtnW / 2, -25, modeBtnW, 50, 25);
       shopGfx.fill();
     }
 
@@ -1280,7 +1289,7 @@ export class GameApp extends Component {
     boardNode.layer = UI_2D_LAYER;
     const boardUT = boardNode.addComponent(UITransform);
     boardUT.setContentSize(BOARD_SIZE, BOARD_SIZE);
-    boardNode.setPosition(0, 30, 0);
+    boardNode.setPosition(0, -70, 0);
 
     this.scratchBoard = boardNode.addComponent(ScratchBoard);
     this.scratchBoard.setup(
@@ -1460,7 +1469,7 @@ export class GameApp extends Component {
     overlay.layer = UI_2D_LAYER;
     const overlayUT = overlay.addComponent(UITransform);
     overlayUT.setContentSize(tutorialW, tutorialH);
-    overlay.setPosition(0, -20, 0);
+    overlay.setPosition(0, -70, 0);
 
     const bg = overlay.addComponent(Graphics);
     bg.fillColor = new Color(0, 0, 0, 160);
@@ -1578,68 +1587,63 @@ export class GameApp extends Component {
     bg.fill();
 
     // === 顶部区域 ===
-    // 深色背景条 (y: 540-640, 高度100px)
+    // 深色背景条 (y: 500-640, 高度140px) — 整合进度条和连击条
     const topBar = this.createGraphics(this.playView, 'TopBar');
     topBar.fillColor = new Color(40, 48, 55);
-    topBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 100, DESIGN_WIDTH, 100);
+    topBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 140, DESIGN_WIDTH, 140);
     topBar.fill();
 
     // 计时器 — 左侧
-    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 40, new Color(255, 200, 100));
-    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 100, DESIGN_HEIGHT / 2 - 50, 0);
+    const timerBg = this.createGraphics(this.playView, 'TimerBg');
+    timerBg.fillColor = new Color(0, 0, 0, 120);
+    timerBg.roundRect(-DESIGN_WIDTH / 2 + 20, DESIGN_HEIGHT / 2 - 70, 140, 50, 25);
+    timerBg.fill();
+    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 40, new Color(255, 220, 100));
+    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 90, DESIGN_HEIGHT / 2 - 45, 0);
 
-    // 关卡标题 — 居中
-    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 30, new Color(255, 255, 255));
-    levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 50, 0);
+    // 关卡标题 — 居中偏上
+    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 26, new Color(255, 255, 255));
+    levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 25, 0);
 
-    // 连击 — 右侧（暂停按钮左边）
-    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 36, new Color(100, 255, 150));
-    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 180, DESIGN_HEIGHT / 2 - 50, 0);
-
-    // 连击进度条 — 顶栏下方
-    const comboBarBg = this.createGraphics(this.playView, 'ComboBarBg');
-    comboBarBg.fillColor = new Color(50, 58, 65);
-    comboBarBg.roundRect(-200, DESIGN_HEIGHT / 2 - 115, 400, 12, 6);
-    comboBarBg.fill();
-    this.comboProgressBar = this.createGraphics(this.playView, 'ComboBar');
-    this.comboProgressLabel = this.createLabel(this.playView, 'ComboBarLabel', '', 18, new Color(200, 220, 255));
-    this.comboProgressLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 100, 0);
+    // 连击 — 右侧
+    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 32, new Color(100, 255, 150));
+    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 180, DESIGN_HEIGHT / 2 - 45, 0);
 
     // 暂停按钮 — 右上角
-    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 50, () => this.showPause());
+    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 45, () => this.showPause());
 
-    // === 进度条区域 ===
+    // === 连击进度条 — 顶栏内右侧 ===
+    const comboBarBg = this.createGraphics(this.playView, 'ComboBarBg');
+    comboBarBg.fillColor = new Color(50, 58, 65);
+    comboBarBg.roundRect(80, DESIGN_HEIGHT / 2 - 75, 240, 10, 5);
+    comboBarBg.fill();
+    this.comboProgressBar = this.createGraphics(this.playView, 'ComboBar');
+    this.comboProgressLabel = this.createLabel(this.playView, 'ComboBarLabel', '', 16, new Color(200, 220, 255));
+    this.comboProgressLabel.node.setPosition(200, DESIGN_HEIGHT / 2 - 55, 0);
+
+    // === 进度条区域 — 顶栏内左侧 ===
     const progressBarBg = this.createGraphics(this.playView, 'ProgressBg');
     progressBarBg.fillColor = new Color(50, 58, 65);
-    progressBarBg.roundRect(-300, DESIGN_HEIGHT / 2 - 150, 600, 30, 15);
+    progressBarBg.roundRect(-DESIGN_WIDTH / 2 + 20, DESIGN_HEIGHT / 2 - 75, 340, 24, 12);
     progressBarBg.fill();
 
     this.coverageBar = this.createGraphics(this.playView, 'ProgressBar');
-    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 28, new Color(255, 255, 255));
-    this.coverageLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 135, 0);
+    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 22, new Color(255, 255, 255));
+    this.coverageLabel.node.setPosition(DESIGN_WIDTH / 2 - 50, DESIGN_HEIGHT / 2 - 55, 0);
 
-    const targetLabel = this.createLabel(
-      this.playView,
-      'TargetLabel',
-      `目标: ${Math.round(level.targetCoverage * 100)}%`,
-      20,
-      new Color(150, 160, 170),
-    );
-    targetLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 175, 0);
+    // === 游戏板 ===
+    // ScratchBoard position is set below at y=-70
 
-    // === 游戏板 (y: ~150-520, 居中) ===
-    // ScratchBoard position is set below at y=60
-
-    // 机制提示 — 字体放大
+    // 机制提示 — 紧凑显示在游戏板上方
     if (level.themeRule?.mechanicHint) {
       const hintLabel = this.createLabel(
         this.playView,
         'MechanicHint',
         `💡 ${level.themeRule.mechanicHint}`,
-        24,
+        20,
         new Color(200, 180, 100),
       );
-      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 250, 0);
+      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 160, 0);
     }
 
     // 阶段指示器
@@ -1648,10 +1652,10 @@ export class GameApp extends Component {
         this.playView,
         'StageHint',
         `阶段 1/${level.stages.length}`,
-        22,
+        20,
         new Color(100, 200, 255),
       );
-      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 250, 0);
+      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 160, 0);
     }
 
     // === 底部操作区 (y: 0-120) ===
@@ -1828,63 +1832,83 @@ export class GameApp extends Component {
 
   private onCoverageUpdate(coverage: number): void {
     const level = levelConfigs[this.currentLevelIndex];
-    // 进度条显示相对目标的进度：coverage / targetCoverage
-    // 达到目标时进度条满格，与结算"完成"状态一致
     const relativeProgress = Math.min(1, coverage / level.targetCoverage);
-
+    const pctInt = Math.round(coverage * 100);
+  
+    // === 分段进度条渲染 ===
     if (this.coverageBar) {
       this.coverageBar.clear();
-      // 进度条颜色随相对进度变化
-      const barColor = relativeProgress >= 1.0 ? new Color(16, 185, 129) :    // 达标=绿色
-                       relativeProgress >= 0.75 ? new Color(34, 197, 94) :    // 75%+=亮绿
-                       relativeProgress >= 0.50 ? new Color(234, 179, 8) :    // 50%+=黄色
-                       relativeProgress >= 0.25 ? new Color(249, 115, 22) :   // 25%+=橙色
-                       new Color(100, 116, 139);                       // 初始=灰色
-      this.coverageBar.fillColor = barColor;
-      this.coverageBar.roundRect(-300, DESIGN_HEIGHT / 2 - 150, 600 * relativeProgress, 30, 15);
-      this.coverageBar.fill();
-    }
-    if (this.coverageLabel) {
-      // 标签显示绝对覆盖率（与结算数值一致）
-      this.coverageLabel.string = `${Math.round(coverage * 100)}%`;
+      // 分段着色：每段独立颜色，到达时发光
+      const segColors = [
+        new Color(249, 115, 22),  // 0-25% 橙色
+        new Color(234, 179, 8),   // 25-50% 黄色
+        new Color(34, 197, 94),   // 50-75% 亮绿
+        new Color(16, 185, 129),  // 75-100% 绿色
+      ];
+      const goldColor = new Color(245, 158, 11); // 达标后金色
+  
+      for (let seg = 0; seg < 4; seg++) {
+        const segStart = seg / 4;
+        const segEnd = (seg + 1) / 4;
+        const segProgress = Math.max(0, Math.min(1, (relativeProgress - segStart) / (segEnd - segStart)));
+        if (segProgress <= 0) continue;
+  
+        const barW = 340;
+        const x = -DESIGN_WIDTH / 2 + 20 + barW * segStart;
+        const w = barW * (1 / 4) * segProgress;
+        const isComplete = relativeProgress >= segEnd;
+        this.coverageBar.fillColor = isComplete && relativeProgress >= 1.0 ? goldColor : segColors[seg];
+        const rLeft = seg === 0 ? 12 : 0;
+        const rRight = seg === 3 ? 12 : 0;
+        this.coverageBar.roundRect(x, DESIGN_HEIGHT / 2 - 75, w, 24, Math.max(rLeft, rRight));
+        this.coverageBar.fill();
+      }
     }
 
-    // 覆盖率里程碑提示
+    if (this.coverageLabel) {
+      this.coverageLabel.string = `${pctInt}%`;
+    }
+  
+    // === 覆盖率里程碑提示（增强版）===
     const milestonePct = Math.floor(coverage * 100);
     let shouldFlashStage = false;
     if (milestonePct >= 25 && this.lastCoverageMilestone < 25) {
       this.lastCoverageMilestone = 25;
       this.showMilestoneToast('💪 25% 完成！继续加油');
+      this.shakeNode(this.playView, 2, 0.1);
       shouldFlashStage = true;
     } else if (milestonePct >= 50 && this.lastCoverageMilestone < 50) {
       this.lastCoverageMilestone = 50;
       this.showMilestoneToast('🔥 一半完成了！过半了！');
+      this.shakeNode(this.playView, 3, 0.15);
       shouldFlashStage = true;
     } else if (milestonePct >= 75 && this.lastCoverageMilestone < 75) {
       this.lastCoverageMilestone = 75;
       this.showMilestoneToast('⚡ 75%！即将完成！');
+      this.shakeNode(this.playView, 4, 0.15);
       shouldFlashStage = true;
     } else if (milestonePct >= 90 && this.lastCoverageMilestone < 90) {
       this.lastCoverageMilestone = 90;
       this.showMilestoneToast('🎯 90%！最后冲刺！');
+      this.shakeNode(this.playView, 5, 0.2);
+      // 90% 触发“最后冲刺”氛围：进度条标签变金色
+      if (this.coverageLabel) {
+        this.coverageLabel.color = new Color(245, 158, 11);
+      }
     }
-
-    // 里程碑触发阶段标签闪烁（多阶段关卡的波次推进感）
+  
     if (shouldFlashStage) {
       this.flashStageLabel(level);
     }
-
-    // 使用容差比较：显示用 Math.round(coverage*100) 四舍五入到整数百分比，
-    // 判定也需对齐，否则 coverage=0.5997 时显示"60%"但 0.5997<0.60 导致不触发完成
+  
+    // === 手动完成机制：100% 时显示“完成修复!”按钮，而非自动完成 ===
     const COVERAGE_EPSILON = 0.005;
     if (coverage >= level.targetCoverage - COVERAGE_EPSILON && this.state !== GameState.Result && !this._finishing) {
-      // 延迟到下一帧执行通关，避免在引擎事件分发栈帧中同步调用
-      // showResult() 的 destroyAllChildren + addComponent(BlockInputEvents)
-      // 会触发 PointerEventDispatcher 重新排序处理器列表，访问已销毁节点的
-      // cameraPriority 导致 null reference 崩溃
-      this.scheduleOnce(() => {
-        this.finishLevel();
-      });
+      // 检查是否已显示手动完成按钮
+      const existingBtn = this.playView.getChildByName('ManualFinishBtn');
+      if (!existingBtn) {
+        this.showManualFinishButton();
+      }
     }
   }
 
@@ -2006,13 +2030,25 @@ export class GameApp extends Component {
         const mult = getComboMultiplier(combo);
         this.comboLabel.string = mult > 1 ? `🔥 x${combo} (${mult}x)` : `🔥 x${combo}`;
         // 里程碑连击特效：只在达到新里程碑时触发
-        if ((combo === 3 || combo === 5 || combo === 10 || combo === 15 || combo === 20) && combo > (this._lastComboFlash || 0)) {
+        if ((combo === 3 || combo === 5 || combo === 8 || combo === 12 || combo === 15 || combo === 20) && combo > (this._lastComboFlash || 0)) {
           this._lastComboFlash = combo;
           this.audio.playEffect('sfx-combo', 0.6);
           // 连击里程碑震动：级别越高震动越强
           const shakeIntensity = combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
           this.shakeNode(this.playView, shakeIntensity, 0.1);
           this.showComboFlash(combo);
+          // 连击里程碑浮动文字（只在 5 和 12 时显示，减少视觉噪音）
+          const comboMilestoneText: Record<number, string> = {
+            5: 'Great!', 12: 'PERFECT!',
+          };
+          const milestoneText = comboMilestoneText[combo];
+          if (milestoneText) {
+            const milestoneColors: Record<number, Color> = {
+              5: new Color(255, 220, 80),
+              12: new Color(255, 60, 60),
+            };
+            this.showFloatingText(milestoneText, milestoneColors[combo] || new Color(255, 220, 80), 40);
+          }
         }
       } else if (combo === 0) {
         // 只有连击归零时才清空显示（被错误重置时）
@@ -2037,8 +2073,6 @@ export class GameApp extends Component {
     }
 
     const progress = getComboProgress(combo);
-    const barWidth = 400;
-    const filledWidth = barWidth * Math.min(1, progress);
 
     // 根据连击等级着色
     const mult = getComboMultiplier(combo);
@@ -2048,7 +2082,7 @@ export class GameApp extends Component {
                      new Color(100, 255, 150);
 
     this.comboProgressBar.fillColor = barColor;
-    this.comboProgressBar.roundRect(-200, DESIGN_HEIGHT / 2 - 115, filledWidth, 12, 6);
+    this.comboProgressBar.roundRect(80, DESIGN_HEIGHT / 2 - 75, 240 * Math.min(1, progress), 10, 5);
     this.comboProgressBar.fill();
 
     // 显示距离下一里程碑的进度
@@ -2096,6 +2130,84 @@ export class GameApp extends Component {
 
     // 浮动上升文字（Juicy Text）
     this.showFloatingText(comboText, new Color(255, 220, 80), 0);
+  }
+
+  /**
+   * 手动完成按钮：覆盖率100%时显示"完成修复!"大按钮，3秒未点击自动完成
+   */
+  private showManualFinishButton(): void {
+    const btnNode = new Node('ManualFinishBtn');
+    btnNode.setParent(this.playView);
+    btnNode.layer = UI_2D_LAYER;
+    // 置于游戏板上方
+    btnNode.setSiblingIndex(btnNode.parent!.children.length - 1);
+    const btnUT = btnNode.addComponent(UITransform);
+    btnUT.setContentSize(360, 120);
+    btnNode.setPosition(0, -70, 0);
+
+    // 半透明背景遮罩（突出按钮）
+    const overlay = new Node('FinishOverlay');
+    overlay.setParent(btnNode);
+    overlay.layer = UI_2D_LAYER;
+    const overlayUT = overlay.addComponent(UITransform);
+    overlayUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+    const overlayGfx = overlay.addComponent(Graphics);
+    overlayGfx.fillColor = new Color(0, 0, 0, 100);
+    overlayGfx.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
+    overlayGfx.fill();
+    // 拦截触摸，仅允许点击按钮区域
+    overlay.on(Node.EventType.TOUCH_START, () => {});
+    overlay.on(Node.EventType.TOUCH_MOVE, () => {});
+    overlay.on(Node.EventType.TOUCH_END, () => {});
+
+    // 按钮背景
+    const btnGfx = btnNode.addComponent(Graphics);
+    btnGfx.fillColor = new Color(16, 185, 129);
+    btnGfx.roundRect(-180, -60, 360, 120, 60);
+    btnGfx.fill();
+    // 金色描边
+    btnGfx.strokeColor = new Color(245, 158, 11);
+    btnGfx.lineWidth = 4;
+    btnGfx.roundRect(-180, -60, 360, 120, 60);
+    btnGfx.stroke();
+
+    // 按钮文字
+    const label = this.createLabel(btnNode, 'FinishLabel', '✨ 完成修复! ✨', 44, new Color(255, 255, 255));
+    label.node.setPosition(0, 0, 0);
+
+    // 弹跳入场动画
+    btnNode.setScale(0.1, 0.1, 1);
+    tween(btnNode)
+      .to(0.3, { scale: new Vec3(1.15, 1.15, 1) }, { easing: 'backOut' })
+      .to(0.15, { scale: new Vec3(1, 1, 1) })
+      .start();
+
+    // 持续呼吸动画吸引注意
+    tween(btnNode)
+      .repeatForever(
+        tween(btnNode)
+          .to(0.8, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'sineInOut' })
+          .to(0.8, { scale: new Vec3(1, 1, 1) }, { easing: 'sineInOut' })
+      )
+      .start();
+
+    // 点击按钮 → 完成关卡
+    btnNode.on(Node.EventType.TOUCH_END, () => {
+      btnNode.destroy();
+      this.finishLevel();
+    });
+
+    // 震动反馈
+    this.context.vibrate(50);
+    this.shakeNode(this.playView, 3, 0.15);
+
+    // 3秒超时自动完成
+    this.scheduleOnce(() => {
+      if (this.playView.getChildByName('ManualFinishBtn')) {
+        btnNode.destroy();
+        this.finishLevel();
+      }
+    }, 3.0);
   }
 
   /**
@@ -2512,7 +2624,7 @@ export class GameApp extends Component {
     failOverlay.layer = UI_2D_LAYER;
     const failUT = failOverlay.addComponent(UITransform);
     failUT.setContentSize(BOARD_SIZE, BOARD_SIZE);
-    failOverlay.setPosition(0, 30, 0);
+    failOverlay.setPosition(0, -70, 0);
 
     const failGfx = failOverlay.addComponent(Graphics);
     failGfx.fillColor = new Color(100, 100, 100, 130);
@@ -2610,14 +2722,37 @@ export class GameApp extends Component {
     if (!result) return;
 
     const bg = this.createGraphics(this.resultView, 'Bg');
-    bg.fillColor = new Color(25, 30, 35);
-    bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
-    bg.fill();
+    // 背景渐变
+    const bgSteps = 6;
+    for (let i = 0; i < bgSteps; i++) {
+      const t = i / bgSteps;
+      const r = Math.round(20 + t * 10);
+      const g = Math.round(24 + t * 12);
+      const b = Math.round(30 + t * 14);
+      bg.fillColor = new Color(r, g, b);
+      const yTop = DESIGN_HEIGHT / 2 - (DESIGN_HEIGHT / bgSteps) * i;
+      bg.rect(-DESIGN_WIDTH / 2, yTop - DESIGN_HEIGHT / bgSteps, DESIGN_WIDTH, DESIGN_HEIGHT / bgSteps + 1);
+      bg.fill();
+    }
 
     const panel = this.createGraphics(this.resultView, 'Panel');
-    panel.fillColor = new Color(40, 48, 55);
-    panel.roundRect(-320, -480, 640, 960, 20);
-    panel.fill();
+    // 面板渐变背景
+    const panelSteps = 6;
+    for (let i = 0; i < panelSteps; i++) {
+      const t = i / panelSteps;
+      const r = Math.round(38 + t * 14);
+      const g = Math.round(46 + t * 16);
+      const b = Math.round(55 + t * 18);
+      panel.fillColor = new Color(r, g, b);
+      const yTop = 520 - (1080 / panelSteps) * i;
+      panel.rect(-320, yTop - 1080 / panelSteps, 640, 1080 / panelSteps + 1);
+      panel.fill();
+    }
+    // 面板圆角描边
+    panel.strokeColor = new Color(255, 255, 255, 20);
+    panel.lineWidth = 1.5;
+    panel.roundRect(-320, -560, 640, 1080, 20);
+    panel.stroke();
 
     // 标题
     const titleLabel = this.createLabel(
@@ -2666,7 +2801,7 @@ export class GameApp extends Component {
       commentLabel.node.setPosition(0, 190, 0);
     }
 
-    // 统计数据 — 字体放大2倍
+    // 统计数据 — 字体放大2倍，交替行背景
     const statsY = 80;
     const lineHeight = 55;
     const stats = [
@@ -2676,6 +2811,17 @@ export class GameApp extends Component {
       ['最长连击', `${result.longestCombo}`],
       ['连击奖励', `+${result.comboBonusScore}`],
     ];
+
+    // 统计行交替背景
+    const statsBg = this.createGraphics(this.resultView, 'StatsBg');
+    stats.forEach((_, index) => {
+      if (index % 2 === 0) {
+        const y = statsY - index * lineHeight;
+        statsBg.fillColor = new Color(255, 255, 255, 8);
+        statsBg.roundRect(-280, y - 22, 560, 44, 8);
+        statsBg.fill();
+      }
+    });
 
     stats.forEach((stat, index) => {
       const y = statsY - index * lineHeight;
@@ -2689,6 +2835,9 @@ export class GameApp extends Component {
       valLabel.node.getComponent(UITransform)!.contentSize = new Size(200, 50);
       valLabel.horizontalAlign = HorizontalTextAlignment.RIGHT;
     });
+
+    // 动态 Y 光标：从统计区下方开始，每添加一个元素就下移
+    let rewardY = -190;
 
     if (result.completed) {
       const progress = this.context.loadProgress();
@@ -2706,7 +2855,8 @@ export class GameApp extends Component {
           `💰 +${coinReward}`,
           32, new Color(255, 200, 50),
         );
-        coinLabel.node.setPosition(0, -180, 0);
+        coinLabel.node.setPosition(0, rewardY, 0);
+        rewardY -= 40;
       }
 
       if (unlocks.newAlbumEntries.length > 0) {
@@ -2717,7 +2867,8 @@ export class GameApp extends Component {
           28,
           new Color(100, 255, 150),
         );
-        unlockLabel.node.setPosition(0, -160, 0);
+        unlockLabel.node.setPosition(0, rewardY, 0);
+        rewardY -= 40;
         unlocks.newAlbumEntries.forEach((entry) => {
           this.context.analytics.track('collection_unlock', { type: 'album', id: entry });
         });
@@ -2731,7 +2882,8 @@ export class GameApp extends Component {
           28,
           new Color(100, 200, 255),
         );
-        skinLabel.node.setPosition(0, -160, 0);
+        skinLabel.node.setPosition(0, rewardY, 0);
+        rewardY -= 40;
         unlocks.newToolSkins.forEach((skin) => {
           this.context.analytics.track('collection_unlock', { type: 'toolSkin', id: skin });
         });
@@ -2766,7 +2918,8 @@ export class GameApp extends Component {
     const canDoubleStars = result.completed && result.stars >= 1 && !this.doubledStars &&
       this.context.ads.canShowRewardedVideo('doubleStars');
 
-    let btnY = -220;
+    // 按钮区域从奖励区下方开始，确保不重叠
+    let btnY = rewardY - 30;
 
     if (canDoubleStars) {
       const adBtn = this.createButton(
@@ -3060,65 +3213,124 @@ export class GameApp extends Component {
     const gapX = 20;
     const gapY = 20;
     const startX = -((cols * cardSize + (cols - 1) * gapX) / 2) + cardSize / 2;
-    const startY = 220;
+    const startY = 180;
 
     // 图鉴数据：关卡图鉴 + 工具皮肤
     const albumItems = levelConfigs.map((l) => ({
       id: `album.${l.id}`,
       name: l.scenarioName ?? l.title,
       icon: THEME_LABELS[l.theme] ?? l.theme,
+      theme: l.theme,
       type: 'album' as const,
     }));
     const skinItems = toolConfigs.map((t) => ({
       id: t.skinId,
       name: t.displayName,
       icon: TOOL_ICONS[t.type] ?? '?',
+      theme: '',
       type: 'skins' as const,
     }));
     const items = albumItems.concat(skinItems);
     const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
 
+    // === 背景渐变（上深下浅的暖色调）===
     const bg = this.createGraphics(this.collectionView, 'Bg');
-    bg.fillColor = new Color(222, 215, 202);
-    bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
-    bg.fill();
+    const bgSteps = 8;
+    for (let i = 0; i < bgSteps; i++) {
+      const t = i / bgSteps;
+      const r = Math.round(45 + t * 15);
+      const g = Math.round(50 + t * 18);
+      const b = Math.round(62 + t * 20);
+      bg.fillColor = new Color(r, g, b);
+      const yTop = DESIGN_HEIGHT / 2 - (DESIGN_HEIGHT / bgSteps) * i;
+      bg.rect(-DESIGN_WIDTH / 2, yTop - DESIGN_HEIGHT / bgSteps, DESIGN_WIDTH, DESIGN_HEIGHT / bgSteps + 1);
+      bg.fill();
+    }
 
-    // === 顶部标题栏 ===
+    // === 顶部标题栏（渐变绿色）===
     const titleBar = this.createGraphics(this.collectionView, 'TitleBar');
-    titleBar.fillColor = new Color(16, 185, 129);
-    titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 100, DESIGN_WIDTH, 100);
-    titleBar.fill();
+    const tbSteps = 4;
+    for (let i = 0; i < tbSteps; i++) {
+      const t = i / tbSteps;
+      const r = Math.round(12 + t * 8);
+      const g = Math.round(165 + t * 20);
+      const b = Math.round(120 + t * 15);
+      titleBar.fillColor = new Color(r, g, b);
+      const yTop = DESIGN_HEIGHT / 2 - (120 / tbSteps) * i;
+      titleBar.rect(-DESIGN_WIDTH / 2, yTop - 120 / tbSteps, DESIGN_WIDTH, 120 / tbSteps + 1);
+      titleBar.fill();
+    }
+
+    // 标题装饰线
+    const titleDeco = this.createGraphics(this.collectionView, 'TitleDeco');
+    titleDeco.fillColor = new Color(255, 255, 255, 60);
+    titleDeco.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 122, DESIGN_WIDTH, 2);
+    titleDeco.fill();
 
     const title = this.createLabel(this.collectionView, 'Title', '📖 修复图鉴', 42, new Color(255, 255, 255));
     title.node.setPosition(0, DESIGN_HEIGHT / 2 - 50, 0);
 
+    // 进度统计（右上角）
+    const albumUnlocked = progress.unlockedAlbumEntries.length;
+    const albumTotal = levelConfigs.length;
+    const progressStr = `${albumUnlocked}/${albumTotal}`;
+    const progressLabel = this.createLabel(this.collectionView, 'Progress', progressStr, 24, new Color(255, 255, 255, 200));
+    progressLabel.node.setPosition(DESIGN_WIDTH / 2 - 80, DESIGN_HEIGHT / 2 - 85, 0);
+
     // 返回按钮
     const backBtn = this.createButton(this.collectionView, 'Back', '← 返回', 140, 50, () => this.showMenu());
     backBtn.setPosition(-DESIGN_WIDTH / 2 + 90, DESIGN_HEIGHT / 2 - 50, 0);
+    const backGfx = backBtn.getComponent(Graphics);
+    if (backGfx) {
+      backGfx.fillColor = new Color(255, 255, 255, 40);
+      backGfx.roundRect(-70, -25, 140, 50, 25);
+      backGfx.fill();
+    }
 
-    // Tab切换按钮
+    // Tab切换按钮（圆角胶囊样式）
+    const tabY = DESIGN_HEIGHT / 2 - 150;
     const albumTabBtn = this.createButton(
       this.collectionView, 'AlbumTab', '🏆 关卡图鉴', 200, 50,
       () => { this.collectionTab = 'album'; this.collectionPage = 0; this.showCollection(false); },
     );
-    albumTabBtn.setPosition(-100, DESIGN_HEIGHT / 2 - 140, 0);
+    albumTabBtn.setPosition(-110, tabY, 0);
     const albumTabGfx = albumTabBtn.getComponent(Graphics);
     if (albumTabGfx) {
-      albumTabGfx.fillColor = this.collectionTab === 'album' ? new Color(16, 185, 129) : new Color(100, 110, 120);
-      albumTabGfx.roundRect(-100, -25, 200, 50, 25);
-      albumTabGfx.fill();
+      if (this.collectionTab === 'album') {
+        albumTabGfx.fillColor = new Color(255, 255, 255, 50);
+        albumTabGfx.roundRect(-100, -25, 200, 50, 25);
+        albumTabGfx.fill();
+        albumTabGfx.strokeColor = new Color(255, 255, 255, 100);
+        albumTabGfx.lineWidth = 2;
+        albumTabGfx.roundRect(-100, -25, 200, 50, 25);
+        albumTabGfx.stroke();
+      } else {
+        albumTabGfx.fillColor = new Color(255, 255, 255, 15);
+        albumTabGfx.roundRect(-100, -25, 200, 50, 25);
+        albumTabGfx.fill();
+      }
     }
 
     const skinsTabBtn = this.createButton(
       this.collectionView, 'SkinsTab', '🎨 工具皮肤', 200, 50,
       () => { this.collectionTab = 'skins'; this.collectionPage = 0; this.showCollection(false); },
     );
-    skinsTabBtn.setPosition(100, DESIGN_HEIGHT / 2 - 140, 0);
+    skinsTabBtn.setPosition(110, tabY, 0);
     const skinsTabGfx = skinsTabBtn.getComponent(Graphics);
     if (skinsTabGfx) {
-      skinsTabGfx.fillColor = this.collectionTab === 'skins' ? new Color(16, 185, 129) : new Color(100, 110, 120);
-      skinsTabGfx.roundRect(-100, -25, 200, 50, 25);
-      skinsTabGfx.fill();
+      if (this.collectionTab === 'skins') {
+        skinsTabGfx.fillColor = new Color(255, 255, 255, 50);
+        skinsTabGfx.roundRect(-100, -25, 200, 50, 25);
+        skinsTabGfx.fill();
+        skinsTabGfx.strokeColor = new Color(255, 255, 255, 100);
+        skinsTabGfx.lineWidth = 2;
+        skinsTabGfx.roundRect(-100, -25, 200, 50, 25);
+        skinsTabGfx.stroke();
+      } else {
+        skinsTabGfx.fillColor = new Color(255, 255, 255, 15);
+        skinsTabGfx.roundRect(-100, -25, 200, 50, 25);
+        skinsTabGfx.fill();
+      }
     }
 
     // 当前tab的items
@@ -3138,44 +3350,75 @@ export class GameApp extends Component {
         ? progress.unlockedAlbumEntries.includes(item.id)
         : progress.unlockedToolSkins.includes(item.id);
 
-      const card = this.createCollectionCard(this.collectionView, item.name, item.icon, unlocked, cardSize);
+      // 获取关卡星级（仅图鉴tab）
+      let stars = 0;
+      if (this.collectionTab === 'album') {
+        const level = levelConfigs.find(l => `album.${l.id}` === item.id);
+        if (level) {
+          stars = progress.highestStarsByLevel[level.id] ?? 0;
+        }
+      }
+
+      const card = this.createCollectionCard(
+        this.collectionView, item.name, item.icon, unlocked, cardSize,
+        item.theme || '', stars,
+      );
       card.setPosition(x, y, 0);
+
+      // 入场弹跳动画（交错延迟）
+      card.setScale(0.3, 0.3, 1);
+      tween(card)
+        .delay(pageIndex * 0.06)
+        .to(0.25, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
+        .to(0.12, { scale: new Vec3(1, 1, 1) })
+        .start();
     });
 
     // === 翻页导航 ===
-    const pageLabel = this.createLabel(this.collectionView, 'PageLabel', `${this.collectionPage + 1} / ${currentTotalPages}`, 32, new Color(80, 90, 100));
+    const pageLabel = this.createLabel(
+      this.collectionView, 'PageLabel',
+      `${this.collectionPage + 1} / ${currentTotalPages}`,
+      28, new Color(200, 210, 220, 180),
+    );
     pageLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 100, 0);
 
     if (this.collectionPage > 0) {
-      const prevBtn = this.createButton(this.collectionView, 'PrevBtn', '← 上一页', 200, 56, () => {
+      const prevBtn = this.createButton(this.collectionView, 'PrevBtn', '← 上一页', 180, 50, () => {
         this.collectionPage--;
         this.showCollection(false);
       });
-      prevBtn.setPosition(-160, -DESIGN_HEIGHT / 2 + 100, 0);
+      prevBtn.setPosition(-150, -DESIGN_HEIGHT / 2 + 100, 0);
       const prevGfx = prevBtn.getComponent(Graphics);
       if (prevGfx) {
-        prevGfx.fillColor = new Color(60, 68, 75);
-        prevGfx.roundRect(-100, -28, 200, 56, 28);
+        prevGfx.fillColor = new Color(255, 255, 255, 30);
+        prevGfx.roundRect(-90, -25, 180, 50, 25);
         prevGfx.fill();
+        prevGfx.strokeColor = new Color(255, 255, 255, 60);
+        prevGfx.lineWidth = 1.5;
+        prevGfx.roundRect(-90, -25, 180, 50, 25);
+        prevGfx.stroke();
       }
     }
 
     if (this.collectionPage < currentTotalPages - 1) {
-      const nextBtn = this.createButton(this.collectionView, 'NextBtn', '下一页 →', 200, 56, () => {
+      const nextBtn = this.createButton(this.collectionView, 'NextBtn', '下一页 →', 180, 50, () => {
         this.collectionPage++;
         this.showCollection(false);
       });
-      nextBtn.setPosition(160, -DESIGN_HEIGHT / 2 + 100, 0);
+      nextBtn.setPosition(150, -DESIGN_HEIGHT / 2 + 100, 0);
       const nextGfx = nextBtn.getComponent(Graphics);
       if (nextGfx) {
-        nextGfx.fillColor = new Color(16, 185, 129);
-        nextGfx.roundRect(-100, -28, 200, 56, 28);
+        nextGfx.fillColor = new Color(16, 185, 129, 180);
+        nextGfx.roundRect(-90, -25, 180, 50, 25);
         nextGfx.fill();
       }
     }
   }
 
-  private createCollectionCard(parent: Node, name: string, icon: string, unlocked: boolean, size: number): Node {
+  private createCollectionCard(
+    parent: Node, name: string, icon: string, unlocked: boolean, size: number,
+    theme: string = '', stars: number = 0,
+  ): Node {
     const card = new Node(`Card_${name}`);
     card.setParent(parent);
     card.layer = UI_2D_LAYER;
@@ -3183,29 +3426,78 @@ export class GameApp extends Component {
     ut.setContentSize(size, size);
 
     const gfx = card.addComponent(Graphics);
+    const half = size / 2;
+    const radius = 20;
+
     if (unlocked) {
-      gfx.fillColor = new Color(255, 255, 255);
-    } else {
-      gfx.fillColor = new Color(200, 200, 200);
-    }
-    gfx.roundRect(-size / 2, -size / 2, size, size, 16);
-    gfx.fill();
-
-    if (!unlocked) {
-      gfx.strokeColor = new Color(150, 150, 160, 120);
-      gfx.lineWidth = 3;
-      gfx.roundRect(-size / 2, -size / 2, size, size, 16);
+      // === 解锁卡片：主题渐变背景 ===
+      const gradient = theme && THEME_CARD_GRADIENTS[theme]
+        ? THEME_CARD_GRADIENTS[theme]
+        : [new Color(120, 140, 160), new Color(80, 100, 120)];
+      const steps = 6;
+      for (let i = 0; i < steps; i++) {
+        const t = i / steps;
+        const r = Math.round(gradient[0].r + (gradient[1].r - gradient[0].r) * t);
+        const g = Math.round(gradient[0].g + (gradient[1].g - gradient[0].g) * t);
+        const b = Math.round(gradient[0].b + (gradient[1].b - gradient[0].b) * t);
+        gfx.fillColor = new Color(r, g, b);
+        const ySlice = half - (size / steps) * i;
+        gfx.rect(-half, ySlice - size / steps, size, size / steps + 1);
+        gfx.fill();
+      }
+      // 圆角裁剪效果：描边金色高光边框
+      gfx.strokeColor = new Color(255, 215, 0, 120);
+      gfx.lineWidth = 2.5;
+      gfx.roundRect(-half, -half, size, size, radius);
       gfx.stroke();
+
+      // 顶部高光条
+      gfx.fillColor = new Color(255, 255, 255, 35);
+      gfx.roundRect(-half + 4, half - 28, size - 8, 24, 12);
+      gfx.fill();
+    } else {
+      // === 未解锁卡片：深色半透明 ===
+      gfx.fillColor = new Color(55, 62, 72, 220);
+      gfx.roundRect(-half, -half, size, size, radius);
+      gfx.fill();
+      // 虚线边框效果
+      gfx.strokeColor = new Color(100, 110, 125, 100);
+      gfx.lineWidth = 2;
+      gfx.roundRect(-half, -half, size, size, radius);
+      gfx.stroke();
+      // 内部暗纹
+      gfx.fillColor = new Color(0, 0, 0, 25);
+      gfx.roundRect(-half + 6, -half + 6, size - 12, size - 12, radius - 4);
+      gfx.fill();
     }
 
-    const iconLabel = this.createLabel(card, 'Icon', unlocked ? icon : '🔒', unlocked ? 48 : 40, new Color(60, 70, 80));
-    iconLabel.node.setPosition(0, 30, 0);
+    if (unlocked) {
+      // 大图标（主题 emoji）
+      const iconLabel = this.createLabel(card, 'Icon', icon, 56, new Color(255, 255, 255, 230));
+      iconLabel.node.setPosition(0, 35, 0);
 
-    // 名称文字 — 控制在卡片宽度内，过长时自动截断
-    const maxNameLen = 6;
-    const displayName = name.length > maxNameLen ? name.slice(0, maxNameLen) + '…' : name;
-    const nameLabel = this.createLabel(card, 'Name', unlocked ? displayName : '未解锁', unlocked ? 20 : 18, new Color(60, 70, 80));
-    nameLabel.node.setPosition(0, -size / 2 + 45, 0);
+      // 名称 — 白色，更醒目
+      const maxNameLen = 8;
+      const displayName = name.length > maxNameLen ? name.slice(0, maxNameLen) + '…' : name;
+      const nameLabel = this.createLabel(card, 'Name', displayName, 22, new Color(255, 255, 255, 240));
+      nameLabel.node.setPosition(0, -half + 52, 0);
+
+      // 星级显示（金色星星）
+      if (stars > 0) {
+        const starStr = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+        const starsLabel = this.createLabel(card, 'Stars', starStr, 22, new Color(255, 215, 0));
+        starsLabel.node.setPosition(0, -half + 28, 0);
+      }
+    } else {
+      // 锁图标 + 未解锁文字
+      const lockLabel = this.createLabel(card, 'Lock', '🔒', 44, new Color(130, 140, 155, 160));
+      lockLabel.node.setPosition(0, 25, 0);
+
+      const maxNameLen = 8;
+      const displayName = name.length > maxNameLen ? name.slice(0, maxNameLen) + '…' : name;
+      const nameLabel = this.createLabel(card, 'Name', displayName, 18, new Color(150, 160, 175, 140));
+      nameLabel.node.setPosition(0, -half + 45, 0);
+    }
 
     return card;
   }

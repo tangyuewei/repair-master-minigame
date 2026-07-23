@@ -6,31 +6,31 @@ import { scoreLevel } from '../assets/scripts/domain/scoring.ts';
 // ==================== T007: 前 10 关 3 星条件放宽测试 ====================
 
 test('scoreLevel: 前 10 关（chapter ≤ 2）3 星时间阈值为 95%', () => {
-  // Lv1: chapter 1, timeLimit = 180s → 3 星阈值 = 180 × 0.95 = 171s
+  // Lv1: chapter 1, timeLimit = 90s → 3 星阈值 = 90 × 0.95 = 85.5s
   const lv1 = getLevelConfig('level.01');
   assert.equal(lv1.chapter, 1);
 
-  // 在 171s 内完成、有一些失误 → 应得 3 星
+  // 在 85.5s 内完成、有一些失误 → 应得 3 星
   const within95 = scoreLevel({
     level: lv1,
     coverage: lv1.targetCoverage,
-    elapsedSeconds: 170, // ≤ 171s
+    elapsedSeconds: 85, // ≤ 85.5s
     mistakes: lv1.maxMistakesForFiveStars * 2, // ≤ maxAllowed × 2
     longestCombo: 0,
   });
   assert.equal(within95.completed, true);
-  assert.ok(within95.stars >= 3, `170s（≤95%）应至少 3 星，实际 ${within95.stars} 星`);
+  assert.ok(within95.stars >= 3, `85s（≤95%）应至少 3 星，实际 ${within95.stars} 星`);
 
   // 超过 95% 但仍在 100% 以内 → 不应得 3 星（除非满足更高条件）
   const over95 = scoreLevel({
     level: lv1,
     coverage: lv1.targetCoverage,
-    elapsedSeconds: 175, // > 171s
+    elapsedSeconds: 88, // > 85.5s
     mistakes: lv1.maxMistakesForFiveStars * 2,
     longestCombo: 0,
   });
   assert.equal(over95.completed, true);
-  assert.ok(over95.stars < 3, `175s（>95%）应 < 3 星，实际 ${over95.stars} 星`);
+  assert.ok(over95.stars < 3, `88s（>95%）应 < 3 星，实际 ${over95.stars} 星`);
 });
 
 test('scoreLevel: 前 10 关（chapter ≤ 2）3 星错误容限为 maxAllowed × 2', () => {
@@ -115,12 +115,12 @@ test('scoreLevel: 前 10 关和后 11 关的 3 星条件差异', () => {
   const lv1 = getLevelConfig('level.01');
   const lv12 = getLevelConfig('level.12');
 
-  // Lv1: timeLimit=180, maxMistakes=10
-  // 3 星：时间 ≤ 171s, 错误 ≤ 20
+  // Lv1: timeLimit=90, maxMistakes=10
+  // 3 星：时间 ≤ 85.5s, 错误 ≤ 20
   const lv1Result = scoreLevel({
     level: lv1,
     coverage: lv1.targetCoverage,
-    elapsedSeconds: 170, // ≤ 171s ✓
+    elapsedSeconds: 85, // ≤ 85.5s ✓
     mistakes: 18, // ≤ 20 ✓
     longestCombo: 0,
   });

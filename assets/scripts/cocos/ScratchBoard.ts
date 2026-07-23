@@ -40,12 +40,12 @@ const VISUAL_GRID = 54; // 视觉渲染精度：54x54（每格约 11px，2916 �
 const UI_2D_LAYER = 1 << 25;
 
 const THEME_DIRTY_COLORS: Record<string, Color> = {
-  wall:      new Color(88, 78, 65, 255),
-  sticker:   new Color(120, 100, 80, 255),
-  hole:      new Color(60, 55, 50, 255),
-  floor:     new Color(90, 70, 50, 255),
-  furniture: new Color(75, 55, 35, 255),
-  phone:     new Color(100, 105, 115, 255),
+  wall:      new Color(55, 42, 28, 255),     // 深棕油污 — 与干净层(245,230,200)高对比
+  sticker:   new Color(80, 60, 45, 255),     // 深褐胶渍 — 与干净层(232,244,248)高对比
+  hole:      new Color(45, 40, 35, 255),     // 近黑碎屑 — 与干净层(248,244,238)高对比
+  floor:     new Color(50, 35, 15, 255),     // 深木污垢 — 与干净层(212,168,75)高对比
+  furniture: new Color(40, 28, 15, 255),     // 深棕磨损 — 与干净层(196,168,130)高对比
+  phone:     new Color(55, 60, 70, 255),     // 深灰指纹 — 与干净层(220,230,240)高对比
 };
 
 export interface ScratchBoardCallbacks {
@@ -141,6 +141,12 @@ export class ScratchBoard extends Component {
   // ---- 撤销系统 ----
   private undoStack: UndoSnapshot[] = [];
   private readonly MAX_UNDO_STACK = 10; // 最多保存10个撤销点
+
+  // ---- 污渍雷达系统（90%+ 脉冲高亮剩余污渍）----
+  private radarActive = false;
+  private radarTime = 0;
+  private readonly RADAR_THRESHOLD = 0.80; // 覆盖率超过 80% 激活雷达
+  private readonly RADAR_PULSE_SPEED = 4.0; // 脉冲速度（弧度/秒）
 
   // ---- 触摸波纹效果 ----
   private rippleGraphics: Graphics | null = null;
@@ -250,6 +256,9 @@ export class ScratchBoard extends Component {
 
     // 触摸波纹动画
     this.updateRipples(dt);
+
+    // 污渍雷达：80%+ 覆盖率时脉冲高亮剩余污渍
+    this.updateRadar(dt);
   }
 
   // ============ 构建三层结构 ============
@@ -475,33 +484,22 @@ export class ScratchBoard extends Component {
   }
 
   /**
-   * 更新工具光标 — 在当前位置显示当前工具的刮除半径
-   * 如果正在触摸，光标跟随触摸位置；否则显示在画板中心
+   * 更新工具光标 — 擦除时不显示光标圆圈（擦除本身已提供视觉反馈）
+   * 仅在未触摸时在画板中心显示微弱提示
    */
   private updateToolCursor(): void {
     if (!this.toolCursorGfx) return;
-
     this.toolCursorGfx.clear();
-    const effectiveRadius = this.currentTool.brushRadius * this.currentTool.erasePower;
-    const radiusPixels = effectiveRadius * this.boardSize;
-
-    const cx = this.lastCursorPos ? (this.lastCursorPos.x - 0.5) * this.boardSize : 0;
-    const cy = this.lastCursorPos ? ((1 - this.lastCursorPos.y) - 0.5) * this.boardSize : 0;
-
+    // 触摸中不绘制光标圆圈，避免"圆点跟随"干扰擦除体验
+    if (this.isTouching) {
+      this.toolCursorGfx.markForUpdateRenderData();
+      return;
+    }
+    // 未触摸时：在中心显示微弱的小圆点提示工具位置
     const cursorColor = this.getToolCursorColor();
-    this.toolCursorGfx.strokeColor = new Color(cursorColor.r, cursorColor.g, cursorColor.b, 150);
-    this.toolCursorGfx.lineWidth = 2;
-    this.toolCursorGfx.circle(cx, cy, radiusPixels);
-    this.toolCursorGfx.stroke();
-
-    this.toolCursorGfx.fillColor = new Color(cursorColor.r, cursorColor.g, cursorColor.b, 25);
-    this.toolCursorGfx.circle(cx, cy, radiusPixels);
+    this.toolCursorGfx.fillColor = new Color(cursorColor.r, cursorColor.g, cursorColor.b, 60);
+    this.toolCursorGfx.circle(0, 0, 4);
     this.toolCursorGfx.fill();
-
-    // this.toolCursorGfx.fillColor = new Color(255, 255, 255, 120);
-    // this.toolCursorGfx.circle(cx, cy, 2);
-    // this.toolCursorGfx.fill();
-
     this.toolCursorGfx.markForUpdateRenderData();
   }
 
@@ -760,6 +758,98 @@ export class ScratchBoard extends Component {
     }
 
     this.ripples = alive;
+  }
+
+  // ============ 污渍雷达系统 ============
+
+  /**
+   * 污渍雷达：覆盖率超过 80% 时，剩余污渍格子做脉冲高亮闪烁
+   * 让玩家在 90%+ 时仍能清楚看到哪些地方没有擦除干净
+   */
+  private updateRadar(dt: number): void {
+    const coverage = this.coverage.coverageRatio;
+    const shouldActivate = coverage >= this.RADAR_THRESHOLD;
+
+    // 检查是否有剩余污渍
+    if (shouldActivate) {
+      let hasDirty = false;
+      for (let i = 0; i < this.visualGrid.length; i++) {
+        if (this.visualGrid[i] === 1) { hasDirty = true; break; }
+      }
+      if (!hasDirty) {
+        // 全部清洁完毕，关闭雷达
+        if (this.radarActive) {
+          this.radarActive = false;
+          this.renderDirtToCanvas(); // 清除高亮
+        }
+        return;
+      }
+    }
+
+    if (shouldActivate && !this.radarActive) {
+      this.radarActive = true;
+      this.radarTime = 0;
+    } else if (!shouldActivate && this.radarActive) {
+      this.radarActive = false;
+      this.renderDirtToCanvas(); // 清除高亮
+      return;
+    }
+
+    if (!this.radarActive || !this.offscreenCtx) return;
+
+    this.radarTime += dt;
+    const cellSize = this.CANVAS_SIZE / VISUAL_GRID;
+    const ctx = this.offscreenCtx;
+
+    // 先重绘基础污渍（清除上一帧的高亮）
+    this.renderDirtBaseToCanvas();
+
+    // 脉冲因子：sin 波 0.3~1.0
+    const pulse = Math.sin(this.radarTime * this.RADAR_PULSE_SPEED) * 0.35 + 0.65;
+    const highlightAlpha = Math.floor(pulse * 120); // 0~120 范围的橙色叠加
+
+    // 对每个 dirty 格子叠加脉冲高亮色（亮橙色）
+    for (let gy = 0; gy < VISUAL_GRID; gy++) {
+      for (let gx = 0; gx < VISUAL_GRID; gx++) {
+        const idx = gy * VISUAL_GRID + gx;
+        if (this.visualGrid[idx] === 0) continue;
+
+        const x = gx * cellSize;
+        const y = this.CANVAS_SIZE - (gy + 1) * cellSize;
+
+        // 叠加亮橙色脉冲
+        ctx.fillStyle = `rgba(255, 100, 0, ${highlightAlpha / 255})`;
+        ctx.fillRect(x - 0.5, y - 0.5, cellSize + 1, cellSize + 1);
+      }
+    }
+
+    this.updateDirtTexture();
+  }
+
+  /**
+   * 渲染基础污渍到 Canvas（不含雷达高亮，供雷达系统每帧重绘）
+   */
+  private renderDirtBaseToCanvas(): void {
+    if (!this.offscreenCtx) return;
+
+    const ctx = this.offscreenCtx;
+    const cellSize = this.CANVAS_SIZE / VISUAL_GRID;
+
+    ctx.clearRect(0, 0, this.CANVAS_SIZE, this.CANVAS_SIZE);
+
+    for (let gy = 0; gy < VISUAL_GRID; gy++) {
+      for (let gx = 0; gx < VISUAL_GRID; gx++) {
+        const idx = gy * VISUAL_GRID + gx;
+        if (this.visualGrid[idx] === 0) continue;
+
+        const c = this.stainColors[idx];
+        ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3] / 255})`;
+
+        const x = gx * cellSize;
+        const y = this.CANVAS_SIZE - (gy + 1) * cellSize;
+        ctx.fillRect(x - 0.5, y - 0.5, cellSize + 1, cellSize + 1);
+      }
+    }
   }
 
   private interpolatePoints(from: { x: number; y: number }, to: { x: number; y: number }): void {

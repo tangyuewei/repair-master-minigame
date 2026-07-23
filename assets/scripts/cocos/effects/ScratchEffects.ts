@@ -69,15 +69,15 @@ export class ScratchEffects {
       ? this.stainPalette.blobColor
       : undefined;
 
-    // 基础数量 5-8（原 2-3），连击时大幅增加
-    const baseCount = 5 + Math.floor(Math.random() * 4);
-    const comboBonus = Math.min(combo * 2, 20); // 连击最多加 20 个（原 10）
+    // 基础数量 2-3，连击时适度增加
+    const baseCount = 2 + Math.floor(Math.random() * 2);
+    const comboBonus = Math.min(combo, 8); // 连击最多加 8 个
     const count = baseCount + comboBonus;
 
-    // 连击时粒子更大、飞更快、范围更广
-    const spread = combo >= 3 ? 340 : 220; // 更广角飞散
-    const speedMult = 1.3 + combo * 0.08;    // 连击时速度递增更明显
-    const sizeMult = 1.2 + combo * 0.05;     // 连击时粒子更大
+    // 连击时粒子适度增强
+    const spread = combo >= 3 ? 280 : 180;
+    const speedMult = 1.0 + combo * 0.05;
+    const sizeMult = 1.0 + combo * 0.03;
 
     const config: ParticleConfig = {
       shape: getThemeParticleShape(theme),
@@ -104,13 +104,10 @@ export class ScratchEffects {
 
     this.particleSystem.emit(config, emitter);
 
-    // 连击≥3 时就发射闪光粒子（原 ≥5），更频繁的满足感
-    if (combo >= 3) {
+    // 连击≥5 时才发射闪光粒子（减少视觉噪音）
+    if (combo >= 5) {
       this.emitSparkle(position, combo);
     }
-
-    // 每次刮除额外发射 2-3 个"灰尘云"粒子（慢速、大尺寸、低透明度）
-    this.emitDustCloud(position, color);
   }
 
   /** 连击闪光粒子（金色/白色） */
@@ -137,29 +134,7 @@ export class ScratchEffects {
     this.particleSystem.emit(config, emitter);
   }
 
-  /** 灰尘云效果 — 慢速大颗粒，营造"粉尘弥漫"的解压感 */
-  private emitDustCloud(position: { x: number; y: number }, color: ParticleColor): void {
-    const dustCount = 2 + Math.floor(Math.random() * 2);
-    const config: ParticleConfig = {
-      shape: 'circle',
-      size: 8 + Math.random() * 10,
-      sizeEnd: 15 + Math.random() * 8,
-      color: { r: color.r + 40, g: color.g + 40, b: color.b + 40, a: 180 },
-      colorEnd: { r: color.r + 60, g: color.g + 60, b: color.b + 60, a: 0 },
-      alpha: 0.4,
-      alphaEnd: 0,
-      speed: 15 + Math.random() * 20,
-      gravity: -0.05, // 轻微上浮
-      lifetime: 500 + Math.random() * 300,
-      rotation: 1,
-    };
-    const emitter: EmitterConfig = {
-      position,
-      spread: 360,
-      count: dustCount,
-    };
-    this.particleSystem.emit(config, emitter);
-  }
+  // 灰尘云效果已移除，减少视觉噪音
 
   /** 推进时间，更新粒子系统 */
   update(dt: number): void {

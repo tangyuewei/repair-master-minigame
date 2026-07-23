@@ -148,12 +148,12 @@ export class ComboEffects {
    * 发射连击爆发粒子（里程碑时触发）
    */
   private emitComboBurst(combo: number): void {
-    // 里程碑等级越高，粒子越多、越大、越快
+    // 里程碑等级越高，粒子越多、越大、越快（精简版）
     const tier = combo >= 20 ? 4 : combo >= 15 ? 3 : combo >= 10 ? 2 : combo >= 5 ? 1 : 0;
-    const particleCount = [8, 15, 25, 35, 50][tier];
+    const particleCount = [5, 8, 12, 18, 25][tier];
     const color = this.getComboColorValue();
-    const sizeBase = [4, 6, 8, 10, 14][tier];
-    const speedBase = [80, 120, 160, 200, 260][tier];
+    const sizeBase = [3, 5, 6, 8, 10][tier];
+    const speedBase = [60, 90, 120, 150, 200][tier];
 
     // 主爆发粒子（星形）
     const config: ParticleConfig = {

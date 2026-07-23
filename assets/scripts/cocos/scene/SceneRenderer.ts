@@ -48,13 +48,120 @@ export class SceneRenderer {
     // 3. 四角主题装饰（圆润弧线 + 填充）
     this.renderCornerDecorations(graphics, config.theme, boardSize, config.bgAccentColor);
 
-    // 4. 边框（圆角 + 粗线）
+    // 4. 卡通装饰元素（云朵、气泡、星星等散点图案）
+    this.renderCartoonDecorations(graphics, config.theme, boardSize, config.bgAccentColor);
+
+    // 5. 边框（圆角 + 粗线）
     graphics.strokeColor = config.bgAccentColor;
     graphics.lineWidth = 4;
     graphics.roundRect(-half, -half, boardSize, boardSize, 16);
     graphics.stroke();
 
     graphics.markForUpdateRenderData();
+  }
+
+  /**
+   * 卡通装饰元素 — 在背景上散点绘制主题相关的可爱图案
+   */
+  private renderCartoonDecorations(
+    gfx: ParticleGraphics,
+    theme: RepairTheme,
+    boardSize: number,
+    accentColor: ParticleColor,
+  ): void {
+    const half = boardSize / 2;
+    // 用固定种子保证每次渲染一致
+    const positions = [
+      { x: 0.15, y: 0.12 }, { x: 0.85, y: 0.18 }, { x: 0.12, y: 0.82 },
+      { x: 0.88, y: 0.88 }, { x: 0.5, y: 0.08 }, { x: 0.08, y: 0.5 },
+      { x: 0.92, y: 0.5 }, { x: 0.5, y: 0.92 },
+    ];
+
+    const decoAlpha = 35;
+    gfx.fillColor = { r: accentColor.r, g: accentColor.g, b: accentColor.b, a: decoAlpha };
+    gfx.strokeColor = { r: accentColor.r, g: accentColor.g, b: accentColor.b, a: decoAlpha + 15 };
+    gfx.lineWidth = 1.5;
+
+    for (let i = 0; i < positions.length; i++) {
+      const px = -half + positions[i].x * boardSize;
+      const py = half - positions[i].y * boardSize;
+      const size = 8 + (i % 3) * 4;
+
+      switch (theme) {
+        case 'wall':
+          // 小云朵
+          gfx.circle(px, py, size);
+          gfx.fill();
+          gfx.circle(px - size * 0.6, py + size * 0.2, size * 0.7);
+          gfx.fill();
+          gfx.circle(px + size * 0.6, py + size * 0.2, size * 0.7);
+          gfx.fill();
+          break;
+        case 'sticker':
+          // 小星星（五角）
+          this.drawMiniStar(gfx, px, py, size * 0.6, decoAlpha, accentColor);
+          break;
+        case 'hole':
+          // 小爱心
+          gfx.circle(px - size * 0.25, py + size * 0.1, size * 0.35);
+          gfx.fill();
+          gfx.circle(px + size * 0.25, py + size * 0.1, size * 0.35);
+          gfx.fill();
+          gfx.moveTo(px, py - size * 0.35);
+          gfx.lineTo(px - size * 0.5, py + size * 0.15);
+          gfx.lineTo(px + size * 0.5, py + size * 0.15);
+          gfx.close();
+          gfx.fill();
+          break;
+        case 'floor':
+          // 小树叶
+          gfx.circle(px, py - size * 0.2, size * 0.5);
+          gfx.fill();
+          gfx.circle(px, py + size * 0.2, size * 0.4);
+          gfx.fill();
+          break;
+        case 'furniture':
+          // 小气泡
+          gfx.circle(px, py, size * 0.5);
+          gfx.stroke();
+          gfx.circle(px + size * 0.8, py - size * 0.3, size * 0.3);
+          gfx.stroke();
+          break;
+        case 'phone':
+          // 小菱形
+          gfx.moveTo(px, py - size * 0.5);
+          gfx.lineTo(px + size * 0.4, py);
+          gfx.lineTo(px, py + size * 0.5);
+          gfx.lineTo(px - size * 0.4, py);
+          gfx.close();
+          gfx.fill();
+          break;
+      }
+    }
+  }
+
+  /**
+   * 绘制小五角星
+   */
+  private drawMiniStar(
+    gfx: ParticleGraphics,
+    cx: number, cy: number,
+    r: number, alpha: number,
+    color: ParticleColor,
+  ): void {
+    gfx.fillColor = { r: color.r, g: color.g, b: color.b, a: alpha };
+    const points = 5;
+    const innerR = r * 0.4;
+    for (let i = 0; i < points * 2; i++) {
+      const angle = (Math.PI / points) * i - Math.PI / 2;
+      const radius = i % 2 === 0 ? r : innerR;
+      const px = cx + Math.cos(angle) * radius;
+      const py = cy + Math.sin(angle) * radius;
+      if (i === 0) gfx.moveTo(px, py);
+      else gfx.lineTo(px, py);
+    }
+    gfx.close();
+    gfx.fill();
   }
 
   /**

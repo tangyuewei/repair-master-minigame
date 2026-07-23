@@ -81,7 +81,7 @@ const chapter1Levels: readonly LevelConfig[] = [
     afterAsset: 'textures/levels/level.01/after',
     shareCardAsset: 'textures/share/level.01',
     targetCoverage: 1.0,
-    timeLimitSeconds: 180,
+    timeLimitSeconds: 90,
     allowedTools: ['scraper', 'brush'],
     maxMistakesForFiveStars: 10,
     themeRule: themeRules.wall,
@@ -101,7 +101,7 @@ const chapter1Levels: readonly LevelConfig[] = [
     afterAsset: 'textures/levels/level.02/after',
     shareCardAsset: 'textures/share/level.02',
     targetCoverage: 1.0,
-    timeLimitSeconds: 170,
+    timeLimitSeconds: 80,
     allowedTools: ['scraper', 'brush'],
     maxMistakesForFiveStars: 9,
     zones: [
@@ -132,7 +132,7 @@ const chapter1Levels: readonly LevelConfig[] = [
     afterAsset: 'textures/levels/level.03/after',
     shareCardAsset: 'textures/share/level.03',
     targetCoverage: 1.0,
-    timeLimitSeconds: 170,
+    timeLimitSeconds: 80,
     allowedTools: ['scraper', 'brush', 'sponge'],
     maxMistakesForFiveStars: 9,
     zones: [
@@ -164,7 +164,7 @@ const chapter1Levels: readonly LevelConfig[] = [
     afterAsset: 'textures/levels/level.04/after',
     shareCardAsset: 'textures/share/level.04',
     targetCoverage: 1.0,
-    timeLimitSeconds: 160,
+    timeLimitSeconds: 75,
     allowedTools: ['scraper', 'brush'],
     maxMistakesForFiveStars: 8,
     zones: [
@@ -191,7 +191,7 @@ const chapter1Levels: readonly LevelConfig[] = [
     afterAsset: 'textures/levels/level.05/after',
     shareCardAsset: 'textures/share/level.05',
     targetCoverage: 1.0,
-    timeLimitSeconds: 155,
+    timeLimitSeconds: 75,
     allowedTools: ['scraper', 'brush'],
     maxMistakesForFiveStars: 8,
     zones: [
@@ -224,7 +224,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     afterAsset: 'textures/levels/level.06/after',
     shareCardAsset: 'textures/share/level.06',
     targetCoverage: 1.0,
-    timeLimitSeconds: 160,
+    timeLimitSeconds: 75,
     allowedTools: ['scraper', 'brush', 'sponge'],
     maxMistakesForFiveStars: 8,
     zones: [
@@ -253,7 +253,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     afterAsset: 'textures/levels/level.07/after',
     shareCardAsset: 'textures/share/level.07',
     targetCoverage: 1.0,
-    timeLimitSeconds: 150,
+    timeLimitSeconds: 70,
     allowedTools: ['scraper', 'brush'],
     maxMistakesForFiveStars: 8,
     zones: [

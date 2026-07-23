@@ -20,8 +20,52 @@ export class StainGenerator {
     stainPalette?: StainPalette,
     forbiddenMask?: Uint8Array
   ): Color {
-    // 先将整格标记为 dirty（全副）
-    visualGrid.fill(1);
+    // 先将整格标记为干净
+    visualGrid.fill(0);
+
+    // 基色：优先使用 stainPalette，降级使用 themeColors
+    const currentDirtyColor = stainPalette
+      ? new Color(stainPalette.baseColor.r, stainPalette.baseColor.g, stainPalette.baseColor.b, 255)
+      : themeColors[levelTheme] || new Color(100, 100, 100, 255);
+
+    // === 分块污渍生成：用多个椭圆污渍团覆盖网格，团之间有干净间隙 ===
+    const levelNumber = parseInt(levelId.replace('level', '')) || 1;
+    const complexity = Math.floor(levelNumber / 5);
+
+    // 污渍团数量和大小随关卡复杂度增加
+    const clumpCount = 7 + complexity * 2; // 7~15 个污渍团
+    const minRadius = 5;  // 最小半径（格子数）
+    const maxRadius = 10 + complexity; // 最大半径随复杂度增长
+
+    // 生成污渍团中心点（使用泊松分布风格的分散）
+    const clumpCenters: Array<{ cx: number; cy: number; rx: number; ry: number }> = [];
+    for (let c = 0; c < clumpCount; c++) {
+      const cx = 0.08 + Math.random() * 0.84;
+      const cy = 0.08 + Math.random() * 0.84;
+      const rx = minRadius + Math.random() * (maxRadius - minRadius);
+      const ry = rx * (0.5 + Math.random() * 0.6); // 椭圆变形
+      clumpCenters.push({ cx, cy, rx, ry });
+    }
+
+    // 将污渍团覆盖的格子标记为 dirty
+    for (const clump of clumpCenters) {
+      const centerX = clump.cx * VISUAL_GRID;
+      const centerY = clump.cy * VISUAL_GRID;
+      const minGX = Math.max(0, Math.floor(centerX - clump.rx));
+      const maxGX = Math.min(VISUAL_GRID - 1, Math.ceil(centerX + clump.rx));
+      const minGY = Math.max(0, Math.floor(centerY - clump.ry));
+      const maxGY = Math.min(VISUAL_GRID - 1, Math.ceil(centerY + clump.ry));
+
+      for (let gy = minGY; gy <= maxGY; gy++) {
+        for (let gx = minGX; gx <= maxGX; gx++) {
+          const dx = (gx - centerX) / clump.rx;
+          const dy = (gy - centerY) / clump.ry;
+          if (dx * dx + dy * dy > 1) continue; // 椭圆外跳过
+          const idx = gy * VISUAL_GRID + gx;
+          visualGrid[idx] = 1;
+        }
+      }
+    }
 
     // 如果有禁区掩码，将禁区格子标记为干净（不生成污渍）
     if (forbiddenMask) {
@@ -32,27 +76,20 @@ export class StainGenerator {
       }
     }
 
-    // 基色：优先使用 stainPalette，降级使用 themeColors
-    const currentDirtyColor = stainPalette
-      ? new Color(stainPalette.baseColor.r, stainPalette.baseColor.g, stainPalette.baseColor.b, 255)
-      : themeColors[levelTheme] || new Color(100, 100, 100, 255);
-
     // 基础颜色：所有 dirty 格的基色（带少量随机偏移）
     for (let i = 0; i < visualGrid.length; i++) {
-      if (visualGrid[i] === 0) continue; // 跳过禁区
+      if (visualGrid[i] === 0) continue; // 跳过干净/禁区
 
-      const r = Math.min(255, currentDirtyColor.r + (Math.random() - 0.5) * 20);
-      const g = Math.min(255, currentDirtyColor.g + (Math.random() - 0.5) * 20);
-      const b = Math.min(255, currentDirtyColor.b + (Math.random() - 0.5) * 20);
+      const r = Math.min(255, currentDirtyColor.r + (Math.random() - 0.5) * 25);
+      const g = Math.min(255, currentDirtyColor.g + (Math.random() - 0.5) * 25);
+      const b = Math.min(255, currentDirtyColor.b + (Math.random() - 0.5) * 25);
       stainColors[i][0] = r;
       stainColors[i][1] = g;
       stainColors[i][2] = b;
       stainColors[i][3] = 255;
     }
 
-    // 叠加主题化污渍团块
-    const levelNumber = parseInt(levelId.replace('level', ''));
-    const complexity = Math.floor(levelNumber / 5);
+    // 叠加主题化污渍团块（在分块基础上增加纹理细节）
     StainGenerator.paintThemeStains(stainColors, currentDirtyColor, complexity, levelTheme, stainPalette);
 
     return currentDirtyColor;
