@@ -165,7 +165,7 @@ const chapter1Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.04',
     targetCoverage: 1.0,
     timeLimitSeconds: 75,
-    allowedTools: ['scraper', 'brush'],
+    allowedTools: ['scraper', 'brush', 'sponge'],
     maxMistakesForFiveStars: 8,
     zones: [
       zone('plank-1', 'target', [{ x: 0, y: 0.05 }, { x: 1, y: 0.05 }, { x: 1, y: 0.3 }, { x: 0, y: 0.3 }], '地板条1'),
@@ -192,7 +192,7 @@ const chapter1Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.05',
     targetCoverage: 1.0,
     timeLimitSeconds: 75,
-    allowedTools: ['scraper', 'brush'],
+    allowedTools: ['scraper', 'brush', 'sponge'],
     maxMistakesForFiveStars: 8,
     zones: [
       zone('seat-main', 'target', [{ x: 0.15, y: 0.15 }, { x: 0.85, y: 0.15 }, { x: 0.85, y: 0.8 }, { x: 0.15, y: 0.8 }], '椅面'),
@@ -225,7 +225,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.06',
     targetCoverage: 1.0,
     timeLimitSeconds: 75,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 8,
     zones: [
       zone('tile-area', 'target', [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.1 }, { x: 0.9, y: 0.85 }, { x: 0.1, y: 0.85 }], '瓷砖区域'),
@@ -254,7 +254,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.07',
     targetCoverage: 1.0,
     timeLimitSeconds: 70,
-    allowedTools: ['scraper', 'brush'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 8,
     zones: [
       zone('sticker', 'target', [{ x: 0.15, y: 0.15 }, { x: 0.85, y: 0.15 }, { x: 0.85, y: 0.8 }, { x: 0.15, y: 0.8 }], '贴纸'),
@@ -284,7 +284,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.08',
     targetCoverage: 1.0,
     timeLimitSeconds: 145,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 8,
     zones: [
       zone('crack', 'target', [{ x: 0.35, y: 0.1 }, { x: 0.65, y: 0.1 }, { x: 0.65, y: 0.9 }, { x: 0.35, y: 0.9 }], '裂缝'),
@@ -315,7 +315,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.09',
     targetCoverage: 1.0,
     timeLimitSeconds: 145,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 8,
     zones: [
       zone('plank-main', 'target', [{ x: 0.05, y: 0.05 }, { x: 0.95, y: 0.05 }, { x: 0.95, y: 0.9 }, { x: 0.05, y: 0.9 }], '地板主面'),
@@ -344,7 +344,7 @@ const chapter2Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.10',
     targetCoverage: 1.0,
     timeLimitSeconds: 140,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 8,
     zones: [
       zone('surface', 'target', [{ x: 0.08, y: 0.12 }, { x: 0.92, y: 0.12 }, { x: 0.92, y: 0.82 }, { x: 0.08, y: 0.82 }], '梳妆台表面'),
@@ -380,7 +380,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.11',
     targetCoverage: 1.0,
     timeLimitSeconds: 80,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 3,
     zones: [
       zone('screen', 'target', [{ x: 0.1, y: 0.08 }, { x: 0.9, y: 0.08 }, { x: 0.9, y: 0.92 }, { x: 0.1, y: 0.92 }], '屏幕'),
@@ -410,7 +410,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.12',
     targetCoverage: 1.0,
     timeLimitSeconds: 75,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 2,
     zones: [
       zone('graffiti', 'target', [{ x: 0.15, y: 0.15 }, { x: 0.85, y: 0.15 }, { x: 0.85, y: 0.8 }, { x: 0.15, y: 0.8 }], '涂鸦区域'),
@@ -441,7 +441,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.13',
     targetCoverage: 1.0,
     timeLimitSeconds: 75,
-    allowedTools: ['scraper', 'brush'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 2,
     zones: [
       zone('sticker-main', 'target', [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.1 }, { x: 0.9, y: 0.85 }, { x: 0.1, y: 0.85 }], '贴纸'),
@@ -471,7 +471,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.14',
     targetCoverage: 1.0,
     timeLimitSeconds: 70,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 2,
     zones: [
       zone('leak-area', 'target', [{ x: 0.25, y: 0.25 }, { x: 0.75, y: 0.25 }, { x: 0.75, y: 0.7 }, { x: 0.25, y: 0.7 }], '漏水区域'),
@@ -502,7 +502,7 @@ const chapter3Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.15',
     targetCoverage: 1.0,
     timeLimitSeconds: 70,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 2,
     zones: [
       zone('railing', 'target', [{ x: 0.05, y: 0.1 }, { x: 0.95, y: 0.1 }, { x: 0.95, y: 0.85 }, { x: 0.05, y: 0.85 }], '扶手'),
@@ -540,7 +540,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.16',
     targetCoverage: 1.0,
     timeLimitSeconds: 65,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 2,
     zones: [
       zone('screen', 'target', [{ x: 0.08, y: 0.06 }, { x: 0.92, y: 0.06 }, { x: 0.92, y: 0.94 }, { x: 0.08, y: 0.94 }], '屏幕'),
@@ -572,7 +572,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.17',
     targetCoverage: 1.0,
     timeLimitSeconds: 60,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 1,
     zones: [
       zone('wall-main', 'target', [{ x: 0.05, y: 0.05 }, { x: 0.95, y: 0.05 }, { x: 0.95, y: 0.95 }, { x: 0.05, y: 0.95 }], '墙面'),
@@ -605,7 +605,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.18',
     targetCoverage: 1.0,
     timeLimitSeconds: 60,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 1,
     zones: [
       zone('floor-main', 'target', [{ x: 0.05, y: 0.05 }, { x: 0.95, y: 0.05 }, { x: 0.95, y: 0.92 }, { x: 0.05, y: 0.92 }], '地板主面'),
@@ -637,7 +637,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     shareCardAsset: 'textures/share/level.19',
     targetCoverage: 1.0,
     timeLimitSeconds: 55,
-    allowedTools: ['scraper', 'brush', 'sponge'],
+    allowedTools: ['scraper', 'brush', 'sponge', 'roller'],
     maxMistakesForFiveStars: 1,
     zones: [
       zone('surface-main', 'target', [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.1 }, { x: 0.9, y: 0.85 }, { x: 0.1, y: 0.85 }], '古宅表面'),

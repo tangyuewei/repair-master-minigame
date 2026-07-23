@@ -56,6 +56,10 @@ export interface ScratchBoardCallbacks {
   onCombo: (combo: number) => void;
   /** 大面积刮除时的屏幕微震反馈（intensity: 像素振幅） */
   onScreenShake?: (intensity: number, duration: number) => void;
+  /** 工具特殊能力激活时的视觉反馈 */
+  onAbilityActivate?: (abilityType: string, label: string, posX: number, posY: number) => void;
+  /** 脉冲充能进度更新（0~1） */
+  onPulseChargeUpdate?: (charge: number) => void;
 }
 
 export interface ScratchBoardContext {
@@ -86,8 +90,11 @@ export class ScratchBoard extends Component {
   private currentTool!: ToolConfig;
   private currentCombo = 0;
   private lastScratchTimestamp = 0;
-  private readonly COMBO_TIME_WINDOW_MS = 2000; // 连击时间窗口：2秒
+  private readonly BASE_COMBO_TIME_WINDOW_MS = 2000; // 基础连击时间窗口：2秒
   private readonly MIN_CELLS_FOR_COMBO = 5; // 最小连击面积：5个格子(从3提高到5)
+  /** 脉冲海绵：累计连击数用于触发脉冲波 */
+  private pulseAccumulatedCombo = 0;
+  private readonly PULSE_TRIGGER_INTERVAL = 5; // 每5次连击触发一次脉冲波（降低阈值增强存在感）
   private isTouching = false;
   private lastTouchPos: { x: number; y: number } | null = null;
   private callbacks: ScratchBoardCallbacks | null = null;
@@ -169,6 +176,7 @@ export class ScratchBoard extends Component {
     this.callbacks = callbacks;
     this.context = context ?? null;
     this.currentCombo = 0;
+    this.pulseAccumulatedCombo = 0;
     this.themeSpriteFrame = themeSpriteFrame ?? null;
     this.achievementTracker = achievementTracker ?? null;
 
@@ -894,17 +902,33 @@ export class ScratchBoard extends Component {
 
     const now = Date.now();
 
-    // 检查连击时间窗口 — 超过2秒未刮擦,连击归零
-    if (now - this.lastScratchTimestamp > this.COMBO_TIME_WINDOW_MS) {
+    // 检查连击时间窗口 — 超过窗口未刮擦,连击归零
+    // 连击大师(brush)工具延长50%时间窗口
+    const comboWindow = this.currentTool?.specialAbility === 'comboMaster'
+      ? this.BASE_COMBO_TIME_WINDOW_MS * 1.5
+      : this.BASE_COMBO_TIME_WINDOW_MS;
+    if (now - this.lastScratchTimestamp > comboWindow) {
       if (this.currentCombo > 0) {
-        this.currentCombo = 0;
-        this.callbacks?.onCombo(0);
+        // 蒸汽滚筒特殊能力：连击超时只减半不归零
+        if (this.currentTool?.specialAbility === 'steamroll') {
+          const oldCombo = this.currentCombo;
+          this.currentCombo = Math.ceil(this.currentCombo / 2);
+          const px = (nx - 0.5) * this.boardSize;
+          const py = ((1 - ny) - 0.5) * this.boardSize;
+          this.callbacks?.onAbilityActivate?.('steamroll', `蒸汽续命! ${oldCombo}→${this.currentCombo}`, px, py);
+        } else {
+          this.currentCombo = 0;
+        }
+        this.pulseAccumulatedCombo = 0;
+        this.callbacks?.onPulseChargeUpdate?.(0);
+        this.callbacks?.onCombo(this.currentCombo);
       }
     }
 
     const isCorrectTool = this.level.allowedTools.includes(this.currentTool.type);
     if (!isCorrectTool) {
       this.currentCombo = 0;
+      this.pulseAccumulatedCombo = 0;
       this.lastScratchTimestamp = 0; // 重置时间窗口
       this.callbacks?.onMistake();
       this.callbacks?.onToolUse(this.currentTool.type, false);
@@ -922,6 +946,7 @@ export class ScratchBoard extends Component {
     // 区域错误检测 — 拒绝刮擦，不改变覆盖率
     if (result.zoneMistake) {
       this.currentCombo = 0;
+      this.pulseAccumulatedCombo = 0;
       this.lastScratchTimestamp = 0;
       this.callbacks?.onMistake();
       // 通知具体命中的错误区域
@@ -938,6 +963,7 @@ export class ScratchBoard extends Component {
     // 敏感区域警告 — 允许刮擦但重置连击(警告性惩罚)
     if (result.hitSensitiveZones.length > 0) {
       this.currentCombo = 0;
+      this.pulseAccumulatedCombo = 0;
       this.lastScratchTimestamp = now; // 记录时间但重置连击
       this.callbacks?.onCombo(0);
       this.achievementTracker?.onMistake();
@@ -970,9 +996,34 @@ export class ScratchBoard extends Component {
       // 连击判定: 连续有效刮擦 + 有足够面积 + 在时间窗口内
       // changedCells 过少说明只是蹭到边缘或手抖，不计入连击
       if (result.changedCells >= this.MIN_CELLS_FOR_COMBO) {
-        this.currentCombo++;
+        // 精密刮刀特殊能力：每次刮擦连击+2（奖励精准操作）
+        const comboGain = this.currentTool.specialAbility === 'precision' ? 2 : 1;
+        this.currentCombo += comboGain;
         this.callbacks?.onCombo(this.currentCombo);
         this.achievementTracker?.onCombo(this.currentCombo);
+
+        // 脉冲海绵特殊能力：每 PULSE_TRIGGER_INTERVAL 次连击触发脉冲波
+        if (this.currentTool.specialAbility === 'pulse') {
+          this.pulseAccumulatedCombo++;
+          // 通知脉冲充能进度
+          this.callbacks?.onPulseChargeUpdate?.(this.pulseAccumulatedCombo / this.PULSE_TRIGGER_INTERVAL);
+          if (this.pulseAccumulatedCombo >= this.PULSE_TRIGGER_INTERVAL) {
+            this.pulseAccumulatedCombo = 0;
+            this.callbacks?.onPulseChargeUpdate?.(0);
+            this.triggerPulseWave(nx, ny);
+            // 能力激活视觉反馈
+            const px = (nx - 0.5) * this.boardSize;
+            const py = ((1 - ny) - 0.5) * this.boardSize;
+            this.callbacks?.onAbilityActivate?.('pulse', '脉冲波!', px, py);
+          }
+        }
+
+        // 精密刮刀特殊能力：连击+2时显示反馈
+        if (this.currentTool.specialAbility === 'precision' && comboGain === 2) {
+          const px = (nx - 0.5) * this.boardSize;
+          const py = ((1 - ny) - 0.5) * this.boardSize;
+          this.callbacks?.onAbilityActivate?.('precision', '精准+2!', px, py);
+        }
       }
       // 小面积刮擦不重置连击，也不增加 — 保持当前连击状态
       this.callbacks?.onToolUse(this.currentTool.type, true);
@@ -1024,6 +1075,29 @@ export class ScratchBoard extends Component {
 
     // 更新亮度（覆盖率阈值：30%/70%）
     this.checkBrightnessUpdate(this.coverage.coverageRatio);
+  }
+
+  /**
+   * 脉冲海绵特殊能力：触发脉冲波，清除周围一圈格子
+   */
+  private triggerPulseWave(nx: number, ny: number): void {
+    const pulseRadius = this.currentTool.brushRadius * 2.5; // 脉冲范围是工具半径的2.5倍
+    const pulseCells = this.collectAffectedCells(nx, ny, pulseRadius);
+
+    if (pulseCells.size > 0) {
+      // 保存撤销快照
+      this.saveUndoSnapshot(pulseCells);
+      // 擦除脉冲范围内的格子
+      this.eraseCells(pulseCells);
+      // 更新覆盖率
+      this.callbacks?.onCoverageUpdate(this.coverage.coverageRatio);
+      // 脉冲视觉反馈：更强的屏幕震动
+      if (this.callbacks?.onScreenShake) {
+        this.callbacks.onScreenShake(3, 0.12);
+      }
+      // 震动反馈
+      this.context?.vibrate(30);
+    }
   }
 
   /**
@@ -1123,6 +1197,8 @@ export class ScratchBoard extends Component {
 
   switchTool(tool: ToolConfig): void {
     this.currentTool = tool;
+    this.pulseAccumulatedCombo = 0;
+    this.callbacks?.onPulseChargeUpdate?.(0);
     this.updateToolCursor();
     // 成就：记录工具切换
     this.achievementTracker?.onToolSwitch();
@@ -1134,6 +1210,7 @@ export class ScratchBoard extends Component {
     }
     // 切换工具时给一个明显的震动反馈 + 连击归零(切换工具打断连击节奏)
     this.currentCombo = 0;
+    this.pulseAccumulatedCombo = 0;
     this.lastScratchTimestamp = 0;
     this.callbacks?.onCombo(0);
     this.context?.vibrate(tool.vibrationMs * 4); // 切换震动是正常使用的4倍
@@ -1193,6 +1270,7 @@ export class ScratchBoard extends Component {
     this.coverage.reset();
     this.computeForbiddenMask();
     this.currentCombo = 0;
+    this.pulseAccumulatedCombo = 0;
     this.lastScratchTimestamp = 0;
     this.undoStack = [];
     this.lastCursorPos = null;

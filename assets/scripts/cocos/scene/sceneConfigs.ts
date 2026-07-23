@@ -106,9 +106,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 250, g: 250, b: 250, a: 255 },
     cleanLineColor: { r: 232, g: 224, b: 208, a: 255 },
     stainPalette: {
-      baseColor: { r: 180, g: 150, b: 80, a: 255 },
-      blobColor: { r: 120, g: 90, b: 40, a: 255 },
-      speckleColor: { r: 150, g: 120, b: 50, a: 255 },
+      baseColor: { r: 150, g: 120, b: 55, a: 255 },
+      blobColor: { r: 100, g: 70, b: 25, a: 255 },
+      speckleColor: { r: 120, g: 90, b: 35, a: 255 },
     },
     decorations: [
       { type: 'stove', position: { x: 0.5, y: 0.7 }, size: { w: 0.3, h: 0.2 }, color: { r: 220, g: 220, b: 220, a: 255 }, lineColor: { r: 150, g: 150, b: 150, a: 255 } },
@@ -118,6 +118,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'tilePattern', position: { x: 0.9, y: 0.9 }, size: { w: 0.08, h: 0.08 }, color: { r: 245, g: 240, b: 230, a: 255 }, lineColor: { r: 225, g: 215, b: 200, a: 255 } },
       { type: 'cat', position: { x: 0.85, y: 0.75 }, size: { w: 0.12, h: 0.14 }, color: { r: 255, g: 200, b: 120, a: 255 }, lineColor: { r: 200, g: 150, b: 80, a: 255 } },
       { type: 'cloud', position: { x: 0.15, y: 0.15 }, size: { w: 0.1, h: 0.06 }, color: { r: 255, g: 255, b: 255, a: 255 }, lineColor: { r: 220, g: 220, b: 220, a: 255 } },
+      { type: 'spiceJar', position: { x: 0.12, y: 0.55 }, size: { w: 0.06, h: 0.1 }, color: { r: 200, g: 120, b: 80, a: 255 }, lineColor: { r: 160, g: 80, b: 50, a: 255 } },
+      { type: 'spiceJar', position: { x: 0.88, y: 0.45 }, size: { w: 0.06, h: 0.1 }, color: { r: 180, g: 140, b: 100, a: 255 }, lineColor: { r: 140, g: 100, b: 60, a: 255 } },
+      { type: 'clock', position: { x: 0.5, y: 0.12 }, size: { w: 0.08, h: 0.08 }, color: { r: 240, g: 230, b: 210, a: 255 }, lineColor: { r: 180, g: 160, b: 130, a: 255 } },
     ],
   },
   // Lv2: 熊孩子的贴纸杰作
@@ -130,9 +133,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 232, g: 244, b: 248, a: 255 },
     cleanLineColor: { r: 200, g: 220, b: 230, a: 255 },
     stainPalette: {
-      baseColor: { r: 150, g: 180, b: 200, a: 255 },
-      blobColor: { r: 120, g: 150, b: 170, a: 255 },
-      speckleColor: { r: 180, g: 200, b: 220, a: 255 },
+      baseColor: { r: 100, g: 130, b: 160, a: 255 },
+      blobColor: { r: 60, g: 90, b: 120, a: 255 },
+      speckleColor: { r: 80, g: 110, b: 145, a: 255 },
     },
     decorations: [
       { type: 'star', position: { x: 0.2, y: 0.2 }, size: { w: 0.1, h: 0.1 }, color: { r: 255, g: 230, b: 80, a: 255 }, lineColor: { r: 230, g: 190, b: 40, a: 255 } },
@@ -142,6 +145,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'balloon', position: { x: 0.7, y: 0.8 }, size: { w: 0.1, h: 0.12 }, color: { r: 130, g: 210, b: 255, a: 255 }, lineColor: { r: 90, g: 170, b: 230, a: 255 } },
       { type: 'butterfly', position: { x: 0.15, y: 0.45 }, size: { w: 0.1, h: 0.08 }, color: { r: 255, g: 180, b: 220, a: 255 }, lineColor: { r: 220, g: 140, b: 180, a: 255 } },
       { type: 'rainbow', position: { x: 0.85, y: 0.15 }, size: { w: 0.15, h: 0.08 }, color: { r: 255, g: 150, b: 150, a: 255 }, lineColor: { r: 200, g: 100, b: 100, a: 255 } },
+      { type: 'star', position: { x: 0.45, y: 0.85 }, size: { w: 0.06, h: 0.06 }, color: { r: 255, g: 200, b: 100, a: 255 }, lineColor: { r: 220, g: 160, b: 60, a: 255 } },
+      { type: 'balloon', position: { x: 0.1, y: 0.6 }, size: { w: 0.08, h: 0.1 }, color: { r: 180, g: 255, b: 180, a: 255 }, lineColor: { r: 140, g: 210, b: 140, a: 255 } },
+      { type: 'heart', position: { x: 0.9, y: 0.55 }, size: { w: 0.07, h: 0.07 }, color: { r: 255, g: 120, b: 150, a: 255 }, lineColor: { r: 220, g: 80, b: 110, a: 255 } },
     ],
   },
   // Lv3: 墙上的神秘窟窿
@@ -154,9 +160,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 248, g: 244, b: 238, a: 255 },
     cleanLineColor: { r: 220, g: 210, b: 195, a: 255 },
     stainPalette: {
-      baseColor: { r: 160, g: 150, b: 140, a: 255 },
-      blobColor: { r: 120, g: 110, b: 100, a: 255 },
-      speckleColor: { r: 180, g: 170, b: 160, a: 255 },
+      baseColor: { r: 110, g: 100, b: 90, a: 255 },
+      blobColor: { r: 70, g: 60, b: 50, a: 255 },
+      speckleColor: { r: 90, g: 80, b: 70, a: 255 },
     },
     decorations: [
       { type: 'painting', position: { x: 0.3, y: 0.3 }, size: { w: 0.2, h: 0.15 }, color: { r: 190, g: 150, b: 110, a: 255 }, lineColor: { r: 130, g: 95, b: 65, a: 255 } },
@@ -165,6 +171,8 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'lamp', position: { x: 0.2, y: 0.2 }, size: { w: 0.1, h: 0.08 }, color: { r: 255, g: 245, b: 210, a: 255 }, lineColor: { r: 210, g: 190, b: 150, a: 255 } },
       { type: 'carpet', position: { x: 0.5, y: 0.85 }, size: { w: 0.3, h: 0.1 }, color: { r: 190, g: 110, b: 130, a: 255 }, lineColor: { r: 150, g: 70, b: 90, a: 255 } },
       { type: 'cloud', position: { x: 0.75, y: 0.15 }, size: { w: 0.1, h: 0.06 }, color: { r: 240, g: 240, b: 245, a: 255 }, lineColor: { r: 210, g: 210, b: 220, a: 255 } },
+      { type: 'book', position: { x: 0.15, y: 0.55 }, size: { w: 0.08, h: 0.12 }, color: { r: 120, g: 80, b: 160, a: 255 }, lineColor: { r: 80, g: 50, b: 120, a: 255 } },
+      { type: 'clock', position: { x: 0.85, y: 0.2 }, size: { w: 0.07, h: 0.07 }, color: { r: 230, g: 220, b: 200, a: 255 }, lineColor: { r: 180, g: 170, b: 150, a: 255 } },
     ],
   },
   // Lv4: 客厅地板的岁月痕迹
@@ -187,6 +195,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'woodGrain', position: { x: 0.4, y: 0.7 }, size: { w: 0.4, h: 0.05 }, color: { r: 170, g: 130, b: 50, a: 255 }, lineColor: { r: 130, g: 90, b: 30, a: 255 } },
       { type: 'baseboard', position: { x: 0.5, y: 0.95 }, size: { w: 1.0, h: 0.05 }, color: { r: 100, g: 70, b: 30, a: 255 }, lineColor: { r: 70, g: 40, b: 15, a: 255 } },
       { type: 'baseboard', position: { x: 0.5, y: 0.05 }, size: { w: 1.0, h: 0.05 }, color: { r: 100, g: 70, b: 30, a: 255 }, lineColor: { r: 70, g: 40, b: 15, a: 255 } },
+      { type: 'carpet', position: { x: 0.5, y: 0.5 }, size: { w: 0.25, h: 0.15 }, color: { r: 180, g: 100, b: 80, a: 255 }, lineColor: { r: 140, g: 60, b: 40, a: 255 } },
+      { type: 'flowerPot', position: { x: 0.15, y: 0.2 }, size: { w: 0.1, h: 0.15 }, color: { r: 200, g: 120, b: 90, a: 255 }, lineColor: { r: 160, g: 80, b: 50, a: 255 } },
+      { type: 'lamp', position: { x: 0.85, y: 0.15 }, size: { w: 0.08, h: 0.06 }, color: { r: 255, g: 240, b: 200, a: 255 }, lineColor: { r: 210, g: 190, b: 150, a: 255 } },
     ],
   },
   // Lv5: 爷爷的老藤椅
@@ -209,6 +220,8 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'lamp', position: { x: 0.8, y: 0.2 }, size: { w: 0.1, h: 0.08 }, color: { r: 255, g: 240, b: 200, a: 255 }, lineColor: { r: 200, g: 180, b: 140, a: 255 } },
       { type: 'carpet', position: { x: 0.5, y: 0.85 }, size: { w: 0.4, h: 0.1 }, color: { r: 160, g: 100, b: 80, a: 255 }, lineColor: { r: 120, g: 60, b: 40, a: 255 } },
       { type: 'book', position: { x: 0.25, y: 0.4 }, size: { w: 0.08, h: 0.12 }, color: { r: 180, g: 60, b: 60, a: 255 }, lineColor: { r: 140, g: 30, b: 30, a: 255 } },
+      { type: 'clock', position: { x: 0.5, y: 0.12 }, size: { w: 0.08, h: 0.08 }, color: { r: 220, g: 200, b: 170, a: 255 }, lineColor: { r: 170, g: 150, b: 120, a: 255 } },
+      { type: 'flowerPot', position: { x: 0.85, y: 0.6 }, size: { w: 0.1, h: 0.15 }, color: { r: 190, g: 110, b: 80, a: 255 }, lineColor: { r: 150, g: 70, b: 50, a: 255 } },
     ],
   },
   // Lv6: 浴室瓷砖翻新
@@ -221,9 +234,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 240, g: 248, b: 248, a: 255 },
     cleanLineColor: { r: 200, g: 220, b: 220, a: 255 },
     stainPalette: {
-      baseColor: { r: 140, g: 160, b: 140, a: 255 },
-      blobColor: { r: 80, g: 100, b: 80, a: 255 },
-      speckleColor: { r: 180, g: 180, b: 170, a: 255 },
+      baseColor: { r: 90, g: 110, b: 90, a: 255 },
+      blobColor: { r: 50, g: 70, b: 50, a: 255 },
+      speckleColor: { r: 110, g: 120, b: 100, a: 255 },
     },
     decorations: [
       { type: 'bathtub', position: { x: 0.5, y: 0.6 }, size: { w: 0.5, h: 0.25 }, color: { r: 245, g: 245, b: 250, a: 255 }, lineColor: { r: 210, g: 210, b: 220, a: 255 } },
@@ -232,6 +245,8 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'tilePattern', position: { x: 0.15, y: 0.85 }, size: { w: 0.08, h: 0.08 }, color: { r: 225, g: 235, b: 235, a: 255 }, lineColor: { r: 190, g: 200, b: 200, a: 255 } },
       { type: 'tilePattern', position: { x: 0.85, y: 0.85 }, size: { w: 0.08, h: 0.08 }, color: { r: 225, g: 235, b: 235, a: 255 }, lineColor: { r: 190, g: 200, b: 200, a: 255 } },
       { type: 'rubberDuck', position: { x: 0.2, y: 0.7 }, size: { w: 0.1, h: 0.1 }, color: { r: 255, g: 230, b: 80, a: 255 }, lineColor: { r: 220, g: 190, b: 50, a: 255 } },
+      { type: 'soap', position: { x: 0.85, y: 0.45 }, size: { w: 0.08, h: 0.06 }, color: { r: 200, g: 230, b: 255, a: 255 }, lineColor: { r: 160, g: 190, b: 220, a: 255 } },
+      { type: 'towel', position: { x: 0.15, y: 0.45 }, size: { w: 0.1, h: 0.15 }, color: { r: 180, g: 220, b: 240, a: 255 }, lineColor: { r: 140, g: 180, b: 200, a: 255 } },
     ],
   },
   // Lv7: 车窗贴纸大清理
@@ -244,9 +259,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 200, g: 216, b: 232, a: 255 },
     cleanLineColor: { r: 160, g: 176, b: 192, a: 255 },
     stainPalette: {
-      baseColor: { r: 100, g: 120, b: 140, a: 255 },
-      blobColor: { r: 60, g: 80, b: 100, a: 255 },
-      speckleColor: { r: 140, g: 160, b: 180, a: 255 },
+      baseColor: { r: 60, g: 80, b: 100, a: 255 },
+      blobColor: { r: 30, g: 50, b: 70, a: 255 },
+      speckleColor: { r: 80, g: 100, b: 125, a: 255 },
     },
     decorations: [
       { type: 'windowFrame', position: { x: 0.5, y: 0.5 }, size: { w: 0.8, h: 0.7 }, color: { r: 80, g: 90, b: 100, a: 255 }, lineColor: { r: 50, g: 60, b: 70, a: 255 } },
@@ -254,6 +269,8 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'sun', position: { x: 0.8, y: 0.2 }, size: { w: 0.12, h: 0.12 }, color: { r: 255, g: 220, b: 100, a: 255 }, lineColor: { r: 220, g: 180, b: 60, a: 255 } },
       { type: 'dashboard', position: { x: 0.5, y: 0.85 }, size: { w: 0.9, h: 0.1 }, color: { r: 60, g: 65, b: 70, a: 255 }, lineColor: { r: 30, g: 35, b: 40, a: 255 } },
       { type: 'steeringWheel', position: { x: 0.3, y: 0.7 }, size: { w: 0.2, h: 0.2 }, color: { r: 40, g: 45, b: 50, a: 255 }, lineColor: { r: 20, g: 25, b: 30, a: 255 } },
+      { type: 'cloud', position: { x: 0.2, y: 0.25 }, size: { w: 0.1, h: 0.06 }, color: { r: 200, g: 220, b: 240, a: 255 }, lineColor: { r: 160, g: 180, b: 200, a: 255 } },
+      { type: 'tree', position: { x: 0.85, y: 0.4 }, size: { w: 0.12, h: 0.2 }, color: { r: 80, g: 140, b: 70, a: 255 }, lineColor: { r: 50, g: 100, b: 40, a: 255 } },
     ],
   },
   // Lv8: 老房子的裂缝修补
@@ -266,9 +283,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 240, g: 232, b: 220, a: 255 },
     cleanLineColor: { r: 200, g: 190, b: 175, a: 255 },
     stainPalette: {
-      baseColor: { r: 130, g: 120, b: 100, a: 255 },
-      blobColor: { r: 90, g: 80, b: 60, a: 255 },
-      speckleColor: { r: 160, g: 150, b: 130, a: 255 },
+      baseColor: { r: 90, g: 80, b: 60, a: 255 },
+      blobColor: { r: 55, g: 45, b: 30, a: 255 },
+      speckleColor: { r: 110, g: 100, b: 80, a: 255 },
     },
     decorations: [
       { type: 'brickWall', position: { x: 0.3, y: 0.4 }, size: { w: 0.3, h: 0.3 }, color: { r: 180, g: 140, b: 100, a: 255 }, lineColor: { r: 140, g: 100, b: 60, a: 255 } },
@@ -276,6 +293,10 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'wallLamp', position: { x: 0.2, y: 0.2 }, size: { w: 0.1, h: 0.12 }, color: { r: 255, g: 240, b: 200, a: 255 }, lineColor: { r: 200, g: 180, b: 140, a: 255 } },
       { type: 'window', position: { x: 0.8, y: 0.5 }, size: { w: 0.15, h: 0.2 }, color: { r: 180, g: 200, b: 220, a: 255 }, lineColor: { r: 140, g: 160, b: 180, a: 255 } },
       { type: 'door', position: { x: 0.5, y: 0.7 }, size: { w: 0.2, h: 0.3 }, color: { r: 120, g: 90, b: 60, a: 255 }, lineColor: { r: 80, g: 60, b: 35, a: 255 } },
+      { type: 'cat', position: { x: 0.85, y: 0.8 }, size: { w: 0.1, h: 0.12 }, color: { r: 200, g: 160, b: 100, a: 255 }, lineColor: { r: 160, g: 120, b: 60, a: 255 } },
+      { type: 'flowerPot', position: { x: 0.15, y: 0.7 }, size: { w: 0.1, h: 0.15 }, color: { r: 190, g: 110, b: 80, a: 255 }, lineColor: { r: 150, g: 70, b: 50, a: 255 } },
+      { type: 'clock', position: { x: 0.5, y: 0.15 }, size: { w: 0.08, h: 0.08 }, color: { r: 230, g: 220, b: 200, a: 255 }, lineColor: { r: 180, g: 170, b: 150, a: 255 } },
+      { type: 'cloud', position: { x: 0.7, y: 0.1 }, size: { w: 0.1, h: 0.06 }, color: { r: 240, g: 240, b: 245, a: 255 }, lineColor: { r: 210, g: 210, b: 220, a: 255 } },
     ],
   },
   // Lv9: 阳台木地板重生
@@ -301,6 +322,8 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'sunflower', position: { x: 0.5, y: 0.45 }, size: { w: 0.12, h: 0.16 }, color: { r: 255, g: 220, b: 60, a: 255 }, lineColor: { r: 200, g: 170, b: 30, a: 255 } },
       { type: 'butterfly', position: { x: 0.7, y: 0.5 }, size: { w: 0.08, h: 0.06 }, color: { r: 180, g: 220, b: 255, a: 255 }, lineColor: { r: 140, g: 180, b: 220, a: 255 } },
       { type: 'cloud', position: { x: 0.2, y: 0.12 }, size: { w: 0.12, h: 0.07 }, color: { r: 255, g: 255, b: 255, a: 255 }, lineColor: { r: 220, g: 225, b: 235, a: 255 } },
+      { type: 'bird', position: { x: 0.85, y: 0.15 }, size: { w: 0.06, h: 0.04 }, color: { r: 100, g: 80, b: 60, a: 255 }, lineColor: { r: 60, g: 40, b: 20, a: 255 } },
+      { type: 'wateringCan', position: { x: 0.12, y: 0.7 }, size: { w: 0.08, h: 0.1 }, color: { r: 120, g: 160, b: 120, a: 255 }, lineColor: { r: 80, g: 120, b: 80, a: 255 } },
     ],
   },
   // Lv10: 古董梳妆台修复
@@ -313,9 +336,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 255, g: 248, b: 240, a: 255 },
     cleanLineColor: { r: 220, g: 210, b: 200, a: 255 },
     stainPalette: {
-      baseColor: { r: 150, g: 120, b: 100, a: 255 },
-      blobColor: { r: 110, g: 80, b: 60, a: 255 },
-      speckleColor: { r: 180, g: 150, b: 130, a: 255 },
+      baseColor: { r: 110, g: 80, b: 60, a: 255 },
+      blobColor: { r: 70, g: 45, b: 30, a: 255 },
+      speckleColor: { r: 130, g: 100, b: 75, a: 255 },
     },
     decorations: [
       { type: 'mirror', position: { x: 0.5, y: 0.3 }, size: { w: 0.25, h: 0.3 }, color: { r: 225, g: 235, b: 245, a: 255 }, lineColor: { r: 190, g: 200, b: 210, a: 255 } },
@@ -324,6 +347,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'vase', position: { x: 0.2, y: 0.4 }, size: { w: 0.1, h: 0.2 }, color: { r: 210, g: 110, b: 130, a: 255 }, lineColor: { r: 170, g: 70, b: 90, a: 255 } },
       { type: 'perfume', position: { x: 0.8, y: 0.5 }, size: { w: 0.08, h: 0.15 }, color: { r: 245, g: 210, b: 230, a: 255 }, lineColor: { r: 210, g: 170, b: 190, a: 255 } },
       { type: 'rainbow', position: { x: 0.5, y: 0.15 }, size: { w: 0.18, h: 0.1 }, color: { r: 255, g: 180, b: 200, a: 255 }, lineColor: { r: 220, g: 140, b: 160, a: 255 } },
+      { type: 'clock', position: { x: 0.15, y: 0.2 }, size: { w: 0.07, h: 0.07 }, color: { r: 240, g: 220, b: 200, a: 255 }, lineColor: { r: 200, g: 180, b: 160, a: 255 } },
+      { type: 'lamp', position: { x: 0.85, y: 0.2 }, size: { w: 0.08, h: 0.06 }, color: { r: 255, g: 240, b: 210, a: 255 }, lineColor: { r: 210, g: 195, b: 160, a: 255 } },
+      { type: 'flowerPot', position: { x: 0.15, y: 0.7 }, size: { w: 0.1, h: 0.15 }, color: { r: 200, g: 130, b: 150, a: 255 }, lineColor: { r: 160, g: 90, b: 110, a: 255 } },
     ],
   },
   // Lv11: 手机碎屏急救
@@ -346,6 +372,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'pencil', position: { x: 0.8, y: 0.7 }, size: { w: 0.05, h: 0.2 }, color: { r: 255, g: 220, b: 100, a: 255 }, lineColor: { r: 220, g: 180, b: 60, a: 255 } },
       { type: 'desk', position: { x: 0.5, y: 0.85 }, size: { w: 0.9, h: 0.1 }, color: { r: 120, g: 90, b: 60, a: 255 }, lineColor: { r: 80, g: 60, b: 35, a: 255 } },
       { type: 'book', position: { x: 0.2, y: 0.7 }, size: { w: 0.12, h: 0.15 }, color: { r: 180, g: 60, b: 60, a: 255 }, lineColor: { r: 140, g: 30, b: 30, a: 255 } },
+      { type: 'coffeeCup', position: { x: 0.8, y: 0.3 }, size: { w: 0.08, h: 0.1 }, color: { r: 240, g: 240, b: 245, a: 255 }, lineColor: { r: 200, g: 200, b: 210, a: 255 } },
+      { type: 'mouse', position: { x: 0.82, y: 0.55 }, size: { w: 0.06, h: 0.1 }, color: { r: 50, g: 55, b: 60, a: 255 }, lineColor: { r: 30, g: 35, b: 40, a: 255 } },
+      { type: 'pencil', position: { x: 0.15, y: 0.5 }, size: { w: 0.04, h: 0.18 }, color: { r: 255, g: 220, b: 100, a: 255 }, lineColor: { r: 220, g: 180, b: 60, a: 255 } },
     ],
   },
   // Lv12: 外墙涂鸦清除
@@ -358,9 +387,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 240, g: 232, b: 216, a: 255 },
     cleanLineColor: { r: 200, g: 190, b: 175, a: 255 },
     stainPalette: {
-      baseColor: { r: 200, g: 195, b: 185, a: 255 },
-      blobColor: { r: 160, g: 155, b: 145, a: 255 },
-      speckleColor: { r: 80, g: 75, b: 70, a: 255 },
+      baseColor: { r: 140, g: 130, b: 115, a: 255 },
+      blobColor: { r: 100, g: 90, b: 75, a: 255 },
+      speckleColor: { r: 60, g: 55, b: 45, a: 255 },
     },
     decorations: [
       { type: 'brickWall', position: { x: 0.4, y: 0.5 }, size: { w: 0.6, h: 0.6 }, color: { r: 180, g: 140, b: 100, a: 255 }, lineColor: { r: 140, g: 100, b: 60, a: 255 } },
@@ -368,6 +397,10 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'tree', position: { x: 0.8, y: 0.4 }, size: { w: 0.15, h: 0.3 }, color: { r: 100, g: 150, b: 80, a: 255 }, lineColor: { r: 60, g: 110, b: 40, a: 255 } },
       { type: 'streetLamp', position: { x: 0.15, y: 0.6 }, size: { w: 0.08, h: 0.3 }, color: { r: 80, g: 80, b: 85, a: 255 }, lineColor: { r: 50, g: 50, b: 55, a: 255 } },
       { type: 'sidewalk', position: { x: 0.5, y: 0.9 }, size: { w: 1.0, h: 0.1 }, color: { r: 180, g: 180, b: 175, a: 255 }, lineColor: { r: 140, g: 140, b: 135, a: 255 } },
+      { type: 'vine', position: { x: 0.12, y: 0.4 }, size: { w: 0.1, h: 0.3 }, color: { r: 100, g: 150, b: 80, a: 255 }, lineColor: { r: 60, g: 110, b: 40, a: 255 } },
+      { type: 'flowerPot', position: { x: 0.85, y: 0.75 }, size: { w: 0.1, h: 0.15 }, color: { r: 200, g: 120, b: 90, a: 255 }, lineColor: { r: 160, g: 80, b: 50, a: 255 } },
+      { type: 'wallLamp', position: { x: 0.5, y: 0.2 }, size: { w: 0.08, h: 0.1 }, color: { r: 255, g: 240, b: 200, a: 255 }, lineColor: { r: 200, g: 180, b: 140, a: 255 } },
+      { type: 'cat', position: { x: 0.3, y: 0.8 }, size: { w: 0.1, h: 0.12 }, color: { r: 180, g: 140, b: 80, a: 255 }, lineColor: { r: 140, g: 100, b: 40, a: 255 } },
     ],
   },
   // Lv13: 冰箱贴纸大作战
@@ -380,9 +413,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 200, g: 204, b: 208, a: 255 },
     cleanLineColor: { r: 160, g: 165, b: 170, a: 255 },
     stainPalette: {
-      baseColor: { r: 150, g: 160, b: 170, a: 255 },
-      blobColor: { r: 110, g: 120, b: 130, a: 255 },
-      speckleColor: { r: 180, g: 190, b: 200, a: 255 },
+      baseColor: { r: 90, g: 100, b: 115, a: 255 },
+      blobColor: { r: 55, g: 65, b: 80, a: 255 },
+      speckleColor: { r: 110, g: 120, b: 140, a: 255 },
     },
     decorations: [
       { type: 'magnet', position: { x: 0.3, y: 0.3 }, size: { w: 0.1, h: 0.1 }, color: { r: 255, g: 110, b: 110, a: 255 }, lineColor: { r: 230, g: 70, b: 70, a: 255 } },
@@ -391,6 +424,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'fridgeHandle', position: { x: 0.9, y: 0.5 }, size: { w: 0.05, h: 0.3 }, color: { r: 190, g: 195, b: 200, a: 255 }, lineColor: { r: 150, g: 155, b: 160, a: 255 } },
       { type: 'magnet', position: { x: 0.7, y: 0.7 }, size: { w: 0.08, h: 0.08 }, color: { r: 110, g: 210, b: 255, a: 255 }, lineColor: { r: 70, g: 170, b: 230, a: 255 } },
       { type: 'butterfly', position: { x: 0.15, y: 0.2 }, size: { w: 0.08, h: 0.06 }, color: { r: 255, g: 200, b: 230, a: 255 }, lineColor: { r: 220, g: 160, b: 190, a: 255 } },
+      { type: 'star', position: { x: 0.8, y: 0.15 }, size: { w: 0.08, h: 0.08 }, color: { r: 255, g: 230, b: 80, a: 255 }, lineColor: { r: 230, g: 190, b: 40, a: 255 } },
+      { type: 'balloon', position: { x: 0.1, y: 0.5 }, size: { w: 0.08, h: 0.1 }, color: { r: 255, g: 150, b: 180, a: 255 }, lineColor: { r: 220, g: 110, b: 140, a: 255 } },
+      { type: 'cloud', position: { x: 0.85, y: 0.85 }, size: { w: 0.1, h: 0.06 }, color: { r: 240, g: 245, b: 250, a: 255 }, lineColor: { r: 210, g: 215, b: 220, a: 255 } },
     ],
   },
   // Lv14: 天花板漏水修补
@@ -403,9 +439,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 248, g: 248, b: 255, a: 255 },
     cleanLineColor: { r: 210, g: 210, b: 220, a: 255 },
     stainPalette: {
-      baseColor: { r: 100, g: 110, b: 130, a: 255 },
-      blobColor: { r: 60, g: 70, b: 90, a: 255 },
-      speckleColor: { r: 80, g: 100, b: 80, a: 255 },
+      baseColor: { r: 70, g: 80, b: 100, a: 255 },
+      blobColor: { r: 40, g: 50, b: 70, a: 255 },
+      speckleColor: { r: 90, g: 100, b: 80, a: 255 },
     },
     decorations: [
       { type: 'waterStain', position: { x: 0.4, y: 0.3 }, size: { w: 0.3, h: 0.2 }, color: { r: 140, g: 150, b: 160, a: 255 }, lineColor: { r: 100, g: 110, b: 120, a: 255 } },
@@ -413,6 +449,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'spiderWeb', position: { x: 0.8, y: 0.2 }, size: { w: 0.12, h: 0.12 }, color: { r: 200, g: 200, b: 200, a: 255 }, lineColor: { r: 160, g: 160, b: 160, a: 255 } },
       { type: 'wallLamp', position: { x: 0.2, y: 0.6 }, size: { w: 0.1, h: 0.12 }, color: { r: 255, g: 240, b: 200, a: 255 }, lineColor: { r: 200, g: 180, b: 140, a: 255 } },
       { type: 'painting', position: { x: 0.6, y: 0.7 }, size: { w: 0.2, h: 0.15 }, color: { r: 180, g: 140, b: 100, a: 255 }, lineColor: { r: 120, g: 90, b: 60, a: 255 } },
+      { type: 'clock', position: { x: 0.5, y: 0.5 }, size: { w: 0.08, h: 0.08 }, color: { r: 230, g: 225, b: 215, a: 255 }, lineColor: { r: 190, g: 180, b: 165, a: 255 } },
+      { type: 'flowerPot', position: { x: 0.8, y: 0.7 }, size: { w: 0.1, h: 0.15 }, color: { r: 180, g: 120, b: 100, a: 255 }, lineColor: { r: 140, g: 80, b: 60, a: 255 } },
+      { type: 'cloud', position: { x: 0.15, y: 0.15 }, size: { w: 0.1, h: 0.06 }, color: { r: 200, g: 210, b: 225, a: 255 }, lineColor: { r: 170, g: 180, b: 195, a: 255 } },
     ],
   },
   // Lv15: 楼梯扶手翻新
@@ -435,6 +474,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'painting', position: { x: 0.8, y: 0.3 }, size: { w: 0.15, h: 0.12 }, color: { r: 180, g: 140, b: 100, a: 255 }, lineColor: { r: 120, g: 90, b: 60, a: 255 } },
       { type: 'wallLamp', position: { x: 0.2, y: 0.2 }, size: { w: 0.1, h: 0.12 }, color: { r: 255, g: 240, b: 200, a: 255 }, lineColor: { r: 200, g: 180, b: 140, a: 255 } },
       { type: 'carpet', position: { x: 0.5, y: 0.85 }, size: { w: 0.5, h: 0.08 }, color: { r: 160, g: 80, b: 100, a: 255 }, lineColor: { r: 120, g: 40, b: 60, a: 255 } },
+      { type: 'clock', position: { x: 0.5, y: 0.12 }, size: { w: 0.08, h: 0.08 }, color: { r: 220, g: 200, b: 170, a: 255 }, lineColor: { r: 180, g: 160, b: 130, a: 255 } },
+      { type: 'flowerPot', position: { x: 0.85, y: 0.6 }, size: { w: 0.1, h: 0.15 }, color: { r: 190, g: 130, b: 100, a: 255 }, lineColor: { r: 150, g: 90, b: 60, a: 255 } },
+      { type: 'book', position: { x: 0.12, y: 0.6 }, size: { w: 0.08, h: 0.12 }, color: { r: 160, g: 60, b: 60, a: 255 }, lineColor: { r: 120, g: 30, b: 30, a: 255 } },
     ],
   },
   // Lv16: 平板电脑深度清洁
@@ -447,9 +489,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 26, g: 26, b: 46, a: 255 },
     cleanLineColor: { r: 60, g: 60, b: 80, a: 255 },
     stainPalette: {
-      baseColor: { r: 60, g: 80, b: 100, a: 255 },
-      blobColor: { r: 30, g: 50, b: 70, a: 255 },
-      speckleColor: { r: 90, g: 110, b: 130, a: 255 },
+      baseColor: { r: 100, g: 120, b: 140, a: 255 },
+      blobColor: { r: 70, g: 90, b: 110, a: 255 },
+      speckleColor: { r: 130, g: 150, b: 170, a: 255 },
     },
     decorations: [
       { type: 'keyboard', position: { x: 0.5, y: 0.7 }, size: { w: 0.5, h: 0.15 }, color: { r: 40, g: 45, b: 50, a: 255 }, lineColor: { r: 20, g: 25, b: 30, a: 255 } },
@@ -457,6 +499,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'coffeeCup', position: { x: 0.2, y: 0.3 }, size: { w: 0.1, h: 0.12 }, color: { r: 240, g: 240, b: 245, a: 255 }, lineColor: { r: 200, g: 200, b: 210, a: 255 } },
       { type: 'desk', position: { x: 0.5, y: 0.85 }, size: { w: 0.9, h: 0.1 }, color: { r: 120, g: 90, b: 60, a: 255 }, lineColor: { r: 80, g: 60, b: 35, a: 255 } },
       { type: 'tablet', position: { x: 0.5, y: 0.4 }, size: { w: 0.35, h: 0.25 }, color: { r: 30, g: 35, b: 40, a: 255 }, lineColor: { r: 10, g: 15, b: 20, a: 255 } },
+      { type: 'coffeeCup', position: { x: 0.15, y: 0.55 }, size: { w: 0.08, h: 0.1 }, color: { r: 240, g: 240, b: 245, a: 255 }, lineColor: { r: 200, g: 200, b: 210, a: 255 } },
+      { type: 'pencil', position: { x: 0.85, y: 0.55 }, size: { w: 0.04, h: 0.18 }, color: { r: 255, g: 200, b: 80, a: 255 }, lineColor: { r: 220, g: 160, b: 40, a: 255 } },
+      { type: 'book', position: { x: 0.15, y: 0.8 }, size: { w: 0.1, h: 0.12 }, color: { r: 60, g: 100, b: 180, a: 255 }, lineColor: { r: 30, g: 60, b: 140, a: 255 } },
     ],
   },
   // Lv17: 别墅外墙大翻新
@@ -469,9 +514,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
     cleanColor: { r: 248, g: 240, b: 224, a: 255 },
     cleanLineColor: { r: 210, g: 200, b: 180, a: 255 },
     stainPalette: {
-      baseColor: { r: 140, g: 125, b: 95, a: 255 },
-      blobColor: { r: 100, g: 85, b: 55, a: 255 },
-      speckleColor: { r: 170, g: 155, b: 125, a: 255 },
+      baseColor: { r: 100, g: 85, b: 55, a: 255 },
+      blobColor: { r: 65, g: 50, b: 25, a: 255 },
+      speckleColor: { r: 120, g: 105, b: 75, a: 255 },
     },
     decorations: [
       { type: 'window', position: { x: 0.2, y: 0.3 }, size: { w: 0.15, h: 0.2 }, color: { r: 190, g: 210, b: 230, a: 255 }, lineColor: { r: 150, g: 170, b: 190, a: 255 } },
@@ -481,6 +526,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'door', position: { x: 0.5, y: 0.5 }, size: { w: 0.2, h: 0.3 }, color: { r: 130, g: 100, b: 70, a: 255 }, lineColor: { r: 90, g: 70, b: 45, a: 255 } },
       { type: 'sunflower', position: { x: 0.15, y: 0.85 }, size: { w: 0.1, h: 0.14 }, color: { r: 255, g: 220, b: 60, a: 255 }, lineColor: { r: 200, g: 170, b: 30, a: 255 } },
       { type: 'cat', position: { x: 0.85, y: 0.85 }, size: { w: 0.1, h: 0.12 }, color: { r: 240, g: 200, b: 140, a: 255 }, lineColor: { r: 190, g: 150, b: 90, a: 255 } },
+      { type: 'vine', position: { x: 0.12, y: 0.5 }, size: { w: 0.1, h: 0.3 }, color: { r: 100, g: 150, b: 80, a: 255 }, lineColor: { r: 60, g: 110, b: 40, a: 255 } },
+      { type: 'tree', position: { x: 0.88, y: 0.6 }, size: { w: 0.12, h: 0.2 }, color: { r: 90, g: 140, b: 70, a: 255 }, lineColor: { r: 50, g: 100, b: 40, a: 255 } },
+      { type: 'wallLamp', position: { x: 0.35, y: 0.2 }, size: { w: 0.08, h: 0.1 }, color: { r: 255, g: 240, b: 200, a: 255 }, lineColor: { r: 200, g: 180, b: 140, a: 255 } },
     ],
   },
   // Lv18: 全屋木地板翻新
@@ -503,6 +551,10 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'woodGrain', position: { x: 0.4, y: 0.7 }, size: { w: 0.4, h: 0.05 }, color: { r: 150, g: 110, b: 40, a: 255 }, lineColor: { r: 110, g: 70, b: 20, a: 255 } },
       { type: 'threshold', position: { x: 0.5, y: 0.95 }, size: { w: 0.3, h: 0.05 }, color: { r: 100, g: 70, b: 30, a: 255 }, lineColor: { r: 70, g: 40, b: 15, a: 255 } },
       { type: 'heatingVent', position: { x: 0.8, y: 0.4 }, size: { w: 0.1, h: 0.15 }, color: { r: 80, g: 80, b: 85, a: 255 }, lineColor: { r: 50, g: 50, b: 55, a: 255 } },
+      { type: 'carpet', position: { x: 0.4, y: 0.85 }, size: { w: 0.3, h: 0.1 }, color: { r: 180, g: 100, b: 80, a: 255 }, lineColor: { r: 140, g: 60, b: 40, a: 255 } },
+      { type: 'flowerPot', position: { x: 0.15, y: 0.2 }, size: { w: 0.1, h: 0.15 }, color: { r: 200, g: 120, b: 90, a: 255 }, lineColor: { r: 160, g: 80, b: 50, a: 255 } },
+      { type: 'lamp', position: { x: 0.85, y: 0.15 }, size: { w: 0.08, h: 0.06 }, color: { r: 255, g: 240, b: 200, a: 255 }, lineColor: { r: 210, g: 190, b: 150, a: 255 } },
+      { type: 'clock', position: { x: 0.5, y: 0.12 }, size: { w: 0.07, h: 0.07 }, color: { r: 220, g: 200, b: 170, a: 255 }, lineColor: { r: 180, g: 160, b: 130, a: 255 } },
     ],
   },
   // Lv19: 百年古宅修复
@@ -526,6 +578,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'ancientLock', position: { x: 0.5, y: 0.7 }, size: { w: 0.1, h: 0.12 }, color: { r: 180, g: 140, b: 100, a: 255 }, lineColor: { r: 140, g: 100, b: 60, a: 255 } },
       { type: 'pillar', position: { x: 0.15, y: 0.5 }, size: { w: 0.08, h: 0.6 }, color: { r: 100, g: 70, b: 40, a: 255 }, lineColor: { r: 60, g: 40, b: 20, a: 255 } },
       { type: 'pillar', position: { x: 0.85, y: 0.5 }, size: { w: 0.08, h: 0.6 }, color: { r: 100, g: 70, b: 40, a: 255 }, lineColor: { r: 60, g: 40, b: 20, a: 255 } },
+      { type: 'carpet', position: { x: 0.5, y: 0.85 }, size: { w: 0.4, h: 0.08 }, color: { r: 140, g: 40, b: 40, a: 255 }, lineColor: { r: 100, g: 20, b: 20, a: 255 } },
+      { type: 'painting', position: { x: 0.5, y: 0.2 }, size: { w: 0.15, h: 0.12 }, color: { r: 160, g: 120, b: 80, a: 255 }, lineColor: { r: 120, g: 80, b: 40, a: 255 } },
+      { type: 'flowerPot', position: { x: 0.3, y: 0.7 }, size: { w: 0.1, h: 0.15 }, color: { r: 180, g: 100, b: 70, a: 255 }, lineColor: { r: 140, g: 60, b: 30, a: 255 } },
     ],
   },
   // Lv20: 神殿壁画修复
@@ -549,6 +604,8 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'rune', position: { x: 0.3, y: 0.2 }, size: { w: 0.08, h: 0.1 }, color: { r: 255, g: 220, b: 100, a: 255 }, lineColor: { r: 220, g: 180, b: 60, a: 255 } },
       { type: 'rune', position: { x: 0.7, y: 0.2 }, size: { w: 0.08, h: 0.1 }, color: { r: 255, g: 220, b: 100, a: 255 }, lineColor: { r: 220, g: 180, b: 60, a: 255 } },
       { type: 'rune', position: { x: 0.5, y: 0.85 }, size: { w: 0.08, h: 0.1 }, color: { r: 255, g: 220, b: 100, a: 255 }, lineColor: { r: 220, g: 180, b: 60, a: 255 } },
+      { type: 'vine', position: { x: 0.15, y: 0.6 }, size: { w: 0.1, h: 0.3 }, color: { r: 80, g: 120, b: 60, a: 255 }, lineColor: { r: 50, g: 80, b: 30, a: 255 } },
+      { type: 'lantern', position: { x: 0.85, y: 0.7 }, size: { w: 0.08, h: 0.12 }, color: { r: 255, g: 180, b: 80, a: 255 }, lineColor: { r: 220, g: 140, b: 40, a: 255 } },
     ],
   },
   // Lv21: 芯片级屏幕修复
@@ -571,6 +628,9 @@ export const sceneConfigs: readonly SceneConfig[] = [
       { type: 'circuit', position: { x: 0.7, y: 0.4 }, size: { w: 0.25, h: 0.3 }, color: { r: 100, g: 150, b: 100, a: 255 }, lineColor: { r: 60, g: 110, b: 60, a: 255 } },
       { type: 'desk', position: { x: 0.5, y: 0.85 }, size: { w: 0.9, h: 0.1 }, color: { r: 80, g: 85, b: 90, a: 255 }, lineColor: { r: 50, g: 55, b: 60, a: 255 } },
       { type: 'tool', position: { x: 0.8, y: 0.7 }, size: { w: 0.1, h: 0.15 }, color: { r: 120, g: 125, b: 130, a: 255 }, lineColor: { r: 80, g: 85, b: 90, a: 255 } },
+      { type: 'coffeeCup', position: { x: 0.15, y: 0.55 }, size: { w: 0.08, h: 0.1 }, color: { r: 240, g: 240, b: 245, a: 255 }, lineColor: { r: 200, g: 200, b: 210, a: 255 } },
+      { type: 'headphones', position: { x: 0.85, y: 0.3 }, size: { w: 0.12, h: 0.12 }, color: { r: 40, g: 40, b: 45, a: 255 }, lineColor: { r: 20, g: 20, b: 25, a: 255 } },
+      { type: 'mouse', position: { x: 0.2, y: 0.7 }, size: { w: 0.06, h: 0.1 }, color: { r: 50, g: 55, b: 60, a: 255 }, lineColor: { r: 30, g: 35, b: 40, a: 255 } },
     ],
   },
 ];

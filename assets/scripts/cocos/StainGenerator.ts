@@ -76,9 +76,27 @@ export class StainGenerator {
       }
     }
 
+    // === 全覆盖底色污渍：所有非禁区格子都有一层可见污渍 ===
+    // 确保没有"看起来干净但其实需要擦"的盲区
+    for (let i = 0; i < visualGrid.length; i++) {
+      if (visualGrid[i] === 1) continue; // 已被团块覆盖的跳过
+      visualGrid[i] = 1;
+      // 底色：基色偏淡（向干净色方向偏移 40%），但依然明显可见
+      const fadeFactor = 0.55;
+      const r = Math.min(255, currentDirtyColor.r + (255 - currentDirtyColor.r) * fadeFactor + (Math.random() - 0.5) * 15);
+      const g = Math.min(255, currentDirtyColor.g + (255 - currentDirtyColor.g) * fadeFactor + (Math.random() - 0.5) * 15);
+      const b = Math.min(255, currentDirtyColor.b + (255 - currentDirtyColor.b) * fadeFactor + (Math.random() - 0.5) * 15);
+      stainColors[i][0] = r;
+      stainColors[i][1] = g;
+      stainColors[i][2] = b;
+      stainColors[i][3] = 255;
+    }
+
     // 基础颜色：所有 dirty 格的基色（带少量随机偏移）
     for (let i = 0; i < visualGrid.length; i++) {
-      if (visualGrid[i] === 0) continue; // 跳过干净/禁区
+      if (visualGrid[i] === 0) continue; // 跳过禁区
+      // 已被底色覆盖的格子不重复设置
+      if (stainColors[i][3] === 255) continue;
 
       const r = Math.min(255, currentDirtyColor.r + (Math.random() - 0.5) * 25);
       const g = Math.min(255, currentDirtyColor.g + (Math.random() - 0.5) * 25);

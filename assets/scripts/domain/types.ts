@@ -100,6 +100,9 @@ export interface LevelConfig {
   readonly unlockRequirement?: UnlockRequirement;
 }
 
+/** 工具特殊能力类型 */
+export type ToolSpecialAbility = 'precision' | 'comboMaster' | 'pulse' | 'steamroll';
+
 export interface ToolConfig {
   readonly id: string;
   readonly type: RepairToolType;
@@ -110,6 +113,12 @@ export interface ToolConfig {
   readonly soundAsset: string;
   readonly unlockStars: number;
   readonly skinId: string;
+  /** 工具特殊能力描述（UI 展示用） */
+  readonly abilityLabel: string;
+  /** 工具特殊能力类型 */
+  readonly specialAbility: ToolSpecialAbility;
+  /** 工具描述文案 */
+  readonly description: string;
 }
 
 export interface LevelResult {
