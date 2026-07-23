@@ -40,10 +40,8 @@ export class ZoneOverlayRenderer {
   }
 
   /**
-   * 渲染区域覆盖层（简化版）
-   * - 固定 alpha 0.3 边框
-   * - 无脉动动画
-   * - 无警告闪烁
+   * 渲染区域覆盖层
+   * - 半透明填充 + 实线边框 + 标签
    */
   render(zones: ScratchZone[] | undefined): void {
     if (!this.zoneOverlayGfx || !zones || zones.length === 0) return;
@@ -55,14 +53,17 @@ export class ZoneOverlayRenderer {
     for (const zone of zones) {
       if (zone.type === 'target') continue;
 
-      // 计算区域中心点（用于放置标签）
+      // 计算区域中心点
       const cx = zone.polygon.reduce((s, p) => s + p.x, 0) / zone.polygon.length * this.boardSize - halfBoard;
       const cy = -(zone.polygon.reduce((s, p) => s + p.y, 0) / zone.polygon.length * this.boardSize - halfBoard);
 
-      // 绘制固定 alpha 0.3 的虚线边框
-      this.drawDashedBorder(zone, halfBoard);
+      // 1. 半透明填充（禁区明显可见）
+      this.drawZoneFill(zone, halfBoard);
 
-      // 绘制标签（Emoji + 文字）
+      // 2. 实线边框
+      this.drawSolidBorder(zone, halfBoard);
+
+      // 3. 标签
       this.drawZoneLabel(zone, cx, cy);
     }
 
@@ -70,59 +71,52 @@ export class ZoneOverlayRenderer {
   }
 
   /**
-   * 绘制虚线边框（固定 alpha 0.3）
+   * 绘制区域半透明填充
    */
-  private drawDashedBorder(zone: ScratchZone, halfBoard: number): void {
-    if (!this.zoneOverlayGfx) return;
+  private drawZoneFill(zone: ScratchZone, halfBoard: number): void {
+    if (!this.zoneOverlayGfx || zone.polygon.length < 3) return;
 
     const baseColor = this.zoneColorForType(zone.type);
-
-    // 固定 alpha 0.3（0.3 * 255 ≈ 77）
-    this.zoneOverlayGfx.strokeColor = new Color(
-      baseColor.r,
-      baseColor.g,
-      baseColor.b,
-      77,
-    );
-    this.zoneOverlayGfx.lineWidth = 3;
-
-    // 绘制虚线
-    const dashLength = 10;
-    const gapLength = 5;
+    // 禁区填充：半透明红色；敏感区：半透明黄色
+    const fillAlpha = zone.type === 'forbidden' ? 50 : zone.type === 'sensitive' ? 35 : 30;
+    this.zoneOverlayGfx.fillColor = new Color(baseColor.r, baseColor.g, baseColor.b, fillAlpha);
 
     this.zoneOverlayGfx.moveTo(
       zone.polygon[0].x * this.boardSize - halfBoard,
       -(zone.polygon[0].y * this.boardSize - halfBoard),
     );
-
-    for (let i = 1; i <= zone.polygon.length; i++) {
-      const idx = i % zone.polygon.length;
-      const prevIdx = (i - 1 + zone.polygon.length) % zone.polygon.length;
-
-      const x1 = zone.polygon[prevIdx].x * this.boardSize - halfBoard;
-      const y1 = -(zone.polygon[prevIdx].y * this.boardSize - halfBoard);
-      const x2 = zone.polygon[idx].x * this.boardSize - halfBoard;
-      const y2 = -(zone.polygon[idx].y * this.boardSize - halfBoard);
-
-      const dx = x2 - x1;
-      const dy = y2 - y1;
-      const len = Math.sqrt(dx * dx + dy * dy);
-      const steps = Math.floor(len / (dashLength + gapLength));
-
-      for (let s = 0; s < steps; s++) {
-        const startT = s * (dashLength + gapLength) / len;
-        const endT = (s * (dashLength + gapLength) + dashLength) / len;
-
-        const sx = x1 + dx * startT;
-        const sy = y1 + dy * startT;
-        const ex = x1 + dx * Math.min(endT, 1);
-        const ey = y1 + dy * Math.min(endT, 1);
-
-        this.zoneOverlayGfx.moveTo(sx, sy);
-        this.zoneOverlayGfx.lineTo(ex, ey);
-        this.zoneOverlayGfx.stroke();
-      }
+    for (let i = 1; i < zone.polygon.length; i++) {
+      this.zoneOverlayGfx.lineTo(
+        zone.polygon[i].x * this.boardSize - halfBoard,
+        -(zone.polygon[i].y * this.boardSize - halfBoard),
+      );
     }
+    this.zoneOverlayGfx.close();
+    this.zoneOverlayGfx.fill();
+  }
+
+  /**
+   * 绘制实线边框（比虚线更清晰）
+   */
+  private drawSolidBorder(zone: ScratchZone, halfBoard: number): void {
+    if (!this.zoneOverlayGfx || zone.polygon.length < 3) return;
+
+    const baseColor = this.zoneColorForType(zone.type);
+    this.zoneOverlayGfx.strokeColor = new Color(baseColor.r, baseColor.g, baseColor.b, 120);
+    this.zoneOverlayGfx.lineWidth = 2;
+
+    this.zoneOverlayGfx.moveTo(
+      zone.polygon[0].x * this.boardSize - halfBoard,
+      -(zone.polygon[0].y * this.boardSize - halfBoard),
+    );
+    for (let i = 1; i < zone.polygon.length; i++) {
+      this.zoneOverlayGfx.lineTo(
+        zone.polygon[i].x * this.boardSize - halfBoard,
+        -(zone.polygon[i].y * this.boardSize - halfBoard),
+      );
+    }
+    this.zoneOverlayGfx.close();
+    this.zoneOverlayGfx.stroke();
   }
 
   /**

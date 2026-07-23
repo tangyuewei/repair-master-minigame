@@ -66,7 +66,7 @@ export class ToolTrail {
 
     this.graphics.clear();
 
-    // 绘制拖尾线段（点与点之间）
+    // 绘制拖尾线段（点与点之间）— 不再绘制圆点，避免"定位圆点"干扰
     for (let i = 1; i < this.points.length; i++) {
       const prev = this.points[i - 1];
       const curr = this.points[i];
@@ -78,22 +78,11 @@ export class ToolTrail {
       const g = Math.round(this.color.g * alpha + 255 * (1 - alpha));
       const b = Math.round(this.color.b * alpha + 255 * (1 - alpha));
 
-      this.graphics.strokeColor = { r, g, b, a: Math.round(alpha * 80) };
-      this.graphics.lineWidth = curr.radius * 2 * alpha; // 越旧越细
+      this.graphics.strokeColor = { r, g, b, a: Math.round(alpha * 60) };
+      this.graphics.lineWidth = curr.radius * 1.5 * alpha; // 越旧越细
       this.graphics.moveTo(prev.x, prev.y);
       this.graphics.lineTo(curr.x, curr.y);
       this.graphics.stroke();
-    }
-
-    // 绘制拖尾点（头部更亮更大）
-    for (const p of this.points) {
-      if (p.alpha <= 0) continue;
-      const r = Math.round(this.color.r * p.alpha + 255 * (1 - p.alpha));
-      const g = Math.round(this.color.g * p.alpha + 255 * (1 - p.alpha));
-      const b = Math.round(this.color.b * p.alpha + 255 * (1 - p.alpha));
-      this.graphics.fillColor = { r, g, b, a: Math.round(p.alpha * 100) };
-      this.graphics.circle(p.x, p.y, p.radius * p.alpha);
-      this.graphics.fill();
     }
 
     this.graphics.markForUpdateRenderData();
