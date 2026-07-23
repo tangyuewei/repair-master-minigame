@@ -1478,37 +1478,22 @@ export class GameApp extends Component {
 
     const steps = [
       {
-        title: '👋 欢迎来到万能修复大师！',
-        desc: '在这个游戏中，你需要修复各种损坏的表面',
-        detail: '通过刮除污渍来恢复物品的原貌',
-        y: 180,
-      },
-      {
-        title: '👆 基本操作',
-        desc: '按住并拖动手指来刮除污渍',
-        detail: '在修复区域上滑动手指即可开始修复',
-        y: 180,
+        title: '👆 刮除污渍',
+        desc: '按住屏幕并拖动手指来刮除污渍',
+        y: 120,
         highlight: true,
       },
       {
-        title: '📊 覆盖率目标',
-        desc: '顶部绿色条显示当前进度',
-        detail: '达到目标覆盖率即可通关',
-        y: 100,
+        title: '📊 达到覆盖率',
+        desc: '刮除足够多的污渍即可通关',
+        y: 140,
         targetArea: 'coverage',
       },
       {
-        title: '🛠️ 工具选择',
-        desc: '底部可以选择不同的修复工具',
-        detail: '不同工具有不同的效果和适用范围',
-        y: -100,
+        title: '✅ 开始修复！',
+        desc: '选择正确工具，注意红色工具不可用',
+        y: 140,
         targetArea: 'tools',
-      },
-      {
-        title: '✅ 准备开始！',
-        desc: '现在你可以开始修复了',
-        detail: '注意：红色高亮的工具不适用于当前关卡',
-        y: 180,
       },
     ];
 
@@ -1534,30 +1519,31 @@ export class GameApp extends Component {
       arrow.node.setPosition(0, -tutorialH / 2 + 100, 0);
     }
 
-    const titleLabel = this.createLabel(overlay, 'Title', step.title, 60, new Color(255, 255, 255));
+    const titleLabel = this.createLabel(overlay, 'Title', step.title, 42, new Color(255, 255, 255));
     titleLabel.node.setPosition(0, step.y, 0);
+    titleLabel.node.getComponent(UITransform).setContentSize(tutorialW - 40, 0);
+    titleLabel.getComponent(Label).overflow = Overflow.CLAMP;
 
-    const descLabel = this.createLabel(overlay, 'Desc', step.desc, 44, new Color(220, 220, 220));
-    descLabel.node.setPosition(0, step.y - 70, 0);
-
-    const detailLabel = this.createLabel(overlay, 'Detail', step.detail, 36, new Color(180, 180, 180));
-    detailLabel.node.setPosition(0, step.y - 120, 0);
+    const descLabel = this.createLabel(overlay, 'Desc', step.desc, 30, new Color(220, 220, 220));
+    descLabel.node.setPosition(0, step.y - 55, 0);
+    descLabel.node.getComponent(UITransform).setContentSize(tutorialW - 40, 0);
+    descLabel.getComponent(Label).overflow = Overflow.CLAMP;
 
     const stepIndicator = this.createLabel(
       overlay,
       'Step',
       `${this.tutorialStep + 1} / ${steps.length}`,
-      32,
+      24,
       new Color(160, 160, 160),
     );
-    stepIndicator.node.setPosition(0, -tutorialH / 2 + 80, 0);
+    stepIndicator.node.setPosition(0, -tutorialH / 2 + 70, 0);
 
     if (this.tutorialStep < steps.length - 1) {
-      const nextLabel = this.createLabel(overlay, 'Next', '点击继续 →', 40, new Color(16, 185, 129));
-      nextLabel.node.setPosition(0, -tutorialH / 2 + 40, 0);
+      const nextLabel = this.createLabel(overlay, 'Next', '点击继续 →', 32, new Color(16, 185, 129));
+      nextLabel.node.setPosition(0, -tutorialH / 2 + 35, 0);
     } else {
-      const startLabel = this.createLabel(overlay, 'Start', '点击开始游戏！', 48, new Color(16, 185, 129));
-      startLabel.node.setPosition(0, -tutorialH / 2 + 40, 0);
+      const startLabel = this.createLabel(overlay, 'Start', '点击开始！', 36, new Color(16, 185, 129));
+      startLabel.node.setPosition(0, -tutorialH / 2 + 35, 0);
     }
 
     this.tutorialOverlay = overlay;
