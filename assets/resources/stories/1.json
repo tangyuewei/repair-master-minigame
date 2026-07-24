@@ -1,0 +1,8 @@
+{
+  "beats": [
+    { "id": "lv1_intro", "trigger": { "type": "level_start", "levelId": 1 }, "content": { "character": "narrator", "text": "奶奶最爱在这做红烧肉，油烟十年积成了这层\"锦绣\"..." } },
+    { "id": "lv1_mid_30", "trigger": { "type": "coverage_reach", "levelId": 1, "percent": 30 }, "content": { "character": "tool_scraper", "text": "*刮刀轻哼*：这油污顽固，得顺着纹路来，别急..." } },
+    { "id": "lv1_mid_60", "trigger": { "type": "coverage_reach", "levelId": 1, "percent": 60 }, "content": { "character": "client", "text": "哎呀，这瓷砖底下藏着我画的小猫呢！轻点刮..." } },
+    { "id": "lv1_outro", "trigger": { "type": "level_complete", "levelId": 1, "stars": 3 }, "content": { "character": "narrator", "text": "油污退去，记忆浮现。奶奶的红烧肉，又可以做给孙子吃了。" } }
+  ]
+}

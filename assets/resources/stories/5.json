@@ -1,0 +1,8 @@
+{
+  "beats": [
+    { "id": "lv5_intro", "trigger": { "type": "level_start", "levelId": 5 }, "content": { "character": "narrator", "text": "书房的木桌上刻满了岁月的痕迹..." } },
+    { "id": "lv5_mid_30", "trigger": { "type": "coverage_reach", "levelId": 5, "percent": 30 }, "content": { "character": "tool_scraper", "text": "*轻刮*：这层漆得小心，底下木纹是好料子。" } },
+    { "id": "lv5_mid_60", "trigger": { "type": "coverage_reach", "levelId": 5, "percent": 60 }, "content": { "character": "client", "text": "等等，桌子底下好像有字！是妈妈刻的。" } },
+    { "id": "lv5_outro", "trigger": { "type": "level_complete", "levelId": 5, "stars": 3 }, "content": { "character": "narrator", "text": "\"给最爱的小宝\" —— 那是妈妈用刀尖刻下的名字。" } }
+  ]
+}

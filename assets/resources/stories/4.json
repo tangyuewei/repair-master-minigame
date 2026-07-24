@@ -1,0 +1,8 @@
+{
+  "beats": [
+    { "id": "lv4_intro", "trigger": { "type": "level_start", "levelId": 4 }, "content": { "character": "narrator", "text": "厨房的瓷砖缝发黑发霉，油烟味挥之不去..." } },
+    { "id": "lv4_mid_30", "trigger": { "type": "coverage_reach", "levelId": 4, "percent": 30 }, "content": { "character": "tool_sponge", "text": "*泡沫声*：这霉斑有点深，得反复擦几次。" } },
+    { "id": "lv4_mid_60", "trigger": { "type": "coverage_reach", "levelId": 4, "percent": 60 }, "content": { "character": "client", "text": "咦，这底下居然还有我当年贴的蓝色小花..." } },
+    { "id": "lv4_outro", "trigger": { "type": "level_complete", "levelId": 4, "stars": 3 }, "content": { "character": "narrator", "text": "缝隙重归洁白，厨房又有了家的味道。" } }
+  ]
+}

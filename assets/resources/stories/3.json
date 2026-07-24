@@ -1,0 +1,8 @@
+{
+  "beats": [
+    { "id": "lv3_intro", "trigger": { "type": "level_start", "levelId": 3 }, "content": { "character": "narrator", "text": "阳台的铁架生了锈，风一吹就嘎吱作响..." } },
+    { "id": "lv3_mid_30", "trigger": { "type": "coverage_reach", "levelId": 3, "percent": 30 }, "content": { "character": "tool_brush", "text": "*刷毛摩擦声*：铁锈比想象中顽固呢。" } },
+    { "id": "lv3_mid_60", "trigger": { "type": "coverage_reach", "levelId": 3, "percent": 60 }, "content": { "character": "client", "text": "轻点轻点！这是我爷爷留下的花架..." } },
+    { "id": "lv3_outro", "trigger": { "type": "level_complete", "levelId": 3, "stars": 3 }, "content": { "character": "narrator", "text": "铁架重见光亮，锈迹下是祖父焊接时留下的痕迹。" } }
+  ]
+}
