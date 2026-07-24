@@ -14,6 +14,9 @@ export const emptyProgress: ProgressData = {
   totalComboRecord: 0,
   purchasedItems: [],
   collectionCards: [],
+  seenBeatIds: [],
+  companionProgress: {},
+  dailyCommissions: [],
 };
 
 export interface ProgressUnlocks {

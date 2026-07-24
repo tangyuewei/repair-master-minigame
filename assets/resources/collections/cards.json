@@ -1,0 +1,12 @@
+{
+  "cards": [
+    { "id": "card_lv1_recipe", "levelId": 1, "type": "recipe", "title": "奶奶的红烧肉", "description": "色泽红亮，酥而不烂", "backContent": "食材：五花肉500g、冰糖、生抽、老抽、料酒、姜葱……奶奶说，火候到了，肉知道。", "unlockCondition": "通关 Lv1", "rarity": "common", "tags": ["食谱", "奶奶", "红烧肉"] },
+    { "id": "card_lv2_sketch", "levelId": 2, "type": "sketch", "title": "贴纸设计草稿", "description": "熊孩子的创意源泉", "backContent": "小猫、小狗、星星、爱心……每一张都画得认真。墙面可以擦，回忆擦不掉。", "unlockCondition": "通关 Lv2", "rarity": "common", "tags": ["草稿", "贴纸", "熊孩子"] },
+    { "id": "card_lv3_rust", "levelId": 3, "type": "keepsake", "title": "祖父的花架", "description": "铁锈之下是岁月的温度", "backContent": "爷爷退休后迷上园艺，这个花架是他用旧水管焊的。焊点粗糙，但很结实。", "unlockCondition": "通关 Lv3", "rarity": "uncommon", "tags": ["祖父", "花架", "铁锈"] },
+    { "id": "card_lv4_tile", "levelId": 4, "type": "keepsake", "title": "蓝色小花贴纸", "description": "墙角藏着的小秘密", "backContent": "女儿三岁时贴的蓝色小花，在瓷砖缝里躲了八年。妈妈没舍得撕掉。", "unlockCondition": "通关 Lv4", "rarity": "uncommon", "tags": ["贴纸", "女儿", "厨房"] },
+    { "id": "card_lv5_desk", "levelId": 5, "type": "keepsake", "title": "妈妈刻的字", "description": "\"给最爱的小宝\"", "backContent": "书桌底下，妈妈用刀尖刻下的名字。那是小宝离家上大学那一年。", "unlockCondition": "通关 Lv5", "rarity": "uncommon", "tags": ["妈妈", "书桌", "刻字"] },
+    { "id": "card_perfect_5", "levelId": 0, "type": "badge", "title": "完美主义者", "description": "无伤通关 5 关", "backContent": "一丝不苟，修复大师的标志。每一道划痕都精心处理。", "unlockCondition": "无伤通关 5 关", "rarity": "epic", "tags": ["勋章", "无伤"] },
+    { "id": "card_all_5star", "levelId": 0, "type": "note", "title": "修复师手记·完结篇", "description": "全 5 星解锁", "backContent": "从入门到大师，见证每一次刮除的温柔。修复的不只是物件，更是人心。", "unlockCondition": "全关卡 5 星", "rarity": "legendary", "tags": ["手记", "完结"] },
+    { "id": "card_skin_scraper", "levelId": 0, "type": "skin", "title": "小锋·青瓷", "description": "刮刀的青瓷限定皮肤", "backContent": "以宋代青瓷为灵感，冰裂纹路在灯光下泛着温润的光。好感度满100解锁。", "unlockCondition": "好感度 100", "rarity": "rare", "tags": ["皮肤", "刮刀", "小锋"] }
+  ]
+}

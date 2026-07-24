@@ -27,7 +27,13 @@ import { GameContext, defaultSettings } from './GameContext.ts';
 import { AudioManager } from './AudioManager.ts';
 import { ComboEffects } from './effects/ComboEffects.ts';
 import { CelebrationEffects } from './effects/CelebrationEffects.ts';
-import type { LevelConfig, LevelResult, RepairToolType, ToolConfig } from '../domain/types.ts';
+import type { LevelConfig, LevelResult, RepairToolType, ToolConfig, ProgressData, CompanionSaveData, DailyCommissionSave } from '../domain/types.ts';
+import { NarrativeEngine } from '../domain/narrative.ts';
+import { ToolCompanion } from '../domain/companion.ts';
+import { DailyBoard } from '../domain/dailyBoard.ts';
+import { CollectionV2 } from './CollectionV2.ts';
+import { StoryBubble } from './StoryBubble.ts';
+import { DailyBoardUI } from './DailyBoardUI.ts';
 import { AchievementSystem } from '../domain/achievement.ts';
 import { AchievementTracker } from '../domain/achievementTracker.ts';
 import { AchievementPanel } from './AchievementPanel.ts';
@@ -36,6 +42,7 @@ import { calcLevelCoins, addCoins } from '../domain/coinSystem.ts';
 import { SHOP_ITEMS, getShopItem, type ShopItem } from '../domain/shopConfig.ts';
 import { getDailyChallengeType, getDailyChallengeLevelIndex, getTodayStr, isDailyChallengeCompleted, CHALLENGE_INFO } from '../domain/dailyChallenge.ts';
 import { generateEndlessLevel, pickRandomLevel, calcEndlessScore, createEndlessRng } from '../domain/endlessMode.ts';
+import { GameFlowController, GameState } from './GameFlowController.ts';
 
 const { ccclass } = _decorator;
 
@@ -128,19 +135,9 @@ interface DailySignData {
 
 const DAILY_REWARDS = ['⏱ +5秒', '🔄 +1撤销', '🖌 软毛刷', '⏱ +10秒', '🔄 +2撤销', '🧽 清洁海绵', '🎁 大礼包'];
 
-enum GameState {
-  Loading,
-  Menu,
-  Playing,
-  Paused,
-  Result,
-  Collection,
-  Settings,
-}
-
 @ccclass('GameApp')
 export class GameApp extends Component {
-  private state: GameState = GameState.Loading;
+  private flowCtrl: GameFlowController;
   private currentLevelIndex = 0;
   private context!: GameContext;
   private audio!: AudioManager;
@@ -165,6 +162,14 @@ export class GameApp extends Component {
   private themeTextures = new Map<string, SpriteFrame>();
   private texturesLoaded = false;
   private gameStarted = false;
+
+  // 兼容旧代码的 state 访问器
+  private get state(): GameState {
+    return this.flowCtrl.getState();
+  }
+  private set state(value: GameState) {
+    this.flowCtrl.changeState(value);
+  }
   private tutorialShown = false;
   private tutorialStep = 0;
   private tutorialOverlay: Node | null = null;
@@ -200,6 +205,14 @@ export class GameApp extends Component {
   private celebrationEffectsGraphics: Graphics | null = null;
   private comboEffectsNode: Node | null = null;
   private celebrationEffectsNode: Node | null = null;
+
+  // ---- 新系统（叙事/伙伴/委托/收藏） ----
+  private narrativeEngine: NarrativeEngine | null = null;
+  private storyBubble: StoryBubble | null = null;
+  private companions: Map<string, ToolCompanion> = new Map();
+  private dailyBoard: DailyBoard | null = null;
+  private collectionV2: CollectionV2 | null = null;
+  private dailyBoardUI: DailyBoardUI | null = null;
   private _transitioning = false; // 视图切换动画进行中标志
   private _finishing = false;     // 结算动画进行中，防止重复触发 finishLevel
   private _lastStageIndex = 0;    // 阶段切换检测
@@ -216,6 +229,16 @@ export class GameApp extends Component {
   }
 
   onLoad(): void {
+    // 初始化 GameFlowController（同一节点的子组件）
+    this.flowCtrl = this.getComponent(GameFlowController) ?? this.addComponent(GameFlowController);
+    // 监听状态变化（示例）
+    this.flowCtrl.onStateChange((state) => {
+      // 可在此处处理 UI 切换或日志记录
+      // console.log('GameState changed to', GameState[state]);
+    });
+    // 进入初始 Loading 状态
+    this.flowCtrl.changeState(GameState.Loading);
+
     this.context = new GameContext();
     this.audio = AudioManager.create(this.node);
     this.audio.setup(this.context.getSettings());
@@ -224,6 +247,57 @@ export class GameApp extends Component {
     this.ensureCanvas();
     this.showLoading();
     this.preloadTextures();
+    this.initNewSystems();
+  }
+
+  /** 初始化叙事/伙伴/委托/收藏新系统 */
+  private initNewSystems(): void {
+    // 收集所有故事 beats
+    const allBeats: import('../domain/narrative.ts').StoryBeat[] = [];
+    for (let ch = 1; ch <= 5; ch++) {
+      const chapterBeats = this.loadChapterBeats(ch);
+      allBeats.push(...chapterBeats);
+    }
+    this.narrativeEngine = new NarrativeEngine(allBeats);
+    // 恢复已看过的故事节点
+    const progress = this.context.loadProgress();
+    this.narrativeEngine.restoreSeenBeats(progress.seenBeatIds);
+
+    // 初始化伙伴系统
+    for (const tool of toolConfigs) {
+      const saved = progress.companionProgress[tool.id];
+      const initial = saved ? { level: saved.level, exp: saved.exp, favorability: saved.favorability, strokeCount: saved.strokeCount, lastFavorabilityDate: saved.lastFavorabilityDate } : undefined;
+      this.companions.set(tool.id, new ToolCompanion(
+        { toolId: tool.id, name: tool.id.split('.')[1] ?? tool.id, unlockStars: 0, skill: { type: 'precision', params: { interval: 10 } }, maxLevel: 10, expPerLevel: 100 },
+        initial,
+      ));
+    }
+
+    // 初始化委托板
+    this.dailyBoard = new DailyBoard([
+      { id: 'normal_1', type: 'normal', weight: 50, baseLevelId: 1, defaultRewards: { coins: 50, companionExp: 10 } },
+      { id: 'normal_2', type: 'normal', weight: 30, baseLevelId: 3, defaultRewards: { coins: 60, companionExp: 12 } },
+      { id: 'timed_1', type: 'timed', weight: 25, baseLevelId: 2, defaultRewards: { coins: 100, companionExp: 20 } },
+      { id: 'restricted_1', type: 'restricted', weight: 15, baseLevelId: 4, defaultRewards: { coins: 150, companionExp: 30 } },
+      { id: 'tool_specific_1', type: 'tool_specific', weight: 10, baseLevelId: 6, defaultRewards: { coins: 200, companionExp: 40 } },
+    ]);
+
+    // 初始化收藏图鉴
+    this.collectionV2 = new CollectionV2();
+    this.collectionV2.init(progress.collectionCards);
+  }
+
+  private loadChapterBeats(chapter: number): import('../domain/narrative.ts').StoryBeat[] {
+    // 同步加载已编译的 JSON 资源
+    // 在 Cocos Creator 中，小尺寸 JSON 会在 preloadTextures 时被批量加载
+    // 这里通过 require 或 cache 读取已加载的 JSON
+    try {
+      // Cocos 3.x 内置缓存查询（resources.load 的回调已在 preload 阶段完成）
+      const cached = resources.get(`stories/${chapter}`, JSON);
+      return (cached as any)?.beats ?? [];
+    } catch {
+      return [];
+    }
   }
 
   private ensureCanvas(): void {
@@ -1357,6 +1431,9 @@ export class GameApp extends Component {
       theme: level.theme,
     });
 
+    // 叙事系统：触发 level_start 叙事节点
+    this.triggerNarrative({ type: 'level_start', levelId: level.chapter });
+
     const availableTools = toolConfigs.filter((t) => {
       const progress = this.context.loadProgress();
       return progress.totalStars >= t.unlockStars;
@@ -1428,6 +1505,29 @@ export class GameApp extends Component {
     this.celebrationEffects.setGraphics(this.celebrationEffectsGraphics);
     // 传递主题给 CelebrationEffects（烟花颜色主题化）
     this.celebrationEffects.setTheme(currentLevel.theme);
+
+    // 叙事气泡节点（在游戏画面上层显示对话）
+    const storyNode = new Node('StoryBubble');
+    storyNode.setParent(this.playView);
+    storyNode.layer = UI_2D_LAYER;
+    const storyUT = storyNode.addComponent(UITransform);
+    storyUT.setContentSize(DESIGN_WIDTH, 200);
+    storyNode.setPosition(0, DESIGN_HEIGHT / 2 - 100, 0);
+    this.storyBubble = storyNode.addComponent(StoryBubble);
+    const storyLabel = new Node('Label');
+    storyLabel.setParent(storyNode);
+    storyLabel.layer = UI_2D_LAYER;
+    const storyLabelUT = storyLabel.addComponent(UITransform);
+    storyLabelUT.setContentSize(DESIGN_WIDTH - 80, 120);
+    const storyLabelComp = storyLabel.addComponent(Label);
+    storyLabelComp.string = '';
+    storyLabelComp.fontSize = 24;
+    storyLabelComp.lineHeight = 30;
+    storyLabelComp.overflow = Overflow.CLAMP;
+    storyLabelComp.horizontalAlign = HorizontalTextAlignment.CENTER;
+    storyLabelComp.color = new Color(40, 35, 30);
+    this.storyBubble.label = storyLabelComp;
+    storyNode.active = false;
 
     // 新手引导：第1关首次进入时
     if (this.currentLevelIndex === 0 && !this.tutorialShown) {
@@ -1973,7 +2073,14 @@ export class GameApp extends Component {
       this.flashStageLabel(level);
     }
   
-    // === 手动完成机制：100% 时显示“完成修复!”按钮，而非自动完成 ===
+    // 叙事系统：覆盖率触发
+    const chapter = levelConfigs[this.currentLevelIndex]?.chapter ?? 1;
+    const pct = Math.round(coverage * 100);
+    if (pct === 30 || pct === 60) {
+      this.triggerNarrative({ type: 'coverage_reach', levelId: chapter, percent: pct });
+    }
+
+    // === 手动完成机制：100% 时显示”完成修复!”按钮，而非自动完成 ===
     const COVERAGE_EPSILON = 0.005;
     if (coverage >= level.targetCoverage - COVERAGE_EPSILON && this.state !== GameState.Result && !this._finishing) {
       // 检查是否已显示手动完成按钮
@@ -1984,12 +2091,44 @@ export class GameApp extends Component {
     }
   }
 
+  // ── 叙事系统 ──────────────────────────────────────────────
+
+  private triggerNarrative(trigger: import('../domain/narrative.ts').StoryTrigger): void {
+    if (!this.narrativeEngine || !this.storyBubble) return;
+    const beats = this.narrativeEngine.getTriggeredBeats(trigger);
+    if (beats.length === 0) return;
+    // 逐条显示（间隔 5 秒）
+    beats.forEach((beat, i) => {
+      this.scheduleOnce(() => {
+        this.storyBubble?.show(beat.content.text, 4000);
+        this.context.analytics.track('story_beat_viewed', { beatId: beat.id });
+      }, i * 5);
+    });
+  }
+
+  private saveSeenBeats(): void {
+    if (!this.narrativeEngine) return;
+    const progress = this.context.loadProgress();
+    const seenIds = this.narrativeEngine.getSeenBeatIds();
+    const updated = { ...progress, seenBeatIds: [...new Set([...progress.seenBeatIds, ...seenIds])] };
+    this.context.saveProgress(updated);
+  }
+
   private onToolUse(toolType: RepairToolType, isCorrect: boolean): void {
     this.context.analytics.track('tool_use', {
       tool: toolType,
       correct: isCorrect,
       level_id: levelConfigs[this.currentLevelIndex].id,
     });
+    // 伙伴系统：记录每次刮除
+    const toolId = `tool.${toolType}`;
+    const companion = this.companions.get(toolId);
+    if (companion) {
+      companion.recordStroke(isCorrect);
+      if (companion.checkSkillTrigger()) {
+        this.context.analytics.track('companion_skill_triggered', { toolId, type: 'precision' });
+      }
+    }
   }
 
   private onMistake(): void {
@@ -2088,6 +2227,13 @@ export class GameApp extends Component {
 
     // 累计连击奖励积分（每次刮除基础分 10）
     this.comboBonusAccumulator.add(10, combo);
+
+    // 伙伴系统：连击触发 spread 技能
+    const toolId = `tool.${toolConfigs[this.selectedToolIndex].id}`;
+    const companion = this.companions.get(toolId);
+    if (companion && companion.checkSpreadTrigger(combo)) {
+      this.context.analytics.track('companion_skill_triggered', { toolId, type: 'spread', combo });
+    }
 
     // 更新连击进度条
     this.updateComboProgressBar(combo);
@@ -2622,6 +2768,12 @@ export class GameApp extends Component {
         elapsedSeconds,
         timeLimitSeconds: level.timeLimitSeconds,
       });
+
+      // 叙事系统：触发 level_complete 叙事节点
+      this.triggerNarrative({ type: 'level_complete', levelId: level.chapter, stars: this.lastResult.stars });
+
+      // 保存已看过的故事节点
+      this.saveSeenBeats();
     }
 
     // 触发通关闪光效果
@@ -3072,7 +3224,18 @@ export class GameApp extends Component {
       // 代币奖励
       const coinReward = calcLevelCoins(result, this.longestCombo);
       const progressWithCoins = { ...newProgress, coins: addCoins(newProgress.coins, coinReward) };
-      this.context.saveProgress(progressWithCoins);
+      // 持久化伙伴进度
+      const companionSave: Record<string, CompanionSaveData> = {};
+      for (const [id, comp] of this.companions) {
+        const p = comp.getProgress();
+        companionSave[id] = { level: p.level, exp: p.exp, favorability: p.favorability, strokeCount: p.strokeCount, lastFavorabilityDate: p.lastFavorabilityDate };
+      }
+      const progressWithCompanion = {
+        ...progressWithCoins,
+        companionProgress: companionSave,
+        seenBeatIds: this.narrativeEngine?.getSeenBeatIds() ?? progressWithCoins.seenBeatIds,
+      };
+      this.context.saveProgress(progressWithCompanion);
 
       // 显示代币奖励
       if (coinReward > 0) {

@@ -119,7 +119,18 @@ repair-master-minigame/
 │   │   │   ├── GameApp.ts          # 主控制器（程序化构建全部UI）
 │   │   │   ├── ScratchBoard.ts     # 刮除面板组件
 │   │   │   ├── GameContext.ts      # 平台服务集成层
-│   │   │   └── AudioManager.ts     # 音频管理器
+│   │   │   ├── AudioManager.ts     # 音频管理器
+│   │   │   ├── effects/            # 视觉特效系统（纯 TS，零 Cocos 依赖）
+│   │   │   │   ├── ParticleSystem.ts  # 通用粒子引擎
+│   │   │   │   ├── ScratchEffects.ts  # 刮除粒子（关卡级主题色）
+│   │   │   │   ├── ComboEffects.ts    # 连击特效（主题化梯度）
+│   │   │   │   ├── CelebrationEffects.ts # 通关庆祝（主题化烟花）
+│   │   │   │   └── SparkleEffects.ts   # 环境闪光点
+│   │   │   ├── scene/              # 场景渲染
+│   │   │   │   ├── SceneRenderer.ts    # 场景渲染器（背景/表面/装饰/区域图案）
+│   │   │   │   ├── sceneConfigs.ts     # 21 关场景配置（含 stainPalette）
+│   │   │   │   └── decorationDrawers.ts # 装饰元素绘制库
+│   │   │   └── StainGenerator.ts   # 污渍生成器
 │   │   ├── config/                 # 游戏配置
 │   │   │   ├── levels.ts           # 21 关配置（含隐藏关卡）
 │   │   │   ├── tools.ts            # 4 种工具配置
@@ -127,9 +138,10 @@ repair-master-minigame/
 │   │   ├── domain/                 # 纯逻辑层（无 Cocos 依赖，可独立测试）
 │   │   │   ├── levelRunner.ts      # 关卡运行器
 │   │   │   ├── scratchCoverage.ts   # 刮除覆盖率计算（96×96网格）
-│   │   │   ├── scoring.ts          # 星级评分算法
+│   │   │   ├── scoring.ts          # 星级评分算法（前 10 关 3 星放宽）
 │   │   │   ├── progress.ts         # 进度模型
-│   │   │   └── zoneCoverage.ts     # 区域判定引擎
+│   │   │   ├── zoneCoverage.ts     # 区域判定引擎
+│   │   │   └── comboRewards.ts     # 连击里程碑文案
 │   │   ├── platform/               # 平台桥接
 │   │   │   ├── PlatformBridge.ts   # 存储/分享/震动接口
 │   │   │   └── WeChatBridge.ts     # 微信小游戏实现
@@ -143,10 +155,26 @@ repair-master-minigame/
 │           └── themes/             # 6 张主题修复后图片
 ├── build-templates/
 │   └── wechatgame/                 # 微信小游戏构建模板
-├── tests/                          # 47 个单元测试
+├── tests/                          # 145 个单元测试
 │   ├── domain.test.ts
 │   ├── integration.test.ts
-│   └── zoneCoverage.test.ts
+│   ├── zoneCoverage.test.ts
+│   ├── particleSystem.test.ts
+│   ├── scratchEffects.test.ts
+│   ├── comboEffects.test.ts
+│   ├── celebrationEffects.test.ts
+│   ├── sceneRenderer.test.ts
+│   ├── levelConfig.test.ts
+│   ├── multiStage.test.ts
+│   ├── scoring.test.ts
+│   ├── unlock.test.ts
+│   ├── errorFeedback.test.ts
+│   ├── forbiddenMask.test.ts
+│   ├── zoneOverlay.test.ts
+│   ├── particleReduction.test.ts
+│   ├── stainGeneratorForbidden.test.ts
+│   ├── sparkleEffects.test.ts
+│   └── canvasTexture.test.ts
 ├── outputs/                        # 上架素材
 │   ├── screenshots/                # 发布/备案截图
 │   ├── release-info.html           # 发布信息

@@ -163,6 +163,25 @@ export interface DailyChallengeResult {
 /** 每日挑战类型 */
 export type DailyChallengeType = 'speed_run' | 'perfect_combo' | 'no_mistake';
 
+export interface CompanionSaveData {
+  readonly level: number;
+  readonly exp: number;
+  readonly favorability: number;
+  readonly strokeCount: number;
+  readonly lastFavorabilityDate: string;
+}
+
+export interface DailyCommissionSave {
+  readonly id: string;
+  readonly date: string;
+  readonly templateId: string;
+  readonly type: string;
+  readonly variant: Record<string, unknown>;
+  readonly rewards: { readonly coins: number; readonly companionExp: number };
+  readonly completed: boolean;
+  readonly claimed: boolean;
+}
+
 export interface ProgressData {
   readonly completedLevels: Record<string, LevelResult>;
   readonly unlockedToolSkins: readonly string[];
@@ -184,6 +203,12 @@ export interface ProgressData {
   readonly purchasedItems: readonly string[];
   /** 已解锁的收藏卡片 ID */
   readonly collectionCards: readonly string[];
+  /** 已看过的故事节点 ID */
+  readonly seenBeatIds: readonly string[];
+  /** 伙伴进度（key = toolId） */
+  readonly companionProgress: Record<string, CompanionSaveData>;
+  /** 每日委托存档 */
+  readonly dailyCommissions: readonly DailyCommissionSave[];
 }
 
 export interface MonetizationConfig {
@@ -204,7 +229,21 @@ export type AnalyticsEventName =
   | 'collection_unlock'
   | 'tool_use'
   | 'ad_requested'
-  | 'ad_skipped_disabled';
+  | 'ad_skipped_disabled'
+  // 叙事系统
+  | 'story_beat_viewed'
+  // 伙伴系统
+  | 'companion_unlocked'
+  | 'companion_level_up'
+  | 'companion_skill_triggered'
+  // 每日委托
+  | 'commission_accepted'
+  | 'commission_completed'
+  | 'commission_claimed'
+  // 收藏卡片
+  | 'card_unlocked'
+  // 撤销
+  | 'undo_used';
 
 export interface AnalyticsEvent {
   readonly name: AnalyticsEventName;

@@ -1,0 +1,10 @@
+{
+  "templates": [
+    { "id": "normal_1", "type": "normal", "weight": 50, "baseLevelId": 1, "defaultRewards": { "coins": 50, "companionExp": 10 } },
+    { "id": "normal_2", "type": "normal", "weight": 30, "baseLevelId": 3, "defaultRewards": { "coins": 60, "companionExp": 12 } },
+    { "id": "timed_1", "type": "timed", "weight": 25, "baseLevelId": 2, "defaultRewards": { "coins": 100, "companionExp": 20 } },
+    { "id": "timed_2", "type": "timed", "weight": 15, "baseLevelId": 5, "defaultRewards": { "coins": 120, "companionExp": 25 } },
+    { "id": "restricted_1", "type": "restricted", "weight": 15, "baseLevelId": 4, "defaultRewards": { "coins": 150, "companionExp": 30 } },
+    { "id": "tool_specific_1", "type": "tool_specific", "weight": 10, "baseLevelId": 6, "defaultRewards": { "coins": 200, "companionExp": 40 } }
+  ]
+}

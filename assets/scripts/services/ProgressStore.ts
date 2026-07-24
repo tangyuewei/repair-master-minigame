@@ -1,7 +1,7 @@
 import { emptyProgress } from '../domain/progress.ts';
 import type { ProgressData } from '../domain/types.ts';
 
-const CURRENT_VERSION = 2;
+const CURRENT_VERSION = 3;
 
 export interface KeyValueStorage {
   readonly getItem: (key: string) => string | null;
@@ -17,6 +17,13 @@ export function migrateProgress(raw: any): ProgressData {
   if (version < 2) {
     data.collectionCards = data.collectionCards ?? [];
     data.version = 2;
+  }
+
+  if (version < 3) {
+    data.seenBeatIds = data.seenBeatIds ?? [];
+    data.companionProgress = data.companionProgress ?? {};
+    data.dailyCommissions = data.dailyCommissions ?? [];
+    data.version = 3;
   }
 
   return { ...emptyProgress, ...data } as ProgressData;
