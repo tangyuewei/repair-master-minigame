@@ -487,51 +487,56 @@ export class GameApp extends Component {
     bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     bg.fill();
 
-    // === 顶部标题栏（设计师重制版）===
-    // 主背景
+    // === 顶部标题栏（精简重制版）===
+    // 主背景（缩小高度 90px）
     const titleBar = this.createGraphics(this.menuView, 'TitleBar');
     titleBar.fillColor = new Color(16, 185, 129);
-    titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 160, DESIGN_WIDTH, 160);
+    titleBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 90, DESIGN_WIDTH, 90);
     titleBar.fill();
 
-    // 标题栏底部 4px 装饰条（深一档绿色，作为标题栏底边内嵌装饰）
+    // 标题栏底部 3px 装饰条
     const titleBarAccent = this.createGraphics(this.menuView, 'TitleBarAccent');
     titleBarAccent.fillColor = new Color(5, 140, 95);
-    titleBarAccent.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 160, DESIGN_WIDTH, 4);
+    titleBarAccent.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 90, DESIGN_WIDTH, 3);
     titleBarAccent.fill();
 
-    // 主标题（加大字号 50，与图标中心对齐）
-    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 50, new Color(255, 255, 255));
-    titleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 80, 0);
+    // 主标题（缩小字号 34）
+    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 34, new Color(255, 255, 255));
+    titleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 40, 0);
 
-    // 副标题（英文 tagline，浅色，置于主标题下方）
-    const subtitleLabel = this.createLabel(this.menuView, 'Sub', 'Repair Master', 18, new Color(220, 240, 230));
-    subtitleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 120, 0);
+    // 副标题
+    const subtitleLabel = this.createLabel(this.menuView, 'Sub', 'Repair Master', 14, new Color(200, 235, 220));
+    subtitleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 70, 0);
 
-    // 左侧图标组：设置 + 每日签到（账户类）— 内移适配安全边距
-    this.createIconButton(this.menuView, 'SettingsBtn', '⚙', -DESIGN_WIDTH / 2 + 100, DESIGN_HEIGHT / 2 - 80, () => this.showSettings());
-    // 签到按钮：带 “签到” 文字（emoji 不可靠时仍有文字兖底），用暖金色文字突出 CTA
-    this.createSignInIconButton(this.menuView, 'SignInBtn', '🎁', '签到', -DESIGN_WIDTH / 2 + 190, DESIGN_HEIGHT / 2 - 80, () => this.showDailySignIn());
-    
-    // 右侧图标组：成就 + 图鉴（进度/收藏类）— 内移适配安全边距
-    this.createIconButton(this.menuView, 'AchievementBtn', '🏆', DESIGN_WIDTH / 2 - 190, DESIGN_HEIGHT / 2 - 80, () => this.achievementPanel?.toggle());
-    this.createIconButton(this.menuView, 'CollectionBtn', '📖', DESIGN_WIDTH / 2 - 100, DESIGN_HEIGHT / 2 - 80, () => this.showCollection());
+    // === 功能按钮栏（标题栏下方，均匀横排）===
+    const funcBtnY = DESIGN_HEIGHT / 2 - 135;
+    const funcBtnSpacing = 165;
+    const funcBtns = [
+      { icon: '⚙', text: '设置', onClick: () => this.showSettings() },
+      { icon: '🎁', text: '签到', onClick: () => this.showDailySignIn() },
+      { icon: '🏆', text: '成就', onClick: () => this.achievementPanel?.toggle() },
+      { icon: '📖', text: '图鉴', onClick: () => this.showCollection() },
+    ];
+    funcBtns.forEach((btn, i) => {
+      const x = -((funcBtns.length - 1) * funcBtnSpacing) / 2 + i * funcBtnSpacing;
+      this.createMenuFuncButton(this.menuView, btn.icon, btn.text, x, funcBtnY, btn.onClick);
+    });
 
-    // 星数 + 代币显示
-    const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 36, new Color(195, 135, 10));
-    starsLabel.node.setPosition(-100, DESIGN_HEIGHT / 2 - 190, 0);
+    // 星数 + 代币显示（功能按钮下方）
+    const starsLabel = this.createLabel(this.menuView, 'Stars', `★ ${progress.totalStars}`, 30, new Color(195, 135, 10));
+    starsLabel.node.setPosition(-80, DESIGN_HEIGHT / 2 - 195, 0);
 
-    const coinsLabel = this.createLabel(this.menuView, 'Coins', `💰 ${progress.coins}`, 32, new Color(190, 155, 35));
-    coinsLabel.node.setPosition(100, DESIGN_HEIGHT / 2 - 190, 0);
+    const coinsLabel = this.createLabel(this.menuView, 'Coins', `💰 ${progress.coins}`, 26, new Color(190, 155, 35));
+    coinsLabel.node.setPosition(80, DESIGN_HEIGHT / 2 - 195, 0);
 
     // === 模式入口按钮 ===
-    const modeY = DESIGN_HEIGHT / 2 - 240;
+    const modeY = DESIGN_HEIGHT / 2 - 245;
     // 每日挑战
     const todayStr = getTodayStr();
     const dailyDone = isDailyChallengeCompleted(progress.dailyChallenges, todayStr);
-    const modeBtnW = 180;
+    const modeBtnW = 200;
     const dailyBtn = this.createButton(this.menuView, 'DailyBtn', dailyDone ? '✅ 每日挑战' : '⚡ 每日挑战', modeBtnW, 50, () => this.showDailyChallenge());
-    dailyBtn.setPosition(-190, modeY, 0);
+    dailyBtn.setPosition(-210, modeY, 0);
     const dailyGfx = dailyBtn.getComponent(Graphics);
     if (dailyGfx) {
       dailyGfx.fillColor = dailyDone ? new Color(60, 68, 75) : new Color(234, 88, 12);
@@ -539,22 +544,22 @@ export class GameApp extends Component {
       dailyGfx.fill();
     }
 
-    // 无尽模式
-    const endlessBtn = this.createButton(this.menuView, 'EndlessBtn', '♾️ 无尽模式', modeBtnW, 50, () => this.showEndlessMode());
+    // 无尽模式（纯文字标签，不用 emoji 避免被背景色遮盖）
+    const endlessBtn = this.createButton(this.menuView, 'EndlessBtn', '∞ 无尽模式', modeBtnW, 50, () => this.showEndlessMode());
     endlessBtn.setPosition(0, modeY, 0);
     const endlessGfx = endlessBtn.getComponent(Graphics);
     if (endlessGfx) {
-      endlessGfx.fillColor = new Color(139, 92, 246);
+      endlessGfx.fillColor = new Color(109, 72, 196);
       endlessGfx.roundRect(-modeBtnW / 2, -25, modeBtnW, 50, 25);
       endlessGfx.fill();
     }
 
-    // 商店
-    const shopBtn = this.createButton(this.menuView, 'ShopBtn', '🛒 商店', modeBtnW, 50, () => this.showShop());
-    shopBtn.setPosition(190, modeY, 0);
+    // 商店（纯文字标签，不用 emoji 避免被背景色遮盖）
+    const shopBtn = this.createButton(this.menuView, 'ShopBtn', '$ 商店', modeBtnW, 50, () => this.showShop());
+    shopBtn.setPosition(210, modeY, 0);
     const shopGfx = shopBtn.getComponent(Graphics);
     if (shopGfx) {
-      shopGfx.fillColor = new Color(59, 130, 246);
+      shopGfx.fillColor = new Color(39, 110, 236);
       shopGfx.roundRect(-modeBtnW / 2, -25, modeBtnW, 50, 25);
       shopGfx.fill();
     }
@@ -1289,7 +1294,7 @@ export class GameApp extends Component {
     boardNode.layer = UI_2D_LAYER;
     const boardUT = boardNode.addComponent(UITransform);
     boardUT.setContentSize(BOARD_SIZE, BOARD_SIZE);
-    boardNode.setPosition(0, 10, 0);
+    boardNode.setPosition(0, -30, 0);
 
     this.scratchBoard = boardNode.addComponent(ScratchBoard);
     this.scratchBoard.setup(
@@ -1575,49 +1580,49 @@ export class GameApp extends Component {
     bg.fill();
 
     // === 顶部区域 ===
-    // 深色背景条 (y: 420-560, 高度140px) — 整体下移避开微信胶囊区域
+    // 深色背景条 — 下移避开微信胶囊区域（两行布局：上行标题+计时，下行进度条）
     const topBar = this.createGraphics(this.playView, 'TopBar');
     topBar.fillColor = new Color(40, 48, 55);
-    topBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 220, DESIGN_WIDTH, 140);
+    topBar.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 250, DESIGN_WIDTH, 170);
     topBar.fill();
 
     // 关卡标题 — 顶栏内顶部居中
-    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 26, new Color(255, 255, 255));
-    levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 105, 0);
+    const levelTitle = this.createLabel(this.playView, 'LevelTitle', level.scenarioName ?? level.title, 22, new Color(255, 255, 255));
+    levelTitle.node.setPosition(0, DESIGN_HEIGHT / 2 - 195, 0);
 
-    // 计时器 — 顶栏内左侧
+    // 计时器 — 上部行左侧（标题下方）
     const timerBg = this.createGraphics(this.playView, 'TimerBg');
     timerBg.fillColor = new Color(0, 0, 0, 120);
-    timerBg.roundRect(-DESIGN_WIDTH / 2 + 20, DESIGN_HEIGHT / 2 - 195, 140, 50, 25);
+    timerBg.roundRect(-DESIGN_WIDTH / 2 + 20, DESIGN_HEIGHT / 2 - 245, 130, 44, 22);
     timerBg.fill();
-    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 40, new Color(255, 220, 100));
-    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 90, DESIGN_HEIGHT / 2 - 170, 0);
+    this.timerLabel = this.createLabel(this.playView, 'Timer', '0:00', 36, new Color(255, 220, 100));
+    this.timerLabel.node.setPosition(-DESIGN_WIDTH / 2 + 85, DESIGN_HEIGHT / 2 - 223, 0);
 
-    // 连击 — 顶栏内右侧
-    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 32, new Color(100, 255, 150));
-    this.comboLabel.node.setPosition(DESIGN_WIDTH / 2 - 180, DESIGN_HEIGHT / 2 - 170, 0);
+    // 连击 — 上部行居中
+    this.comboLabel = this.createLabel(this.playView, 'Combo', '', 28, new Color(100, 255, 150));
+    this.comboLabel.node.setPosition(40, DESIGN_HEIGHT / 2 - 223, 0);
 
-    // 暂停按钮 — 右侧（下移避开微信胶囊）
-    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 170, () => this.showPause());
+    // 暂停按钮 — 右侧（下移避开微信胶囊按钮区域）
+    const pauseBtn = this.createIconButton(this.playView, 'PauseBtn', '⏸', DESIGN_WIDTH / 2 - 55, DESIGN_HEIGHT / 2 - 223, () => this.showPause());
 
-    // === 连击进度条 — 顶栏内右下 ===
-    const comboBarBg = this.createGraphics(this.playView, 'ComboBarBg');
-    comboBarBg.fillColor = new Color(50, 58, 65);
-    comboBarBg.roundRect(80, DESIGN_HEIGHT / 2 - 215, 240, 10, 5);
-    comboBarBg.fill();
-    this.comboProgressBar = this.createGraphics(this.playView, 'ComboBar');
-    this.comboProgressLabel = this.createLabel(this.playView, 'ComboBarLabel', '', 16, new Color(200, 220, 255));
-    this.comboProgressLabel.node.setPosition(200, DESIGN_HEIGHT / 2 - 175, 0);
-
-    // === 进度条区域 — 顶栏内左下（计时器下方，避免遮挡） ===
+    // === 覆盖率进度条 — 下部行左侧（与计时器间距≥30px，不遮挡） ===
     const progressBarBg = this.createGraphics(this.playView, 'ProgressBg');
     progressBarBg.fillColor = new Color(50, 58, 65);
-    progressBarBg.roundRect(-DESIGN_WIDTH / 2 + 20, DESIGN_HEIGHT / 2 - 215, 340, 24, 12);
+    progressBarBg.roundRect(-DESIGN_WIDTH / 2 + 20, DESIGN_HEIGHT / 2 - 320, 280, 18, 9);
     progressBarBg.fill();
 
     this.coverageBar = this.createGraphics(this.playView, 'ProgressBar');
-    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 22, new Color(255, 255, 255));
-    this.coverageLabel.node.setPosition(DESIGN_WIDTH / 2 - 50, DESIGN_HEIGHT / 2 - 175, 0);
+    this.coverageLabel = this.createLabel(this.playView, 'CoverageLabel', '0%', 16, new Color(255, 255, 255));
+    this.coverageLabel.node.setPosition(-DESIGN_WIDTH / 2 + 310, DESIGN_HEIGHT / 2 - 311, 0);
+
+    // === 连击进度条 — 下部行右侧 ===
+    const comboBarBg = this.createGraphics(this.playView, 'ComboBarBg');
+    comboBarBg.fillColor = new Color(50, 58, 65);
+    comboBarBg.roundRect(80, DESIGN_HEIGHT / 2 - 320, 220, 8, 4);
+    comboBarBg.fill();
+    this.comboProgressBar = this.createGraphics(this.playView, 'ComboBar');
+    this.comboProgressLabel = this.createLabel(this.playView, 'ComboBarLabel', '', 14, new Color(200, 220, 255));
+    this.comboProgressLabel.node.setPosition(190, DESIGN_HEIGHT / 2 - 298, 0);
 
     // === 游戏板 ===
     // ScratchBoard position is set below at y=10
@@ -1628,10 +1633,10 @@ export class GameApp extends Component {
         this.playView,
         'MechanicHint',
         `💡 ${level.themeRule.mechanicHint}`,
-        20,
+        18,
         new Color(200, 180, 100),
       );
-      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 240, 0);
+      hintLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 368, 0);
     }
 
     // 阶段指示器
@@ -1640,16 +1645,16 @@ export class GameApp extends Component {
         this.playView,
         'StageHint',
         `阶段 1/${level.stages.length}`,
-        20,
+        18,
         new Color(100, 200, 255),
       );
-      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 240, 0);
+      stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 368, 0);
     }
 
     // === 底部操作区 (y: 0-120) ===
     // 撤销按钮 — 左下
     this.undoButton = this.createButton(this.playView, 'UndoBtn', `↩ 撤销 (${this.MAX_UNDOS})`, 110, 40, () => this.performUndo());
-    this.undoButton.setPosition(-200, -DESIGN_HEIGHT / 2 + 40, 0);
+    this.undoButton.setPosition(-200, -DESIGN_HEIGHT / 2, 0);
     const undoGfx = this.undoButton.getComponent(Graphics);
     if (undoGfx) {
       undoGfx.fillColor = new Color(80, 85, 95);
@@ -1660,7 +1665,7 @@ export class GameApp extends Component {
     // 完成按钮 — 中下
     const finishBtn = this.createButton(this.playView, 'FinishBtn', '完成修复', 160, 44,
       () => { this.scheduleOnce(() => this.finishLevel()); });
-    finishBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 40, 0);
+    finishBtn.setPosition(0, -DESIGN_HEIGHT / 2, 0);
     const finishGfx = finishBtn.getComponent(Graphics);
     if (finishGfx) {
       finishGfx.fillColor = new Color(16, 185, 129);
@@ -1678,11 +1683,11 @@ export class GameApp extends Component {
 
     const toolbarBg = this.createGraphics(this.playView, 'ToolbarBg');
     toolbarBg.fillColor = new Color(40, 48, 55);
-    toolbarBg.roundRect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, 260, 20);
+    toolbarBg.roundRect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, 220, 20);
     toolbarBg.fill();
 
     const toolbarLabel = this.createLabel(this.playView, 'ToolbarLabel', '工具', 28, new Color(200, 210, 220));
-    toolbarLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 190, 0);
+    toolbarLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 150, 0);
 
     this.toolButtons = [];
     this.toolbarBtnSize = 130;
@@ -1699,7 +1704,7 @@ export class GameApp extends Component {
       btn.layer = UI_2D_LAYER;
       const ut = btn.addComponent(UITransform);
       ut.setContentSize(btnSize, btnSize + 30);
-      btn.setPosition(startX + index * (btnSize + gap), -DESIGN_HEIGHT / 2 + 100, 0);
+      btn.setPosition(startX + index * (btnSize + gap), -DESIGN_HEIGHT / 2 + 60, 0);
 
       const gfx = btn.addComponent(Graphics);
 
@@ -1841,14 +1846,14 @@ export class GameApp extends Component {
         const segProgress = Math.max(0, Math.min(1, (relativeProgress - segStart) / (segEnd - segStart)));
         if (segProgress <= 0) continue;
   
-        const barW = 340;
+        const barW = 280;
         const x = -DESIGN_WIDTH / 2 + 20 + barW * segStart;
         const w = barW * (1 / 4) * segProgress;
         const isComplete = relativeProgress >= segEnd;
         this.coverageBar.fillColor = isComplete && relativeProgress >= 1.0 ? goldColor : segColors[seg];
-        const rLeft = seg === 0 ? 12 : 0;
-        const rRight = seg === 3 ? 12 : 0;
-        this.coverageBar.roundRect(x, DESIGN_HEIGHT / 2 - 75, w, 24, Math.max(rLeft, rRight));
+        const rLeft = seg === 0 ? 10 : 0;
+        const rRight = seg === 3 ? 10 : 0;
+        this.coverageBar.roundRect(x, DESIGN_HEIGHT / 2 - 309, w, 14, Math.max(rLeft, rRight));
         this.coverageBar.fill();
       }
     }
@@ -2070,7 +2075,7 @@ export class GameApp extends Component {
                      new Color(100, 255, 150);
 
     this.comboProgressBar.fillColor = barColor;
-    this.comboProgressBar.roundRect(80, DESIGN_HEIGHT / 2 - 75, 240 * Math.min(1, progress), 10, 5);
+    this.comboProgressBar.roundRect(80, DESIGN_HEIGHT / 2 - 309, 220 * Math.min(1, progress), 8, 4);
     this.comboProgressBar.fill();
 
     // 显示距离下一里程碑的进度
@@ -2251,7 +2256,7 @@ export class GameApp extends Component {
     this.pulseChargeNode = new Node('PulseCharge');
     this.pulseChargeNode.layer = UI_2D_LAYER;
     this.pulseChargeNode.setParent(this.playView);
-    this.pulseChargeNode.setPosition(0, -DESIGN_HEIGHT / 2 + 260, 0);
+    this.pulseChargeNode.setPosition(0, DESIGN_HEIGHT / 2 - 335, 0);
     this.pulseChargeGraphics = this.pulseChargeNode.addComponent(Graphics);
     this.pulseChargeNode.addComponent(UITransform).setContentSize(120, 12);
     this.pulseChargeNode.active = false;
@@ -2367,6 +2372,11 @@ export class GameApp extends Component {
     const expandSpeed = 4;
 
     const scheduleId = this.schedule(() => {
+      // 节点已销毁则停止调度，避免访问已释放的 Graphics 组件
+      if (!rippleNode || !rippleNode.isValid) {
+        this.unschedule(scheduleId);
+        return;
+      }
       gfx.clear();
       radius += expandSpeed;
       const alpha = Math.max(0, 255 * (1 - radius / maxRadius));
@@ -4100,6 +4110,36 @@ export class GameApp extends Component {
     // 下半：文字
     const textLabel = this.createLabel(node, 'Text', text, 14, new Color(255, 220, 100));
     textLabel.node.setPosition(0, -16, 0);
+
+    node.on(Node.EventType.TOUCH_END, onClick);
+    return node;
+  }
+
+  /**
+   * 创建首页功能按钮（图标 + 文字，带圆角背景）
+   * 120x56 内部上下分两行：上图标(26pt) + 下文字(13pt)
+   */
+  private createMenuFuncButton(parent: Node, icon: string, text: string, x: number, y: number, onClick: () => void): Node {
+    const node = new Node(`FuncBtn_${text}`);
+    node.setParent(parent);
+    node.layer = UI_2D_LAYER;
+    const ut = node.addComponent(UITransform);
+    ut.setContentSize(160, 80);
+    node.setPosition(x, y, 0);
+
+    // 圆角背景（半透明白色，与标题栏形成层次）
+    const gfx = node.addComponent(Graphics);
+    gfx.fillColor = new Color(255, 255, 255, 40);
+    gfx.roundRect(-80, -40, 160, 80, 14);
+    gfx.fill();
+
+    // 上半：图标
+    const iconLabel = this.createLabel(node, 'Icon', icon, 52, new Color(255, 255, 255));
+    iconLabel.node.setPosition(0, 10, 0);
+
+    // 下半：文字（白色）
+    const textLabel = this.createLabel(node, 'Text', text, 26, new Color(255, 255, 255));
+    textLabel.node.setPosition(0, -24, 0);
 
     node.on(Node.EventType.TOUCH_END, onClick);
     return node;

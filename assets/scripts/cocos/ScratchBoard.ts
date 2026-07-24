@@ -1018,12 +1018,7 @@ export class ScratchBoard extends Component {
           }
         }
 
-        // 精密刮刀特殊能力：连击+2时显示反馈
-        if (this.currentTool.specialAbility === 'precision' && comboGain === 2) {
-          const px = (nx - 0.5) * this.boardSize;
-          const py = ((1 - ny) - 0.5) * this.boardSize;
-          this.callbacks?.onAbilityActivate?.('precision', '精准+2!', px, py);
-        }
+        // 精密刮刀特殊能力：连击+2（不显示特效，避免干扰）
       }
       // 小面积刮擦不重置连击，也不增加 — 保持当前连击状态
       this.callbacks?.onToolUse(this.currentTool.type, true);
