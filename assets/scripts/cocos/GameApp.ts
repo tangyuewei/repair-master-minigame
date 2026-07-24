@@ -49,24 +49,37 @@ const DT = {
   // 品牌色
   brandPrimary: new Color(16, 185, 129),
   brandPrimaryDark: new Color(5, 140, 95),
-  brandPrimaryDeep: new Color(4, 120, 82),
+  brandPrimaryLight: new Color(134, 239, 172),
   brandAccent: new Color(245, 158, 11),
   brandAccentDark: new Color(195, 135, 10),
   // 背景
   bgPage: new Color(222, 215, 202),
   bgPageDark: new Color(210, 202, 188),
+  bgCardOverlay: new Color(0, 0, 0, 51),     // rgba(0,0,0,0.20)
+  bgCardOverlayLight: new Color(0, 0, 0, 26), // rgba(0,0,0,0.10)
+  // 语义色
+  semanticWarning: new Color(234, 88, 12),
+  semanticSpecial: new Color(109, 72, 196),
+  semanticInfo: new Color(39, 110, 236),
   // 中性色
+  neutral100: new Color(255, 255, 255, 38),  // rgba(255,255,255,0.15)
   neutral700: new Color(60, 68, 75),
   neutral800: new Color(40, 48, 55),
   // 文字
   textWhite: new Color(255, 255, 255),
+  textOnDark: new Color(220, 230, 240),
   textMuted: new Color(140, 145, 150),
   textGold: new Color(255, 220, 100),
   textGoldDark: new Color(195, 135, 10),
+  // 间距
+  space4: 16,
+  space5: 20,
   // 圆角
+  radiusSm: 8,
   radiusMd: 14,
   radiusLg: 16,
   radiusXl: 25,
+  radiusNav: 32,
 } as const;
 
 const THEME_LABELS: Record<string, string> = {
@@ -496,11 +509,12 @@ export class GameApp extends Component {
     const cols = 2;
     const cardW = 300;
     const cardH = 200;
-    const gapX = 20;
-    const gapY = 15;
+    const gapX = DT.space5;
+    const gapY = DT.space5;
     const startX = -((cols * cardW + (cols - 1) * gapX) / 2) + cardW / 2;
-    // 模式按钮底部 = modeY - 25 = 345；卡片顶部 = startY + cardH/2
-    const startY = 185;
+    // 模式按钮底部 = modeY - 25 = DESIGN_HEIGHT/2 - 319 = 321
+    // 卡片顶部 = 模式按钮底 - space-4(16) = 305 → startY = 305 - 100 = 205
+    const startY = 205;
 
     // 前20关（不含隐藏第21关）
     const visibleLevels = levelConfigs.filter((l) => l.id !== 'level.21');
@@ -536,26 +550,29 @@ export class GameApp extends Component {
       titleBar.fill();
     }
 
-    // 标题栏底部装饰条（4px 深色）
+    // 标题栏底部装饰条（3px 深色，DESIGN.md 规范）
     const titleBarAccent = this.createGraphics(this.menuView, 'TitleBarAccent');
-    titleBarAccent.fillColor = DT.brandPrimaryDeep;
-    titleBarAccent.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - titleBarH - 4, DESIGN_WIDTH, 4);
+    titleBarAccent.fillColor = DT.brandPrimaryDark;
+    titleBarAccent.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - titleBarH - 3, DESIGN_WIDTH, 3);
     titleBarAccent.fill();
     // 装饰条下方 2px 阴影
     titleBarAccent.fillColor = new Color(0, 0, 0, 25);
-    titleBarAccent.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - titleBarH - 6, DESIGN_WIDTH, 2);
+    titleBarAccent.rect(-DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - titleBarH - 5, DESIGN_WIDTH, 2);
     titleBarAccent.fill();
 
-    // 主标题
-    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 36, DT.textWhite);
+    // 主标题（text-lg = 34pt，DESIGN.md 规范）
+    const titleLabel = this.createLabel(this.menuView, 'Title', '万能修复大师', 34, DT.textWhite);
     titleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 42, 0);
 
-    // 副标题
-    const subtitleLabel = this.createLabel(this.menuView, 'Sub', 'Repair Master', 14, new Color(200, 240, 220));
+    // 副标题（text-xs = 14pt，brand-primary-light 色调）
+    const subtitleLabel = this.createLabel(this.menuView, 'Sub', 'Repair Master', 14, DT.brandPrimaryLight);
     subtitleLabel.node.setPosition(0, DESIGN_HEIGHT / 2 - 74, 0);
 
-    // === 功能按钮栏（标题栏下方，均匀横排）===
-    const funcBtnY = DESIGN_HEIGHT / 2 - 148;
+    // === 功能按钮栏（与标题栏底部保持 space-4=16px 间距）===
+    // 标题栏底部 Y = DESIGN_HEIGHT/2 - 100 - 5 = DESIGN_HEIGHT/2 - 105
+    // 功能按钮顶部 = 标题栏底 - space-4 = DESIGN_HEIGHT/2 - 105 - 16 = DESIGN_HEIGHT/2 - 121
+    // 按钮高度 80，中心 = DESIGN_HEIGHT/2 - 121 - 40 = DESIGN_HEIGHT/2 - 161
+    const funcBtnY = DESIGN_HEIGHT / 2 - 161;
     const funcBtnSpacing = 160;
     const funcBtns = [
       { icon: '⚙', text: '设置', onClick: () => this.showSettings() },
@@ -569,7 +586,9 @@ export class GameApp extends Component {
     });
 
     // 星数 + 代币显示（胶囊背景）
-    const statY = DESIGN_HEIGHT / 2 - 210;
+    // 功能按钮底部 Y = funcBtnY - 40 = DESIGN_HEIGHT/2 - 201
+    // 统计栏与功能按钮间距 space-3=12px → statY 中心 = DESIGN_HEIGHT/2 - 201 - 12 - 22 = DESIGN_HEIGHT/2 - 235
+    const statY = DESIGN_HEIGHT / 2 - 235;
     const statBg = this.createGraphics(this.menuView, 'StatBg');
     statBg.fillColor = new Color(0, 0, 0, 18);
     statBg.roundRect(-160, statY - 22, 320, 44, 22);
@@ -587,8 +606,10 @@ export class GameApp extends Component {
     const coinsLabel = this.createLabel(this.menuView, 'Coins', `💰 ${progress.coins}`, 24, new Color(190, 155, 35));
     coinsLabel.node.setPosition(70, statY, 0);
 
-    // === 模式入口按钮（带底部阴影）===
-    const modeY = DESIGN_HEIGHT / 2 - 270;
+    // === 模式入口按钮（带底部阴影，使用 semantic 语义色）===
+    // 统计栏底部 Y = statY - 22 = DESIGN_HEIGHT/2 - 257
+    // 模式按钮与统计栏间距 space-3=12px → modeY 中心 = DESIGN_HEIGHT/2 - 257 - 12 - 25 = DESIGN_HEIGHT/2 - 294
+    const modeY = DESIGN_HEIGHT / 2 - 294;
     const modeBtnW = 200;
     const modeBtnH = 50;
     // 每日挑战
@@ -604,7 +625,7 @@ export class GameApp extends Component {
     dailyBtn.setPosition(-215, modeY, 0);
     const dailyGfx = dailyBtn.getComponent(Graphics);
     if (dailyGfx) {
-      dailyGfx.fillColor = dailyDone ? DT.neutral700 : new Color(234, 88, 12);
+      dailyGfx.fillColor = dailyDone ? DT.neutral700 : DT.semanticWarning;
       dailyGfx.roundRect(-modeBtnW / 2, -modeBtnH / 2, modeBtnW, modeBtnH, DT.radiusXl);
       dailyGfx.fill();
     }
@@ -613,7 +634,7 @@ export class GameApp extends Component {
     endlessBtn.setPosition(0, modeY, 0);
     const endlessGfx = endlessBtn.getComponent(Graphics);
     if (endlessGfx) {
-      endlessGfx.fillColor = new Color(109, 72, 196);
+      endlessGfx.fillColor = DT.semanticSpecial;
       endlessGfx.roundRect(-modeBtnW / 2, -modeBtnH / 2, modeBtnW, modeBtnH, DT.radiusXl);
       endlessGfx.fill();
     }
@@ -622,7 +643,7 @@ export class GameApp extends Component {
     shopBtn.setPosition(215, modeY, 0);
     const shopGfx = shopBtn.getComponent(Graphics);
     if (shopGfx) {
-      shopGfx.fillColor = new Color(39, 110, 236);
+      shopGfx.fillColor = DT.semanticInfo;
       shopGfx.roundRect(-modeBtnW / 2, -modeBtnH / 2, modeBtnW, modeBtnH, DT.radiusXl);
       shopGfx.fill();
     }
@@ -659,33 +680,33 @@ export class GameApp extends Component {
       }
     });
 
-    // === 翻页导航 ===
+    // === 翻页导航（DESIGN.md: 220×64px, radius=32, text-xl=40pt）===
     const pageNavY = -DESIGN_HEIGHT / 2 + 100;
-    const pageLabel = this.createLabel(this.menuView, 'PageLabel', `${this.menuPage + 1} / ${totalPages}`, 36, DT.textMuted);
+    const pageLabel = this.createLabel(this.menuView, 'PageLabel', `${this.menuPage + 1} / ${totalPages}`, 40, DT.textMuted);
     pageLabel.node.setPosition(0, pageNavY + 4, 0);
 
     if (this.menuPage > 0) {
-      const prevBtn = this.createButton(this.menuView, 'PrevBtn', '← 上一页', 200, 56, () => {
+      const prevBtn = this.createButton(this.menuView, 'PrevBtn', '← 上一页', 220, 64, () => {
         this.animatePageTransition('right');
       });
       prevBtn.setPosition(-170, pageNavY, 0);
       const prevGfx = prevBtn.getComponent(Graphics);
       if (prevGfx) {
         prevGfx.fillColor = DT.neutral700;
-        prevGfx.roundRect(-100, -28, 200, 56, 28);
+        prevGfx.roundRect(-110, -32, 220, 64, DT.radiusNav);
         prevGfx.fill();
       }
     }
 
     if (this.menuPage < totalPages - 1) {
-      const nextBtn = this.createButton(this.menuView, 'NextBtn', '下一页 →', 200, 56, () => {
+      const nextBtn = this.createButton(this.menuView, 'NextBtn', '下一页 →', 220, 64, () => {
         this.animatePageTransition('left');
       });
       nextBtn.setPosition(170, pageNavY, 0);
       const nextGfx = nextBtn.getComponent(Graphics);
       if (nextGfx) {
         nextGfx.fillColor = DT.brandPrimary;
-        nextGfx.roundRect(-100, -28, 200, 56, 28);
+        nextGfx.roundRect(-110, -32, 220, 64, DT.radiusNav);
         nextGfx.fill();
       }
     }
@@ -767,12 +788,12 @@ export class GameApp extends Component {
       gfx.circle(halfW - 18, halfH - 18, 8);
       gfx.fill();
 
-      // 底部文字区域暗色遮罩（提升白色文字可读性）
-      gfx.fillColor = new Color(0, 0, 0, 50);
-      gfx.roundRect(-halfW, -halfH, cardW, cardH * 0.45, 16);
+      // 底部文字区域暗色遮罩（bg-card-overlay = rgba(0,0,0,0.20)）
+      gfx.fillColor = DT.bgCardOverlay;
+      gfx.roundRect(-halfW, -halfH, cardW, cardH * 0.45, DT.radiusLg);
       gfx.fill();
-      // 上半部分遮罩（让数字更突出）
-      gfx.fillColor = new Color(0, 0, 0, 25);
+      // 上半部分遮罩（bg-card-overlay-light = rgba(0,0,0,0.10)）
+      gfx.fillColor = DT.bgCardOverlayLight;
       gfx.roundRect(-halfW, -halfH + cardH * 0.45, cardW, cardH * 0.35, 0);
       gfx.fill();
     } else {
@@ -785,10 +806,10 @@ export class GameApp extends Component {
       gfx.fill();
     }
 
-    // 卡片圆角边框
-    gfx.strokeColor = new Color(255, 255, 255, 100);
+    // 卡片圆角边框（DESIGN.md: rgba(255,255,255,0.40) 3px, radius-lg）
+    gfx.strokeColor = new Color(255, 255, 255, 102);
     gfx.lineWidth = 3;
-    gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
+    gfx.roundRect(-halfW, -halfH, cardW, cardH, DT.radiusLg);
     gfx.stroke();
 
     // 已通关卡片：金色边框 + 闪光星
@@ -4187,38 +4208,38 @@ export class GameApp extends Component {
 
   /**
    * 创建首页功能按钮（图标 + 文字，带圆角背景）
-   * 120x56 内部上下分两行：上图标(26pt) + 下文字(13pt)
+   * DESIGN.md 规范：160×80px, bg=neutral-100(0.15), 图标=52pt, 文字=text-base(26), 圆角=radius-md(14)
    */
   private createMenuFuncButton(parent: Node, icon: string, text: string, x: number, y: number, onClick: () => void): Node {
     const node = new Node(`FuncBtn_${text}`);
     node.setParent(parent);
     node.layer = UI_2D_LAYER;
     const ut = node.addComponent(UITransform);
-    ut.setContentSize(150, 76);
+    ut.setContentSize(160, 80);
     node.setPosition(x, y, 0);
 
     const gfx = node.addComponent(Graphics);
     // 底部阴影
     gfx.fillColor = new Color(0, 0, 0, 15);
-    gfx.roundRect(-75, -42, 150, 76, DT.radiusMd);
+    gfx.roundRect(-80, -44, 160, 80, DT.radiusMd);
     gfx.fill();
-    // 圆角背景（半透明白色）
-    gfx.fillColor = new Color(255, 255, 255, 35);
-    gfx.roundRect(-75, -38, 150, 72, DT.radiusMd);
+    // 圆角背景：neutral-100 = rgba(255,255,255,0.15)
+    gfx.fillColor = DT.neutral100;
+    gfx.roundRect(-80, -40, 160, 80, DT.radiusMd);
     gfx.fill();
     // 细微描边
-    gfx.strokeColor = new Color(255, 255, 255, 25);
+    gfx.strokeColor = new Color(255, 255, 255, 20);
     gfx.lineWidth = 1;
-    gfx.roundRect(-75, -38, 150, 72, DT.radiusMd);
+    gfx.roundRect(-80, -40, 160, 80, DT.radiusMd);
     gfx.stroke();
 
-    // 上半：图标
-    const iconLabel = this.createLabel(node, 'Icon', icon, 48, DT.textWhite);
-    iconLabel.node.setPosition(0, 8, 0);
+    // 上半：图标（52pt emoji）
+    const iconLabel = this.createLabel(node, 'Icon', icon, 52, DT.textWhite);
+    iconLabel.node.setPosition(0, 10, 0);
 
-    // 下半：文字
-    const textLabel = this.createLabel(node, 'Text', text, 24, DT.textWhite);
-    textLabel.node.setPosition(0, -22, 0);
+    // 下半：文字（text-base = 26pt）
+    const textLabel = this.createLabel(node, 'Text', text, 26, DT.textWhite);
+    textLabel.node.setPosition(0, -24, 0);
 
     node.on(Node.EventType.TOUCH_END, onClick);
     return node;
