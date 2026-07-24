@@ -14,6 +14,14 @@ export const toolConfigs: readonly ToolConfig[] = [
     abilityLabel: '精准刮除',
     specialAbility: 'precision',
     description: '小而强，精准清除顽固污渍，不伤周围区域',
+    companion: {
+      toolId: 'tool.scraper.default',
+      name: '小锋',
+      unlockStars: 0,
+      skill: { type: 'precision', params: { interval: 10 } },
+      maxLevel: 10,
+      expPerLevel: 100,
+    },
   },
   {
     id: 'tool.brush.default',
@@ -28,6 +36,14 @@ export const toolConfigs: readonly ToolConfig[] = [
     abilityLabel: '连击延长',
     specialAbility: 'comboMaster',
     description: '均衡之选，连续刮除时连击窗口延长50%',
+    companion: {
+      toolId: 'tool.brush.default',
+      name: '阿毛',
+      unlockStars: 5,
+      skill: { type: 'buffer', params: { chargesPerGame: 3 } },
+      maxLevel: 10,
+      expPerLevel: 150,
+    },
   },
   {
     id: 'tool.sponge.default',
@@ -42,6 +58,14 @@ export const toolConfigs: readonly ToolConfig[] = [
     abilityLabel: '脉冲波',
     specialAbility: 'pulse',
     description: '大面积清洁，每8次连击触发一次脉冲波扩散',
+    companion: {
+      toolId: 'tool.sponge.default',
+      name: '泡泡',
+      unlockStars: 12,
+      skill: { type: 'spread', params: { comboThreshold: 5, spreadBonus: 1.3 } },
+      maxLevel: 10,
+      expPerLevel: 200,
+    },
   },
   {
     id: 'tool.roller.default',
@@ -56,5 +80,13 @@ export const toolConfigs: readonly ToolConfig[] = [
     abilityLabel: '蒸汽碾压',
     specialAbility: 'steamroll',
     description: '超大覆盖范围，快速推进修复进度',
+    companion: {
+      toolId: 'tool.roller.default',
+      name: '滚滚',
+      unlockStars: 20,
+      skill: { type: 'steamroll', params: { cooldownSeconds: 60, clearPercent: 0.15 } },
+      maxLevel: 10,
+      expPerLevel: 300,
+    },
   },
 ];

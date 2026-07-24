@@ -103,6 +103,8 @@ export interface LevelConfig {
 /** 工具特殊能力类型 */
 export type ToolSpecialAbility = 'precision' | 'comboMaster' | 'pulse' | 'steamroll';
 
+import type { CompanionConfig } from './companion.ts';
+
 export interface ToolConfig {
   readonly id: string;
   readonly type: RepairToolType;
@@ -119,6 +121,8 @@ export interface ToolConfig {
   readonly specialAbility: ToolSpecialAbility;
   /** 工具描述文案 */
   readonly description: string;
+  /** 伙伴配置（可选，未解锁时无伙伴） */
+  readonly companion?: CompanionConfig;
 }
 
 export interface LevelResult {
