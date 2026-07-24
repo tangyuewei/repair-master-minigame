@@ -34,7 +34,7 @@ export class ScratchEffects {
   private stainPalette: StainPalette | null = null;
 
   constructor() {
-    this.particleSystem = new ParticleSystem({ maxParticles: 150 });
+    this.particleSystem = new ParticleSystem({ maxParticles: 60 });
   }
 
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */
@@ -69,27 +69,27 @@ export class ScratchEffects {
       ? this.stainPalette.blobColor
       : undefined;
 
-    // 基础数量 2-3，连击时适度增加
-    const baseCount = 2 + Math.floor(Math.random() * 2);
-    const comboBonus = Math.min(combo, 8); // 连击最多加 8 个
+    // 基础数量 1-2，连击时适度增加
+    const baseCount = 1 + Math.floor(Math.random() * 2);
+    const comboBonus = Math.min(Math.floor(combo / 2), 4); // 连击最多加 4 个（减半）
     const count = baseCount + comboBonus;
 
-    // 连击时粒子适度增强
-    const spread = combo >= 3 ? 280 : 180;
-    const speedMult = 1.0 + combo * 0.05;
-    const sizeMult = 1.0 + combo * 0.03;
+    // 连击时粒子适度增强（削弱）
+    const spread = combo >= 5 ? 240 : 150;
+    const speedMult = 1.0 + combo * 0.03;
+    const sizeMult = 1.0 + combo * 0.02;
 
     const config: ParticleConfig = {
       shape: getThemeParticleShape(theme),
-      size: (4 + Math.random() * 6) * sizeMult,  // 粒子更大 4-10px
+      size: (3 + Math.random() * 4) * sizeMult,  // 粒子 3-7px（略小）
       sizeEnd: 0,
       color: { ...color },
       colorEnd: { ...color },
       alpha: 1,
       alphaEnd: 0,
-      speed: (120 + Math.random() * 80) * speedMult, // 速度更快更有冲击力
-      gravity: 0.5,  // 更强重力，碎片感更真实
-      lifetime: 300 + Math.random() * 350, // 更长存活时间
+      speed: (90 + Math.random() * 60) * speedMult, // 速度适中
+      gravity: 0.4,  // 重力感
+      lifetime: 200 + Math.random() * 200, // 适中存活时间
       rotation: 4 + Math.random() * 5,     // 更快旋转
     };
 
@@ -104,15 +104,15 @@ export class ScratchEffects {
 
     this.particleSystem.emit(config, emitter);
 
-    // 连击≥5 时才发射闪光粒子（减少视觉噪音）
-    if (combo >= 5) {
+    // 连击≥8 时才发射闪光粒子（进一步减少视觉噪音）
+    if (combo >= 8) {
       this.emitSparkle(position, combo);
     }
   }
 
   /** 连击闪光粒子（金色/白色） */
   private emitSparkle(position: { x: number; y: number }, combo: number): void {
-    const sparkCount = Math.min(3 + Math.floor(combo / 3), 10);
+    const sparkCount = Math.min(2 + Math.floor(combo / 5), 6);
     const config: ParticleConfig = {
       shape: 'star',
       size: 2 + combo * 0.5,

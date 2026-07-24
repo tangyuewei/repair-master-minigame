@@ -24,7 +24,7 @@ export class SparkleEffects {
   private readonly particleSystem: ParticleSystem;
 
   constructor() {
-    this.particleSystem = new ParticleSystem({ maxParticles: 40 });
+    this.particleSystem = new ParticleSystem({ maxParticles: 20 });
   }
 
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */
@@ -37,7 +37,7 @@ export class SparkleEffects {
    * @param position - 发射位置
    */
   emitSparkles(position: { x: number; y: number }): void {
-    const count = 3 + Math.floor(Math.random() * 3); // 3-5 个（原 2-3）
+    const count = 1 + Math.floor(Math.random() * 2); // 1-2 个（减少）
 
     for (let i = 0; i < count; i++) {
       const colorIndex = Math.floor(Math.random() * SPARKLE_COLORS.length);
@@ -45,15 +45,15 @@ export class SparkleEffects {
 
       const config: ParticleConfig = {
         shape: 'star',
-        size: 5 + Math.random() * 6,     // 更大 5-11px
+        size: 3 + Math.random() * 4,     // 3-7px（适中）
         sizeEnd: 0,
         color: { ...color },
         colorEnd: { ...color },
         alpha: 1,
         alphaEnd: 0,
-        speed: 40 + Math.random() * 50,   // 更快更有冲击力
-        gravity: -0.08,                   // 轻微上浮（闪亮粒子向上飘）
-        lifetime: 350 + Math.random() * 250, // 更长存活
+        speed: 25 + Math.random() * 30,   // 较慢飘散
+        gravity: -0.05,                   // 轻微上浮
+        lifetime: 250 + Math.random() * 150, // 适中存活
         rotation: 3 + Math.random() * 3,  // 旋转闪亮
       };
 

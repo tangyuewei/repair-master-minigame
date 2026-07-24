@@ -726,13 +726,13 @@ export class ScratchBoard extends Component {
     const py = ny * this.boardSize - halfBoard;
     const baseRadius = cellSize * 1.5;
 
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 1; i++) {
       this.scheduleOnce(() => {
         this.ripples.push({
           x: px, y: py,
           radius: baseRadius,
-          alpha: 120 - i * 40,
-          maxR: baseRadius * 4,
+          alpha: 80 - i * 40,
+          maxR: baseRadius * 3,
         });
       }, i * 0.04);
     }
@@ -1049,17 +1049,17 @@ export class ScratchBoard extends Component {
         );
       }
 
-      // 发射闪亮粒子（当刮除足够多格子时，阈值从 5 降到 3）
+      // 发射闪亮粒子（当刮除足够多格子时，阈值提高到 6）
       const erasedCount = affectedCells.size;
-      if (erasedCount >= 3 && this.sparkleEffects) {
+      if (erasedCount >= 6 && this.sparkleEffects) {
         const pixelX = (nx - 0.5) * this.boardSize;
         const pixelY = ((1 - ny) - 0.5) * this.boardSize;
         this.sparkleEffects.emitSparkles({ x: pixelX, y: pixelY });
       }
 
-      // 大面积刮除时的屏幕微震反馈（≥8 格触发，越多越强烈）
-      if (erasedCount >= 8 && this.callbacks?.onScreenShake) {
-        const intensity = Math.min(2, 0.5 + erasedCount * 0.15);
+      // 大面积刮除时的屏幕微震反馈（≥12 格触发，减少频率）
+      if (erasedCount >= 12 && this.callbacks?.onScreenShake) {
+        const intensity = Math.min(1.5, 0.4 + erasedCount * 0.1);
         this.callbacks.onScreenShake(intensity, 0.08);
       }
     }
