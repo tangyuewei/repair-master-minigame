@@ -1,9 +1,25 @@
 import { emptyProgress } from '../domain/progress.ts';
 import type { ProgressData } from '../domain/types.ts';
 
+const CURRENT_VERSION = 2;
+
 export interface KeyValueStorage {
   readonly getItem: (key: string) => string | null;
   readonly setItem: (key: string, value: string) => void;
+}
+
+export function migrateProgress(raw: any): ProgressData {
+  if (!raw) return { ...emptyProgress };
+
+  const version = raw.version ?? 1;
+  const data = { ...raw };
+
+  if (version < 2) {
+    data.collectionCards = data.collectionCards ?? [];
+    data.version = 2;
+  }
+
+  return { ...emptyProgress, ...data } as ProgressData;
 }
 
 export class ProgressStore {
@@ -17,14 +33,14 @@ export class ProgressStore {
 
   load(): ProgressData {
     const raw = this.storage.getItem(this.key);
-    if (!raw) {
-      return emptyProgress;
-    }
+    if (!raw) return { ...emptyProgress };
 
     try {
-      return { ...emptyProgress, ...JSON.parse(raw) } as ProgressData;
+      const parsed = JSON.parse(raw);
+      return migrateProgress(parsed);
     } catch {
-      return emptyProgress;
+      // On parse error, return empty progress to prevent data corruption
+      return { ...emptyProgress };
     }
   }
 

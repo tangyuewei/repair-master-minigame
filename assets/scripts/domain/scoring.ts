@@ -146,3 +146,7 @@ function clamp(value: number, min: number, max: number): number {
 function roundRatio(value: number): number {
   return Math.round(value * 100) / 100;
 }
+
+// ── V2 兼容层：新评分系统导出 ──────────────────────────────────
+export { scoreLevelV2 } from './scoringV2.ts';
+export type { ScoreBreakdown, ScoreResultV2, ScoreInputV2 } from './scoringV2.ts';

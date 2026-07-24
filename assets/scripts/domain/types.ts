@@ -125,6 +125,21 @@ export interface ToolConfig {
   readonly companion?: CompanionConfig;
 }
 
+export type CollectionCardRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+export type CollectionCardType = 'recipe' | 'sketch' | 'keepsake' | 'badge' | 'note' | 'skin';
+
+export interface CollectionCard {
+  readonly id: string;
+  readonly levelId: number;
+  readonly type: CollectionCardType;
+  readonly title: string;
+  readonly description: string;
+  readonly backContent: string;
+  readonly unlockCondition: string;
+  readonly rarity: CollectionCardRarity;
+  readonly tags: readonly string[];
+}
+
 export interface LevelResult {
   readonly levelId: string;
   readonly coverage: number;
@@ -167,6 +182,8 @@ export interface ProgressData {
   readonly totalComboRecord: number;
   /** 已购买的商店物品 ID */
   readonly purchasedItems: readonly string[];
+  /** 已解锁的收藏卡片 ID */
+  readonly collectionCards: readonly string[];
 }
 
 export interface MonetizationConfig {

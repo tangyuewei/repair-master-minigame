@@ -13,6 +13,7 @@ export const emptyProgress: ProgressData = {
   endlessHighScore: 0,
   totalComboRecord: 0,
   purchasedItems: [],
+  collectionCards: [],
 };
 
 export interface ProgressUnlocks {
