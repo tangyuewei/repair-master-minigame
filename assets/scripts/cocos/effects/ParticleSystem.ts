@@ -106,6 +106,8 @@ export interface ParticleGraphics {
   close(): void;
   fill(): void;
   stroke(): void;
+  arc(cx: number, cy: number, radius: number, startAngle: number, endAngle: number, counterClockwise?: boolean): void;
+  quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void;
   markForUpdateRenderData(): void;
   fillColor: ParticleColor;
   strokeColor: ParticleColor;

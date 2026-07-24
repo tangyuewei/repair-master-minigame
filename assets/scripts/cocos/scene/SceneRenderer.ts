@@ -62,6 +62,7 @@ export class SceneRenderer {
 
   /**
    * 卡通装饰元素 — 在背景上散点绘制主题相关的可爱图案
+   * 每个主题 3-4 种形状循环，18 个散点位置，营造丰富的卡通氛围
    */
   private renderCartoonDecorations(
     gfx: ParticleGraphics,
@@ -70,14 +71,18 @@ export class SceneRenderer {
     accentColor: ParticleColor,
   ): void {
     const half = boardSize / 2;
-    // 用固定种子保证每次渲染一致
+    // 18 个散点位置（覆盖四角、边缘和中区域，避免正中心）
     const positions = [
-      { x: 0.15, y: 0.12 }, { x: 0.85, y: 0.18 }, { x: 0.12, y: 0.82 },
-      { x: 0.88, y: 0.88 }, { x: 0.5, y: 0.08 }, { x: 0.08, y: 0.5 },
-      { x: 0.92, y: 0.5 }, { x: 0.5, y: 0.92 },
+      { x: 0.10, y: 0.08 }, { x: 0.90, y: 0.12 }, { x: 0.08, y: 0.88 },
+      { x: 0.92, y: 0.90 }, { x: 0.50, y: 0.06 }, { x: 0.06, y: 0.50 },
+      { x: 0.94, y: 0.50 }, { x: 0.50, y: 0.94 },
+      { x: 0.25, y: 0.15 }, { x: 0.75, y: 0.15 }, { x: 0.15, y: 0.65 },
+      { x: 0.85, y: 0.65 }, { x: 0.25, y: 0.85 }, { x: 0.75, y: 0.85 },
+      { x: 0.40, y: 0.20 }, { x: 0.60, y: 0.80 }, { x: 0.18, y: 0.35 },
+      { x: 0.82, y: 0.35 },
     ];
 
-    const decoAlpha = 35;
+    const decoAlpha = 50;
     gfx.fillColor = { r: accentColor.r, g: accentColor.g, b: accentColor.b, a: decoAlpha };
     gfx.strokeColor = { r: accentColor.r, g: accentColor.g, b: accentColor.b, a: decoAlpha + 15 };
     gfx.lineWidth = 1.5;
@@ -85,58 +90,311 @@ export class SceneRenderer {
     for (let i = 0; i < positions.length; i++) {
       const px = -half + positions[i].x * boardSize;
       const py = half - positions[i].y * boardSize;
-      const size = 8 + (i % 3) * 4;
+      const size = 7 + (i % 4) * 3; // 7/10/13/16 四种尺寸交替
+      const shapeIdx = i % 4; // 每种主题 4 种形状循环
 
       switch (theme) {
         case 'wall':
-          // 小云朵
-          gfx.circle(px, py, size);
-          gfx.fill();
-          gfx.circle(px - size * 0.6, py + size * 0.2, size * 0.7);
-          gfx.fill();
-          gfx.circle(px + size * 0.6, py + size * 0.2, size * 0.7);
-          gfx.fill();
+          this.drawWallDeco(gfx, px, py, size, shapeIdx, decoAlpha, accentColor);
           break;
         case 'sticker':
-          // 小星星（五角）
-          this.drawMiniStar(gfx, px, py, size * 0.6, decoAlpha, accentColor);
+          this.drawStickerDeco(gfx, px, py, size, shapeIdx, decoAlpha, accentColor);
           break;
         case 'hole':
-          // 小爱心
-          gfx.circle(px - size * 0.25, py + size * 0.1, size * 0.35);
-          gfx.fill();
-          gfx.circle(px + size * 0.25, py + size * 0.1, size * 0.35);
-          gfx.fill();
-          gfx.moveTo(px, py - size * 0.35);
-          gfx.lineTo(px - size * 0.5, py + size * 0.15);
-          gfx.lineTo(px + size * 0.5, py + size * 0.15);
-          gfx.close();
-          gfx.fill();
+          this.drawHoleDeco(gfx, px, py, size, shapeIdx, decoAlpha, accentColor);
           break;
         case 'floor':
-          // 小树叶
-          gfx.circle(px, py - size * 0.2, size * 0.5);
-          gfx.fill();
-          gfx.circle(px, py + size * 0.2, size * 0.4);
-          gfx.fill();
+          this.drawFloorDeco(gfx, px, py, size, shapeIdx, decoAlpha, accentColor);
           break;
         case 'furniture':
-          // 小气泡
-          gfx.circle(px, py, size * 0.5);
-          gfx.stroke();
-          gfx.circle(px + size * 0.8, py - size * 0.3, size * 0.3);
-          gfx.stroke();
+          this.drawFurnitureDeco(gfx, px, py, size, shapeIdx, decoAlpha, accentColor);
           break;
         case 'phone':
-          // 小菱形
-          gfx.moveTo(px, py - size * 0.5);
-          gfx.lineTo(px + size * 0.4, py);
-          gfx.lineTo(px, py + size * 0.5);
-          gfx.lineTo(px - size * 0.4, py);
-          gfx.close();
-          gfx.fill();
+          this.drawPhoneDeco(gfx, px, py, size, shapeIdx, decoAlpha, accentColor);
           break;
       }
+    }
+  }
+
+  // ---- 各主题卡通装饰形状 ----
+
+  /** wall: 云朵 / 太阳 / 小房子 / 雨滴 */
+  private drawWallDeco(gfx: ParticleGraphics, px: number, py: number, size: number, idx: number, alpha: number, c: ParticleColor): void {
+    gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+    switch (idx) {
+      case 0: // 云朵
+        gfx.circle(px, py, size);
+        gfx.fill();
+        gfx.circle(px - size * 0.6, py + size * 0.2, size * 0.7);
+        gfx.fill();
+        gfx.circle(px + size * 0.6, py + size * 0.2, size * 0.7);
+        gfx.fill();
+        break;
+      case 1: // 太阳
+        gfx.circle(px, py, size * 0.5);
+        gfx.fill();
+        gfx.strokeColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+        gfx.lineWidth = 1.5;
+        for (let j = 0; j < 6; j++) {
+          const a = (Math.PI * 2 / 6) * j;
+          gfx.moveTo(px + Math.cos(a) * size * 0.6, py + Math.sin(a) * size * 0.6);
+          gfx.lineTo(px + Math.cos(a) * size, py + Math.sin(a) * size);
+          gfx.stroke();
+        }
+        break;
+      case 2: // 小房子
+        gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+        gfx.roundRect(px - size * 0.4, py - size * 0.1, size * 0.8, size * 0.6, 2);
+        gfx.fill();
+        gfx.moveTo(px - size * 0.5, py - size * 0.1);
+        gfx.lineTo(px, py - size * 0.6);
+        gfx.lineTo(px + size * 0.5, py - size * 0.1);
+        gfx.close();
+        gfx.fill();
+        break;
+      case 3: // 雨滴
+        gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+        gfx.moveTo(px, py - size * 0.6);
+        gfx.quadraticCurveTo(px + size * 0.4, py, px, py + size * 0.4);
+        gfx.quadraticCurveTo(px - size * 0.4, py, px, py - size * 0.6);
+        gfx.fill();
+        break;
+    }
+  }
+
+  /** sticker: 星星 / 爱心 / 月亮 / 糖果 */
+  private drawStickerDeco(gfx: ParticleGraphics, px: number, py: number, size: number, idx: number, alpha: number, c: ParticleColor): void {
+    gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+    switch (idx) {
+      case 0: // 五角星
+        this.drawMiniStar(gfx, px, py, size * 0.6, alpha, c);
+        break;
+      case 1: // 爱心
+        gfx.circle(px - size * 0.25, py + size * 0.1, size * 0.35);
+        gfx.fill();
+        gfx.circle(px + size * 0.25, py + size * 0.1, size * 0.35);
+        gfx.fill();
+        gfx.moveTo(px, py - size * 0.35);
+        gfx.lineTo(px - size * 0.5, py + size * 0.15);
+        gfx.lineTo(px + size * 0.5, py + size * 0.15);
+        gfx.close();
+        gfx.fill();
+        break;
+      case 2: // 月亮
+        gfx.circle(px, py, size * 0.5);
+        gfx.fill();
+        gfx.fillColor = { r: 255, g: 255, b: 255, a: alpha }; // 用背景色挖掉一部分形成月牙
+        gfx.circle(px + size * 0.2, py - size * 0.1, size * 0.4);
+        gfx.fill();
+        break;
+      case 3: // 糖果（椭圆+两端三角）
+        gfx.roundRect(px - size * 0.3, py - size * 0.2, size * 0.6, size * 0.4, size * 0.2);
+        gfx.fill();
+        gfx.moveTo(px - size * 0.3, py - size * 0.15);
+        gfx.lineTo(px - size * 0.55, py - size * 0.3);
+        gfx.lineTo(px - size * 0.55, py + size * 0.3);
+        gfx.lineTo(px - size * 0.3, py + size * 0.15);
+        gfx.fill();
+        gfx.moveTo(px + size * 0.3, py - size * 0.15);
+        gfx.lineTo(px + size * 0.55, py - size * 0.3);
+        gfx.lineTo(px + size * 0.55, py + size * 0.3);
+        gfx.lineTo(px + size * 0.3, py + size * 0.15);
+        gfx.fill();
+        break;
+    }
+  }
+
+  /** hole: 爱心 / 花朵 / 蝴蝶结 / 小圆环 */
+  private drawHoleDeco(gfx: ParticleGraphics, px: number, py: number, size: number, idx: number, alpha: number, c: ParticleColor): void {
+    gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+    switch (idx) {
+      case 0: // 爱心
+        gfx.circle(px - size * 0.25, py + size * 0.1, size * 0.35);
+        gfx.fill();
+        gfx.circle(px + size * 0.25, py + size * 0.1, size * 0.35);
+        gfx.fill();
+        gfx.moveTo(px, py - size * 0.35);
+        gfx.lineTo(px - size * 0.5, py + size * 0.15);
+        gfx.lineTo(px + size * 0.5, py + size * 0.15);
+        gfx.close();
+        gfx.fill();
+        break;
+      case 1: // 花朵（5瓣）
+        for (let j = 0; j < 5; j++) {
+          const a = (Math.PI * 2 / 5) * j - Math.PI / 2;
+          gfx.circle(px + Math.cos(a) * size * 0.3, py + Math.sin(a) * size * 0.3, size * 0.25);
+          gfx.fill();
+        }
+        gfx.fillColor = { r: 255, g: 255, b: 200, a: alpha }; // 花蕊
+        gfx.circle(px, py, size * 0.15);
+        gfx.fill();
+        break;
+      case 2: // 蝴蝶结
+        gfx.circle(px - size * 0.3, py, size * 0.3);
+        gfx.fill();
+        gfx.circle(px + size * 0.3, py, size * 0.3);
+        gfx.fill();
+        gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha + 20 };
+        gfx.circle(px, py, size * 0.12);
+        gfx.fill();
+        break;
+      case 3: // 小圆环
+        gfx.strokeColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+        gfx.lineWidth = 2;
+        gfx.circle(px, py, size * 0.4);
+        gfx.stroke();
+        gfx.circle(px, py, size * 0.2);
+        gfx.stroke();
+        break;
+    }
+  }
+
+  /** floor: 树叶 / 橡果 / 小草 / 小花 */
+  private drawFloorDeco(gfx: ParticleGraphics, px: number, py: number, size: number, idx: number, alpha: number, c: ParticleColor): void {
+    gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+    switch (idx) {
+      case 0: // 树叶
+        gfx.circle(px, py - size * 0.2, size * 0.5);
+        gfx.fill();
+        gfx.circle(px, py + size * 0.2, size * 0.4);
+        gfx.fill();
+        break;
+      case 1: // 橡果
+        gfx.circle(px, py + size * 0.1, size * 0.3);
+        gfx.fill();
+        gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha + 15 };
+        gfx.roundRect(px - size * 0.3, py - size * 0.3, size * 0.6, size * 0.25, 3);
+        gfx.fill();
+        break;
+      case 2: // 小草（三片叶子）
+        gfx.strokeColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+        gfx.lineWidth = 2;
+        gfx.moveTo(px, py + size * 0.3);
+        gfx.quadraticCurveTo(px - size * 0.3, py - size * 0.3, px - size * 0.1, py - size * 0.5);
+        gfx.stroke();
+        gfx.moveTo(px, py + size * 0.3);
+        gfx.lineTo(px, py - size * 0.5);
+        gfx.stroke();
+        gfx.moveTo(px, py + size * 0.3);
+        gfx.quadraticCurveTo(px + size * 0.3, py - size * 0.3, px + size * 0.1, py - size * 0.5);
+        gfx.stroke();
+        break;
+      case 3: // 小花
+        for (let j = 0; j < 4; j++) {
+          const a = (Math.PI * 2 / 4) * j;
+          gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+          gfx.circle(px + Math.cos(a) * size * 0.25, py + Math.sin(a) * size * 0.25, size * 0.2);
+          gfx.fill();
+        }
+        gfx.fillColor = { r: 255, g: 230, b: 100, a: alpha };
+        gfx.circle(px, py, size * 0.12);
+        gfx.fill();
+        break;
+    }
+  }
+
+  /** furniture: 气泡 / 毛线球 / 纽扣 / 小钥匙 */
+  private drawFurnitureDeco(gfx: ParticleGraphics, px: number, py: number, size: number, idx: number, alpha: number, c: ParticleColor): void {
+    gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+    gfx.strokeColor = { r: c.r, g: c.g, b: c.b, a: alpha + 15 };
+    switch (idx) {
+      case 0: // 气泡
+        gfx.lineWidth = 1.5;
+        gfx.circle(px, py, size * 0.5);
+        gfx.stroke();
+        gfx.circle(px + size * 0.7, py - size * 0.3, size * 0.25);
+        gfx.stroke();
+        break;
+      case 1: // 毛线球
+        gfx.circle(px, py, size * 0.4);
+        gfx.fill();
+        gfx.strokeColor = { r: c.r, g: c.g, b: c.b, a: alpha + 10 };
+        gfx.lineWidth = 1;
+        gfx.circle(px, py, size * 0.25);
+        gfx.stroke();
+        gfx.moveTo(px - size * 0.1, py - size * 0.35);
+        gfx.quadraticCurveTo(px + size * 0.5, py - size * 0.6, px + size * 0.4, py - size * 0.1);
+        gfx.stroke();
+        break;
+      case 2: // 纽扣
+        gfx.circle(px, py, size * 0.35);
+        gfx.fill();
+        gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha + 20 };
+        for (let dx = -1; dx <= 1; dx += 2) {
+          for (let dy = -1; dy <= 1; dy += 2) {
+            gfx.circle(px + dx * size * 0.12, py + dy * size * 0.12, size * 0.06);
+            gfx.fill();
+          }
+        }
+        break;
+      case 3: // 小钥匙
+        gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+        gfx.circle(px - size * 0.2, py, size * 0.25);
+        gfx.fill();
+        gfx.fillColor = { r: 255, g: 255, b: 255, a: alpha };
+        gfx.circle(px - size * 0.2, py, size * 0.1);
+        gfx.fill();
+        gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+        gfx.roundRect(px + size * 0.05, py - size * 0.06, size * 0.5, size * 0.12, 2);
+        gfx.fill();
+        gfx.roundRect(px + size * 0.35, py + size * 0.06, size * 0.08, size * 0.15, 1);
+        gfx.fill();
+        gfx.roundRect(px + size * 0.48, py + size * 0.06, size * 0.06, size * 0.1, 1);
+        gfx.fill();
+        break;
+    }
+  }
+
+  /** phone: 菱形 / WiFi / 齿轮 / 小闪电 */
+  private drawPhoneDeco(gfx: ParticleGraphics, px: number, py: number, size: number, idx: number, alpha: number, c: ParticleColor): void {
+    gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+    gfx.strokeColor = { r: c.r, g: c.g, b: c.b, a: alpha + 15 };
+    switch (idx) {
+      case 0: // 菱形
+        gfx.moveTo(px, py - size * 0.5);
+        gfx.lineTo(px + size * 0.4, py);
+        gfx.lineTo(px, py + size * 0.5);
+        gfx.lineTo(px - size * 0.4, py);
+        gfx.close();
+        gfx.fill();
+        break;
+      case 1: // WiFi 信号
+        gfx.lineWidth = 1.5;
+        for (let j = 1; j <= 3; j++) {
+          gfx.strokeColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+          gfx.arc(px, py + size * 0.2, size * 0.2 * j, Math.PI * 1.25, Math.PI * 1.75, false);
+          gfx.stroke();
+        }
+        gfx.fillColor = { r: c.r, g: c.g, b: c.b, a: alpha };
+        gfx.circle(px, py + size * 0.2, size * 0.08);
+        gfx.fill();
+        break;
+      case 2: // 齿轮
+        gfx.circle(px, py, size * 0.3);
+        gfx.fill();
+        for (let j = 0; j < 6; j++) {
+          const a = (Math.PI * 2 / 6) * j;
+          gfx.roundRect(
+            px + Math.cos(a) * size * 0.3 - size * 0.08,
+            py + Math.sin(a) * size * 0.3 - size * 0.08,
+            size * 0.16, size * 0.16, 1,
+          );
+          gfx.fill();
+        }
+        gfx.fillColor = { r: 255, g: 255, b: 255, a: alpha };
+        gfx.circle(px, py, size * 0.12);
+        gfx.fill();
+        break;
+      case 3: // 小闪电
+        gfx.moveTo(px + size * 0.1, py - size * 0.5);
+        gfx.lineTo(px - size * 0.15, py + size * 0.05);
+        gfx.lineTo(px + size * 0.05, py + size * 0.05);
+        gfx.lineTo(px - size * 0.1, py + size * 0.5);
+        gfx.lineTo(px + size * 0.2, py - size * 0.05);
+        gfx.lineTo(px, py - size * 0.05);
+        gfx.close();
+        gfx.fill();
+        break;
     }
   }
 

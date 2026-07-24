@@ -3,8 +3,8 @@
 > Cocos Creator 3.8 LTS + TypeScript 微信小游戏 — 一款治愈系修复模拟游戏
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-47%20passing-green.svg)](tests/)
-[![Version](https://img.shields.io/badge/version-1.0.0-orange.svg)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-145%20passing-green.svg)](tests/)
+[![Version](https://img.shields.io/badge/version-1.1.0-orange.svg)](CHANGELOG.md)
 
 ---
 
