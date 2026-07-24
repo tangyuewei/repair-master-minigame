@@ -520,19 +520,9 @@ export class GameApp extends Component {
     const visibleLevels = levelConfigs.filter((l) => l.id !== 'level.21');
     const totalPages = Math.ceil(visibleLevels.length / LEVELS_PER_PAGE);
 
-    // ── 页面背景（柔和渐变）──
+    // ── 页面背景（统一暖米色渐变）──
     const bg = this.createGraphics(this.menuView, 'Bg');
-    const bgSteps = 4;
-    for (let i = 0; i < bgSteps; i++) {
-      const t = i / bgSteps;
-      const r = Math.round(222 + (210 - 222) * t);
-      const g = Math.round(215 + (202 - 215) * t);
-      const b = Math.round(202 + (188 - 202) * t);
-      bg.fillColor = new Color(r, g, b);
-      const yTop = DESIGN_HEIGHT / 2 - (DESIGN_HEIGHT / bgSteps) * i;
-      bg.rect(-DESIGN_WIDTH / 2, yTop - DESIGN_HEIGHT / bgSteps, DESIGN_WIDTH, DESIGN_HEIGHT / bgSteps + 1);
-      bg.fill();
-    }
+    this.drawPageBackground(bg);
 
     // === 顶部标题栏（渐变 + 层次感）===
     const titleBarH = 100;
@@ -1188,13 +1178,13 @@ export class GameApp extends Component {
     popup.setPosition(0, 0, 0);
     popup.setParent(this.menuView);
 
-    // 半透明遮罩
+    // 半透明遮罩（暖色调）
     const overlay = popup.addComponent(Graphics);
-    overlay.fillColor = new Color(0, 0, 0, 200);
+    overlay.fillColor = new Color(40, 35, 25, 200);
     overlay.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     overlay.fill();
 
-    // 面板
+    // 面板（统一暖米色渐变）
     const panelW = 620;
     const panelH = 400;
     const panelNode = new Node('Panel');
@@ -1204,9 +1194,7 @@ export class GameApp extends Component {
     panelUT.setContentSize(panelW, panelH);
     panelNode.setPosition(0, 0, 0);
     const panelGfx = panelNode.addComponent(Graphics);
-    panelGfx.fillColor = new Color(35, 42, 50);
-    panelGfx.roundRect(-panelW / 2, -panelH / 2, panelW, panelH, 20);
-    panelGfx.fill();
+    this.drawWarmPanelBackground(panelGfx, panelW, panelH, 20);
 
     // 标题
     const titleNode = new Node('Title');
@@ -1218,7 +1206,7 @@ export class GameApp extends Component {
     const titleLbl = titleNode.addComponent(Label);
     titleLbl.string = `🎁 每日签到 (${data.streak}/7)`;
     titleLbl.fontSize = 36;
-    titleLbl.color = new Color(255, 215, 0);
+    titleLbl.color = new Color(160, 130, 20);
     titleLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
 
     // 7天格子
@@ -1246,7 +1234,7 @@ export class GameApp extends Component {
         dayGfx.strokeColor = new Color(255, 215, 0, 200);
         dayGfx.lineWidth = 2;
       } else {
-        dayGfx.fillColor = new Color(50, 55, 65, 200);
+        dayGfx.fillColor = new Color(0, 0, 0, 18);
       }
       dayGfx.roundRect(-slotSize / 2, -slotSize / 2, slotSize, slotSize, 12);
       dayGfx.fill();
@@ -1261,7 +1249,7 @@ export class GameApp extends Component {
       const dayLbl = dayLblNode.addComponent(Label);
       dayLbl.string = `Day ${i + 1}`;
       dayLbl.fontSize = 16;
-      dayLbl.color = signed ? Color.WHITE : new Color(150, 150, 150);
+      dayLbl.color = signed ? Color.WHITE : new Color(120, 115, 105);
       dayLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
 
       const rwdLblNode = new Node('RwdLabel');
@@ -1273,7 +1261,7 @@ export class GameApp extends Component {
       const rwdLbl = rwdLblNode.addComponent(Label);
       rwdLbl.string = signed ? '✅' : DAILY_REWARDS[i];
       rwdLbl.fontSize = signed ? 24 : 14;
-      rwdLbl.color = signed ? Color.WHITE : new Color(180, 180, 180);
+      rwdLbl.color = signed ? Color.WHITE : new Color(130, 125, 115);
       rwdLbl.horizontalAlign = HorizontalTextAlignment.CENTER;
     }
 
@@ -3471,19 +3459,9 @@ export class GameApp extends Component {
     const items = albumItems.concat(skinItems);
     const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
 
-    // === 背景渐变（上深下浅的暖色调）===
+    // === 背景渐变（统一暖米色）===
     const bg = this.createGraphics(this.collectionView, 'Bg');
-    const bgSteps = 8;
-    for (let i = 0; i < bgSteps; i++) {
-      const t = i / bgSteps;
-      const r = Math.round(45 + t * 15);
-      const g = Math.round(50 + t * 18);
-      const b = Math.round(62 + t * 20);
-      bg.fillColor = new Color(r, g, b);
-      const yTop = DESIGN_HEIGHT / 2 - (DESIGN_HEIGHT / bgSteps) * i;
-      bg.rect(-DESIGN_WIDTH / 2, yTop - DESIGN_HEIGHT / bgSteps, DESIGN_WIDTH, DESIGN_HEIGHT / bgSteps + 1);
-      bg.fill();
-    }
+    this.drawPageBackground(bg);
 
     // === 顶部标题栏（渐变绿色）===
     const titleBar = this.createGraphics(this.collectionView, 'TitleBar');
@@ -3747,7 +3725,7 @@ export class GameApp extends Component {
     const popup = this.createPopupOverlay(this.menuView, '商店', 580, 700);
 
     // 代币余额
-    const coinsLabel = this.createLabel(popup, 'Coins', `💰 ${progress.coins}`, 36, new Color(255, 200, 50));
+    const coinsLabel = this.createLabel(popup, 'Coins', `💰 ${progress.coins}`, 36, new Color(180, 140, 20));
     coinsLabel.node.setPosition(0, 280, 0);
 
     // 商品列表
@@ -3755,18 +3733,18 @@ export class GameApp extends Component {
       const y = 200 - i * 120;
       const owned = !item.consumable && progress.purchasedItems.includes(item.id);
 
-      // 物品行背景
+      // 物品行背景（浅白半透明）
       const rowBg = this.createGraphics(popup, `ShopRow${i}`);
-      rowBg.fillColor = new Color(50, 58, 65);
+      rowBg.fillColor = new Color(255, 255, 255, 120);
       rowBg.roundRect(-250, y - 40, 500, 90, 12);
       rowBg.fill();
 
       // 图标 + 名称
-      const nameLabel = this.createLabel(popup, `ShopName${i}`, `${item.icon} ${item.displayName}`, 28, Color.WHITE);
+      const nameLabel = this.createLabel(popup, `ShopName${i}`, `${item.icon} ${item.displayName}`, 28, new Color(60, 50, 35));
       nameLabel.node.setPosition(-100, y + 15, 0);
 
       // 描述
-      const descLabel = this.createLabel(popup, `ShopDesc${i}`, item.description, 20, new Color(160, 170, 180));
+      const descLabel = this.createLabel(popup, `ShopDesc${i}`, item.description, 20, new Color(120, 110, 95));
       descLabel.node.setPosition(-100, y - 15, 0);
 
       // 购买按钮
@@ -3792,9 +3770,14 @@ export class GameApp extends Component {
       buyBtn.setPosition(180, y, 0);
       const buyGfx = buyBtn.getComponent(Graphics);
       if (buyGfx) {
-        buyGfx.fillColor = owned ? new Color(60, 68, 75) : new Color(16, 185, 129);
+        buyGfx.fillColor = owned ? new Color(180, 175, 165) : new Color(16, 185, 129);
         buyGfx.roundRect(-60, -22, 120, 44, 22);
         buyGfx.fill();
+      }
+      // 已拥有时按钮文字改为深色
+      if (owned) {
+        const buyLbl = buyBtn.getChildByName('Label')?.getComponent(Label);
+        if (buyLbl) buyLbl.color = new Color(80, 70, 55);
       }
     });
 
@@ -3803,10 +3786,12 @@ export class GameApp extends Component {
     closeBtn.setPosition(0, -300, 0);
     const closeGfx = closeBtn.getComponent(Graphics);
     if (closeGfx) {
-      closeGfx.fillColor = new Color(60, 68, 75);
+      closeGfx.fillColor = new Color(180, 175, 165);
       closeGfx.roundRect(-100, -25, 200, 50, 25);
       closeGfx.fill();
     }
+    const closeLbl = closeBtn.getChildByName('Label')?.getComponent(Label);
+    if (closeLbl) closeLbl.color = new Color(60, 50, 35);
   }
 
   private showDailyChallenge(): void {
@@ -3820,21 +3805,21 @@ export class GameApp extends Component {
     const popup = this.createPopupOverlay(this.menuView, '每日挑战', 560, 500);
 
     // 挑战信息
-    const titleLabel = this.createLabel(popup, 'ChallengeTitle', `${info.icon} ${info.name}`, 40, new Color(245, 158, 11));
+    const titleLabel = this.createLabel(popup, 'ChallengeTitle', `${info.icon} ${info.name}`, 40, new Color(180, 120, 20));
     titleLabel.node.setPosition(0, 180, 0);
 
-    const descLabel = this.createLabel(popup, 'ChallengeDesc', info.description, 28, new Color(200, 210, 220));
+    const descLabel = this.createLabel(popup, 'ChallengeDesc', info.description, 28, new Color(90, 80, 65));
     descLabel.node.setPosition(0, 120, 0);
 
     const levelName = levelConfigs[levelIndex].scenarioName ?? levelConfigs[levelIndex].title;
-    const levelLabel = this.createLabel(popup, 'LevelName', `关卡: ${levelName}`, 24, new Color(160, 170, 180));
+    const levelLabel = this.createLabel(popup, 'LevelName', `关卡: ${levelName}`, 24, new Color(120, 110, 95));
     levelLabel.node.setPosition(0, 70, 0);
 
     if (alreadyDone) {
       const doneLabel = this.createLabel(popup, 'Done', '✅ 今日挑战已完成!', 32, new Color(16, 185, 129));
       doneLabel.node.setPosition(0, 10, 0);
     } else {
-      const rewardLabel = this.createLabel(popup, 'Reward', `奖励: 💰50 + 经验`, 26, new Color(255, 200, 50));
+      const rewardLabel = this.createLabel(popup, 'Reward', `奖励: 💰50 + 经验`, 26, new Color(180, 140, 20));
       rewardLabel.node.setPosition(0, 10, 0);
 
       // 开始挑战按钮
@@ -3858,10 +3843,12 @@ export class GameApp extends Component {
     closeBtn.setPosition(0, -180, 0);
     const closeGfx = closeBtn.getComponent(Graphics);
     if (closeGfx) {
-      closeGfx.fillColor = new Color(60, 68, 75);
+      closeGfx.fillColor = new Color(180, 175, 165);
       closeGfx.roundRect(-100, -25, 200, 50, 25);
       closeGfx.fill();
     }
+    const closeLbl = closeBtn.getChildByName('Label')?.getComponent(Label);
+    if (closeLbl) closeLbl.color = new Color(60, 50, 35);
   }
 
   private showEndlessMode(): void {
@@ -3869,10 +3856,10 @@ export class GameApp extends Component {
     const popup = this.createPopupOverlay(this.menuView, '无尽模式', 560, 500);
 
     // 历史最高
-    const highScoreLabel = this.createLabel(popup, 'HighScore', `🏆 最高分: ${progress.endlessHighScore}`, 32, new Color(245, 158, 11));
+    const highScoreLabel = this.createLabel(popup, 'HighScore', `🏆 最高分: ${progress.endlessHighScore}`, 32, new Color(180, 120, 20));
     highScoreLabel.node.setPosition(0, 160, 0);
 
-    const descLabel = this.createLabel(popup, 'Desc', '从已有关卡中随机抽取\n时间越来越紧！', 26, new Color(200, 210, 220));
+    const descLabel = this.createLabel(popup, 'Desc', '从已有关卡中随机抽取\n时间越来越紧！', 26, new Color(90, 80, 65));
     descLabel.node.setPosition(0, 90, 0);
 
     // 开始按钮
@@ -3899,13 +3886,15 @@ export class GameApp extends Component {
     closeBtn.setPosition(0, -140, 0);
     const closeGfx = closeBtn.getComponent(Graphics);
     if (closeGfx) {
-      closeGfx.fillColor = new Color(60, 68, 75);
+      closeGfx.fillColor = new Color(180, 175, 165);
       closeGfx.roundRect(-100, -25, 200, 50, 25);
       closeGfx.fill();
     }
+    const closeLbl = closeBtn.getChildByName('Label')?.getComponent(Label);
+    if (closeLbl) closeLbl.color = new Color(60, 50, 35);
   }
 
-  /** 通用弹窗背景容器 */
+  /** 通用弹窗背景容器（统一暖色调） */
   private createPopupOverlay(parent: Node, title: string, width: number, height: number): Node {
     // 防止重复点击：先销毁已有弹窗
     if (this.menuPopup && this.menuPopup.isValid) {
@@ -3920,20 +3909,18 @@ export class GameApp extends Component {
     popupUT.setContentSize(width, height);
     popup.setPosition(0, 0, 0);
 
-    // 半透明遮罩
+    // 半透明遮罩（暖色调）
     const mask = this.createGraphics(popup, 'Mask');
-    mask.fillColor = new Color(0, 0, 0, 150);
+    mask.fillColor = new Color(40, 35, 25, 200);
     mask.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     mask.fill();
 
-    // 面板背景
+    // 面板背景（统一暖米色渐变）
     const panel = this.createGraphics(popup, 'Panel');
-    panel.fillColor = new Color(35, 42, 50);
-    panel.roundRect(-width / 2, -height / 2, width, height, 20);
-    panel.fill();
+    this.drawWarmPanelBackground(panel, width, height, 20);
 
-    // 标题
-    const titleLabel = this.createLabel(popup, 'PopupTitle', title, 36, Color.WHITE);
+    // 标题（深色文字，适配浅色背景）
+    const titleLabel = this.createLabel(popup, 'PopupTitle', title, 36, new Color(80, 65, 40));
     titleLabel.node.setPosition(0, height / 2 - 40, 0);
 
     return popup;
@@ -3960,9 +3947,7 @@ export class GameApp extends Component {
     const settings = this.context.getSettings();
 
     const bg = this.createGraphics(this.settingsView, 'Bg');
-    bg.fillColor = DT.bgPage;
-    bg.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
-    bg.fill();
+    this.drawPageBackground(bg);
 
     const titleBar = this.createGraphics(this.settingsView, 'TitleBar');
     titleBar.fillColor = DT.brandPrimary;
@@ -4116,6 +4101,48 @@ export class GameApp extends Component {
       this.clearTouchListenersRecursive(child);
     }
     node.destroyAllChildren();
+  }
+
+  /**
+   * 绘制统一暖米色渐变页面背景（DESIGN.md bgPage → bgPageDark）
+   * 4 段渐变，与首页保持一致
+   */
+  private drawPageBackground(gfx: Graphics, width: number = DESIGN_WIDTH, height: number = DESIGN_HEIGHT): void {
+    const steps = 4;
+    for (let i = 0; i < steps; i++) {
+      const t = i / steps;
+      const r = Math.round(DT.bgPage.r + (DT.bgPageDark.r - DT.bgPage.r) * t);
+      const g = Math.round(DT.bgPage.g + (DT.bgPageDark.g - DT.bgPage.g) * t);
+      const b = Math.round(DT.bgPage.b + (DT.bgPageDark.b - DT.bgPage.b) * t);
+      gfx.fillColor = new Color(r, g, b);
+      const yTop = height / 2 - (height / steps) * i;
+      gfx.rect(-width / 2, yTop - height / steps, width, height / steps + 1);
+      gfx.fill();
+    }
+  }
+
+  /**
+   * 绘制统一暖色调面板渐变背景（与米色页面背景协调）
+   * 用于弹框/浮层面板
+   */
+  private drawWarmPanelBackground(gfx: Graphics, width: number, height: number, cornerRadius: number = 16): void {
+    const steps = 6;
+    for (let i = 0; i < steps; i++) {
+      const t = i / steps;
+      // 暖米棕色渐变：(235,228,215) → (222,215,202)
+      const r = Math.round(235 + (222 - 235) * t);
+      const g = Math.round(228 + (215 - 228) * t);
+      const b = Math.round(215 + (202 - 215) * t);
+      gfx.fillColor = new Color(r, g, b);
+      const yTop = height / 2 - (height / steps) * i;
+      gfx.rect(-width / 2, yTop - height / steps, width, height / steps + 1);
+      gfx.fill();
+    }
+    // 细微描边
+    gfx.strokeColor = new Color(180, 165, 140, 80);
+    gfx.lineWidth = 1.5;
+    gfx.roundRect(-width / 2, -height / 2, width, height, cornerRadius);
+    gfx.stroke();
   }
 
   private createGraphics(parent: Node, name: string): Graphics {

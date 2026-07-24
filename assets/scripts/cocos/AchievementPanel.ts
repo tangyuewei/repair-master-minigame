@@ -44,9 +44,9 @@ export class AchievementPanel {
     this.rootNode.setPosition(0, 0, 0);
     this.rootNode.active = false;
 
-    // 全屏半透明遮罩（高不透明度，暖色调）
+    // 全屏半透明遮罩（暖色调）
     const overlay = this.rootNode.addComponent(Graphics);
-    overlay.fillColor = new Color(30, 25, 18, 230);
+    overlay.fillColor = new Color(40, 35, 25, 200);
     overlay.rect(-screenWidth / 2, -screenHeight / 2, screenWidth, screenHeight);
     overlay.fill();
 
@@ -71,22 +71,23 @@ export class AchievementPanel {
     ut.setContentSize(boardSize, boardSize);
     this.panelNode.setPosition(0, 0, 0);
 
-    // 面板背景：暖色深棕渐变（与首页米色背景协调）
+    // 面板背景：统一暖米色渐变（与页面背景协调）
     const bgGfx = this.panelNode.addComponent(Graphics);
-    const bgSteps = 8;
+    const bgSteps = 6;
     for (let i = 0; i < bgSteps; i++) {
       const t = i / bgSteps;
-      const r = Math.round(52 + t * 16);
-      const g = Math.round(42 + t * 12);
-      const b = Math.round(30 + t * 10);
+      // 暖米棕色渐变：(235,228,215) → (222,215,202)
+      const r = Math.round(235 + (222 - 235) * t);
+      const g = Math.round(228 + (215 - 228) * t);
+      const b = Math.round(215 + (202 - 215) * t);
       bgGfx.fillColor = new Color(r, g, b, 255);
       const yTop = boardSize / 2 - (boardSize / bgSteps) * i;
       bgGfx.rect(-boardSize / 2, yTop - boardSize / bgSteps, boardSize, boardSize / bgSteps + 1);
       bgGfx.fill();
     }
     // 面板圆角描边
-    bgGfx.strokeColor = new Color(180, 150, 90, 60);
-    bgGfx.lineWidth = 2;
+    bgGfx.strokeColor = new Color(180, 165, 140, 80);
+    bgGfx.lineWidth = 1.5;
     bgGfx.roundRect(-boardSize / 2, -boardSize / 2, boardSize, boardSize, 16);
     bgGfx.stroke();
 
@@ -98,19 +99,20 @@ export class AchievementPanel {
     headerUt.setContentSize(boardSize, 110);
     headerGfx.setPosition(0, boardSize / 2 - 55, 0);
     const hdrGfx = headerGfx.addComponent(Graphics);
+    // 头部使用品牌色渐变（与其他页面标题栏统一）
     const hdrSteps = 4;
     for (let i = 0; i < hdrSteps; i++) {
       const t = i / hdrSteps;
-      const r = Math.round(72 + t * 18);
-      const g = Math.round(55 + t * 12);
-      const b = Math.round(25 + t * 8);
+      const r = Math.round(16 + (5 - 16) * t);
+      const g = Math.round(185 + (140 - 185) * t);
+      const b = Math.round(129 + (95 - 129) * t);
       hdrGfx.fillColor = new Color(r, g, b, 255);
       const yTop = 55 - (110 / hdrSteps) * i;
       hdrGfx.rect(-boardSize / 2, yTop - 110 / hdrSteps, boardSize, 110 / hdrSteps + 1);
       hdrGfx.fill();
     }
     // 头部底部分隔线
-    hdrGfx.fillColor = new Color(210, 180, 80, 80);
+    hdrGfx.fillColor = new Color(255, 255, 255, 60);
     hdrGfx.rect(-boardSize / 2, -55, boardSize, 2);
     hdrGfx.fill();
 
@@ -124,7 +126,7 @@ export class AchievementPanel {
     const titleLabel = titleNode.addComponent(Label);
     titleLabel.string = '🏆 成就';
     titleLabel.fontSize = 40;
-    titleLabel.color = new Color(255, 215, 0);
+    titleLabel.color = new Color(255, 255, 255);
     titleLabel.horizontalAlign = 1; // CENTER
     titleLabel.verticalAlign = 1;
 
@@ -141,7 +143,7 @@ export class AchievementPanel {
     const statsLabel = statsNode.addComponent(Label);
     statsLabel.string = `已解锁 ${unlockedCount}/${totalCount}`;
     statsLabel.fontSize = 22;
-    statsLabel.color = new Color(210, 195, 155, 230);
+    statsLabel.color = new Color(134, 239, 172, 230);
     statsLabel.horizontalAlign = 1;
     statsLabel.verticalAlign = 1;
 
@@ -315,30 +317,22 @@ export class AchievementPanel {
       const halfH = itemHeight / 2;
 
       if (progress.unlocked) {
-        // 解锁成就：暖金棕色渐变背景
-        const steps = 3;
-        for (let i = 0; i < steps; i++) {
-          const t = i / steps;
-          const r = Math.round(55 + t * 15);
-          const g = Math.round(45 + t * 10);
-          const b = Math.round(28 + t * 8);
-          gfx.fillColor = new Color(r, g, b, 255);
-          const ySlice = halfH - (itemHeight / steps) * i;
-          gfx.rect(-halfW, ySlice - itemHeight / steps, itemWidth, itemHeight / steps + 1);
-          gfx.fill();
-        }
+        // 解锁成就：白色半透明卡片 + 金色边框
+        gfx.fillColor = new Color(255, 255, 255, 160);
+        gfx.roundRect(-halfW, -halfH, itemWidth, itemHeight, 12);
+        gfx.fill();
         // 金色边框
-        gfx.strokeColor = new Color(210, 180, 60, 120);
+        gfx.strokeColor = new Color(210, 180, 60, 150);
         gfx.lineWidth = 1.5;
         gfx.roundRect(-halfW, -halfH, itemWidth, itemHeight, 12);
         gfx.stroke();
       } else {
-        // 未解锁：暖深色卡片
-        gfx.fillColor = new Color(58, 48, 36, 255);
+        // 未解锁：浅灰半透明卡片
+        gfx.fillColor = new Color(0, 0, 0, 20);
         gfx.roundRect(-halfW, -halfH, itemWidth, itemHeight, 12);
         gfx.fill();
         // 微妙边框
-        gfx.strokeColor = new Color(120, 105, 80, 80);
+        gfx.strokeColor = new Color(160, 150, 135, 80);
         gfx.lineWidth = 1;
         gfx.roundRect(-halfW, -halfH, itemWidth, itemHeight, 12);
         gfx.stroke();
@@ -353,8 +347,8 @@ export class AchievementPanel {
       iconBgNode.setPosition(-halfW + 40, 0, 0);
       const iconBgGfx = iconBgNode.addComponent(Graphics);
       iconBgGfx.fillColor = progress.unlocked
-        ? new Color(210, 180, 60, 60)
-        : new Color(80, 70, 55, 180);
+        ? new Color(210, 180, 60, 80)
+        : new Color(160, 150, 135, 60);
       iconBgGfx.circle(0, 0, 26);
       iconBgGfx.fill();
 
@@ -367,7 +361,7 @@ export class AchievementPanel {
       const iconLbl = iconNode.addComponent(Label);
       iconLbl.string = progress.unlocked ? def.icon : '🔒';
       iconLbl.fontSize = 28;
-      iconLbl.color = progress.unlocked ? Color.WHITE : new Color(130, 130, 130);
+      iconLbl.color = progress.unlocked ? new Color(80, 65, 20) : new Color(140, 135, 125);
       iconLbl.horizontalAlign = 1;
       iconLbl.verticalAlign = 1;
 
@@ -381,7 +375,7 @@ export class AchievementPanel {
       const titleLbl = titleNode.addComponent(Label);
       titleLbl.string = def.title;
       titleLbl.fontSize = 24;
-      titleLbl.color = progress.unlocked ? new Color(230, 195, 40) : new Color(210, 200, 185);
+      titleLbl.color = progress.unlocked ? new Color(160, 130, 20) : new Color(100, 95, 85);
       titleLbl.horizontalAlign = 0;
       titleLbl.verticalAlign = 1;
 
@@ -395,7 +389,7 @@ export class AchievementPanel {
       const descLbl = descNode.addComponent(Label);
       descLbl.string = def.description;
       descLbl.fontSize = 18;
-      descLbl.color = progress.unlocked ? new Color(190, 200, 170, 230) : new Color(150, 140, 125, 180);
+      descLbl.color = progress.unlocked ? new Color(120, 110, 80, 230) : new Color(130, 125, 115, 200);
       descLbl.horizontalAlign = 0;
       descLbl.verticalAlign = 1;
 
@@ -409,7 +403,7 @@ export class AchievementPanel {
         barNode.setPosition(20, -halfH + 12, 0);
 
         const barGfx = barNode.addComponent(Graphics);
-        barGfx.fillColor = new Color(70, 60, 48, 255);
+        barGfx.fillColor = new Color(200, 192, 178, 255);
         barGfx.roundRect(-(itemWidth - 120) / 2, -4, itemWidth - 120, 8, 4);
         barGfx.fill();
         const ratio = Math.min(progress.currentValue / def.condition.target, 1);
