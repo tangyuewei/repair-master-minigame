@@ -1,14 +1,29 @@
-import { resourceLoader } from './ResourceLoader.ts';
+import { resources, JsonAsset } from 'cc';
 import type { CollectionCard, ProgressData } from '../domain/types.ts';
 
 export class CollectionV2 {
   private cards: CollectionCard[] = [];
   private unlocked: Set<string> = new Set();
+  private loaded = false;
 
   async init(unlockedIds: readonly string[]): Promise<void> {
-    const data = await resourceLoader.loadJson<{ cards: CollectionCard[] }>('collections/cards');
-    this.cards = data.cards;
-    this.unlocked = new Set(unlockedIds);
+    return new Promise((resolve) => {
+      resources.load('collections/cards', JsonAsset, (err, asset) => {
+        if (!err && asset) {
+          const json = (asset as JsonAsset).json as { cards: CollectionCard[] };
+          this.cards = json.cards ?? [];
+        } else {
+          this.cards = [];
+        }
+        this.unlocked = new Set(unlockedIds);
+        this.loaded = true;
+        resolve();
+      });
+    });
+  }
+
+  isLoaded(): boolean {
+    return this.loaded;
   }
 
   getAllCards(): readonly CollectionCard[] {
@@ -55,14 +70,12 @@ export class CollectionV2 {
       return (progress.highestStarsByLevel[`${levelId}`] ?? 0) > 0;
     }
     if (condition === '无伤通关 5 关') {
-      // would need extra tracking; simplified for now
       return Object.values(progress.highestStarsByLevel).filter(s => s >= 1 && s === 5).length >= 5;
     }
     if (condition === '全关卡 5 星') {
       return Object.values(progress.highestStarsByLevel).every(s => s >= 5);
     }
     if (condition === '好感度 100') {
-      // handled by companion system
       return false;
     }
     return false;

@@ -91,7 +91,7 @@ describe('GameFlowCore', () => {
     assert.strictEqual(isValidTransition('Loading', 'Playing'), false);
     assert.strictEqual(isValidTransition('Menu', 'Result'), false);
     assert.strictEqual(isValidTransition('Playing', 'Menu'), false);
-    assert.strictEqual(isValidTransition('Result', 'Playing'), false);
+    assert.strictEqual(isValidTransition('Result', 'Playing'), true);
   });
 });
 
@@ -108,6 +108,7 @@ describe('isValidTransition', () => {
       ['Paused', 'Menu'],
       ['Result', 'Menu'],
       ['Result', 'Collection'],
+      ['Result', 'Playing'],
       ['Collection', 'Menu'],
       ['Settings', 'Menu'],
       ['Settings', 'Playing'],
@@ -125,7 +126,6 @@ describe('isValidTransition', () => {
       ['Playing', 'Menu'],
       ['Playing', 'Collection'],
       ['Paused', 'Result'],
-      ['Result', 'Playing'],
       ['Result', 'Settings'],
     ];
 

@@ -14,6 +14,7 @@ import {
   Canvas,
   resources,
   SpriteFrame,
+  JsonAsset,
   director,
   tween,
   Vec3,
@@ -34,6 +35,7 @@ import { DailyBoard } from '../domain/dailyBoard.ts';
 import { CollectionV2 } from './CollectionV2.ts';
 import { StoryBubble } from './StoryBubble.ts';
 import { DailyBoardUI } from './DailyBoardUI.ts';
+import { CompanionUI } from './CompanionUI.ts';
 import { AchievementSystem } from '../domain/achievement.ts';
 import { AchievementTracker } from '../domain/achievementTracker.ts';
 import { AchievementPanel } from './AchievementPanel.ts';
@@ -42,7 +44,8 @@ import { calcLevelCoins, addCoins } from '../domain/coinSystem.ts';
 import { SHOP_ITEMS, getShopItem, type ShopItem } from '../domain/shopConfig.ts';
 import { getDailyChallengeType, getDailyChallengeLevelIndex, getTodayStr, isDailyChallengeCompleted, CHALLENGE_INFO } from '../domain/dailyChallenge.ts';
 import { generateEndlessLevel, pickRandomLevel, calcEndlessScore, createEndlessRng } from '../domain/endlessMode.ts';
-import { GameFlowController, GameState } from './GameFlowController.ts';
+import { GameFlowController } from './GameFlowController.ts';
+import { GameState } from '../domain/gameFlow.ts';
 
 const { ccclass } = _decorator;
 
@@ -161,6 +164,7 @@ export class GameApp extends Component {
 
   private themeTextures = new Map<string, SpriteFrame>();
   private texturesLoaded = false;
+  private storiesLoaded = false;
   private gameStarted = false;
 
   // 兼容旧代码的 state 访问器
@@ -213,6 +217,7 @@ export class GameApp extends Component {
   private dailyBoard: DailyBoard | null = null;
   private collectionV2: CollectionV2 | null = null;
   private dailyBoardUI: DailyBoardUI | null = null;
+  private companionUI: CompanionUI | null = null;
   private _transitioning = false; // 视图切换动画进行中标志
   private _finishing = false;     // 结算动画进行中，防止重复触发 finishLevel
   private _lastStageIndex = 0;    // 阶段切换检测
@@ -247,7 +252,7 @@ export class GameApp extends Component {
     this.ensureCanvas();
     this.showLoading();
     this.preloadTextures();
-    this.initNewSystems();
+    this.preloadStories();
   }
 
   /** 初始化叙事/伙伴/委托/收藏新系统 */
@@ -256,8 +261,10 @@ export class GameApp extends Component {
     const allBeats: import('../domain/narrative.ts').StoryBeat[] = [];
     for (let ch = 1; ch <= 5; ch++) {
       const chapterBeats = this.loadChapterBeats(ch);
+      console.log(`[Narrative] Chapter ${ch}: loaded ${chapterBeats.length} beats`);
       allBeats.push(...chapterBeats);
     }
+    console.log(`[Narrative] Total beats: ${allBeats.length}`);
     this.narrativeEngine = new NarrativeEngine(allBeats);
     // 恢复已看过的故事节点
     const progress = this.context.loadProgress();
@@ -267,10 +274,9 @@ export class GameApp extends Component {
     for (const tool of toolConfigs) {
       const saved = progress.companionProgress[tool.id];
       const initial = saved ? { level: saved.level, exp: saved.exp, favorability: saved.favorability, strokeCount: saved.strokeCount, lastFavorabilityDate: saved.lastFavorabilityDate } : undefined;
-      this.companions.set(tool.id, new ToolCompanion(
-        { toolId: tool.id, name: tool.id.split('.')[1] ?? tool.id, unlockStars: 0, skill: { type: 'precision', params: { interval: 10 } }, maxLevel: 10, expPerLevel: 100 },
-        initial,
-      ));
+      const companion = new ToolCompanion(tool.companion, initial);
+      console.log(`[Companion] Created ${tool.id}: name=${companion.getConfig().name}, level=${companion.getLevel()}, exp=${companion.getExp()}, favorability=${companion.getFavorability()}`);
+      this.companions.set(tool.id, companion);
     }
 
     // 初始化委托板
@@ -288,16 +294,20 @@ export class GameApp extends Component {
   }
 
   private loadChapterBeats(chapter: number): import('../domain/narrative.ts').StoryBeat[] {
-    // 同步加载已编译的 JSON 资源
-    // 在 Cocos Creator 中，小尺寸 JSON 会在 preloadTextures 时被批量加载
-    // 这里通过 require 或 cache 读取已加载的 JSON
-    try {
-      // Cocos 3.x 内置缓存查询（resources.load 的回调已在 preload 阶段完成）
-      const cached = resources.get(`stories/${chapter}`, JSON);
-      return (cached as any)?.beats ?? [];
-    } catch {
-      return [];
+    // 优先从预加载缓存读取
+    const cached = this.loadedStories.get(chapter);
+    if (cached) {
+      return cached.beats;
     }
+    // 回退：尝试从 Cocos resources 缓存同步读取
+    try {
+      const res = resources.get(`stories/${chapter}`, JsonAsset) as JsonAsset | null;
+      if (res?.json?.beats) {
+        return res.json.beats;
+      }
+    } catch { /* ignore */ }
+    console.warn(`[Narrative] 第${chapter}章故事数据未找到`);
+    return [];
   }
 
   private ensureCanvas(): void {
@@ -438,20 +448,27 @@ export class GameApp extends Component {
 
     const onProgress = () => {
       loaded++;
+      console.log(`[Preload] 纹理加载进度: ${loaded}/${total} (${Math.round(loaded / total * 100)}%)`);
       this.updateLoadingProgress(loaded / total);
       if (loaded >= total) {
         this.texturesLoaded = true;
-        this.startGame();
+        this.checkAllLoadedAndStart();
       }
     };
 
     for (const theme of themes) {
+      console.log(`[Preload] 开始加载纹理: ${theme}`);
       resources.load(
         `textures/themes/${theme}/spriteFrame`,
         SpriteFrame,
         (err, spriteFrame) => {
-          if (!err && spriteFrame) {
+          if (err) {
+            console.error(`[Preload] 纹理加载失败 ${theme}:`, err);
+          } else if (!spriteFrame) {
+            console.warn(`[Preload] 纹理为空 ${theme}`);
+          } else {
             this.themeTextures.set(theme, spriteFrame);
+            console.log(`[Preload] 纹理加载成功: ${theme}`);
           }
           onProgress();
         },
@@ -460,14 +477,84 @@ export class GameApp extends Component {
 
     this.scheduleOnce(() => {
       if (!this.gameStarted) {
-        this.startGame();
+        console.warn('Text 纹理加载超时，跳过并继续启动游戏');
+        this.texturesLoaded = true;
+        this.checkAllLoadedAndStart();
       }
     }, 3);
+  }
+
+  private storiesLoaded = false;
+  private loadedStories: Map<number, { beats: import('../domain/narrative.ts').StoryBeat[] }> = new Map();
+
+  /** 内联故事数据——Cocos resources.load() 在预览环境中不可靠，直接内联确保叙事系统可用 */
+  private static readonly EMBEDDED_STORY_BEATS: readonly import('../domain/narrative.ts').StoryBeat[] = [
+    { id: "lv1_intro", trigger: { type: "level_start", levelId: 1 }, content: { character: "narrator", text: "奶奶最爱在这做红烧肉，油烟十年积成了这层\"锦绣\"..." } },
+    { id: "lv1_mid_30", trigger: { type: "coverage_reach", levelId: 1, percent: 30 }, content: { character: "tool_scraper", text: "*刮刀轻哼*：这油污顽固，得顺着纹路来，别急..." } },
+    { id: "lv1_mid_60", trigger: { type: "coverage_reach", levelId: 1, percent: 60 }, content: { character: "client", text: "哎呀，这瓷砖底下藏着我画的小猫呢！轻点刮..." } },
+    { id: "lv1_outro", trigger: { type: "level_complete", levelId: 1, stars: 3 }, content: { character: "narrator", text: "油污退去，记忆浮现。奶奶的红烧肉，又可以做给孙子吃了。" } },
+    { id: "lv2_intro", trigger: { type: "level_start", levelId: 2 }, content: { character: "client", text: "这面墙是孩子画满贴纸又撕掉后留下的痕迹..." } },
+    { id: "lv2_mid_30", trigger: { type: "coverage_reach", levelId: 2, percent: 30 }, content: { character: "tool_scraper", text: "*轻轻铲起*：这层胶纸还挺结实..." } },
+    { id: "lv2_mid_60", trigger: { type: "coverage_reach", levelId: 2, percent: 60 }, content: { character: "narrator", text: "墙面上露出一张笑脸涂鸦——那是上次孩子画的。" } },
+    { id: "lv2_outro", trigger: { type: "level_complete", levelId: 2, stars: 3 }, content: { character: "narrator", text: "墙面重归平整，仿佛什么都没发生过。但记忆里的笑脸，谁也撕不掉。" } },
+    { id: "lv3_intro", trigger: { type: "level_start", levelId: 3 }, content: { character: "narrator", text: "阳台的铁架生了锈，风一吹就嘎吱作响..." } },
+    { id: "lv3_mid_30", trigger: { type: "coverage_reach", levelId: 3, percent: 30 }, content: { character: "tool_brush", text: "*刷毛摩擦声*：铁锈比想象中顽固呢。" } },
+    { id: "lv3_mid_60", trigger: { type: "coverage_reach", levelId: 3, percent: 60 }, content: { character: "client", text: "轻点轻点！这是我爷爷留下的花架..." } },
+    { id: "lv3_outro", trigger: { type: "level_complete", levelId: 3, stars: 3 }, content: { character: "narrator", text: "铁架重见光亮，锈迹下是祖父焊接时留下的痕迹。" } },
+    { id: "lv4_intro", trigger: { type: "level_start", levelId: 4 }, content: { character: "narrator", text: "厨房的瓷砖缝发黑发霉，油烟味挥之不去..." } },
+    { id: "lv4_mid_30", trigger: { type: "coverage_reach", levelId: 4, percent: 30 }, content: { character: "tool_sponge", text: "*泡沫声*：这霉斑有点深，得反复擦几次。" } },
+    { id: "lv4_mid_60", trigger: { type: "coverage_reach", levelId: 4, percent: 60 }, content: { character: "client", text: "咦，这底下居然还有我当年贴的蓝色小花..." } },
+    { id: "lv4_outro", trigger: { type: "level_complete", levelId: 4, stars: 3 }, content: { character: "narrator", text: "缝隙重归洁白，厨房又有了家的味道。" } },
+    { id: "lv5_intro", trigger: { type: "level_start", levelId: 5 }, content: { character: "narrator", text: "书房的木桌上刻满了岁月的痕迹..." } },
+    { id: "lv5_mid_30", trigger: { type: "coverage_reach", levelId: 5, percent: 30 }, content: { character: "tool_scraper", text: "*轻刮*：这层漆得小心，底下木纹是好料子。" } },
+    { id: "lv5_mid_60", trigger: { type: "coverage_reach", levelId: 5, percent: 60 }, content: { character: "client", text: "等等，桌子底下好像有字！是妈妈刻的。" } },
+    { id: "lv5_outro", trigger: { type: "level_complete", levelId: 5, stars: 3 }, content: { character: "narrator", text: "\"给最爱的小宝\" —— 那是妈妈用刀尖刻下的名字。" } },
+  ];
+
+  private preloadStories(): void {
+    // 直接使用内联数据，确保叙事系统立即可用
+    for (const beat of GameApp.EMBEDDED_STORY_BEATS) {
+      // 按 trigger 提取 chapter (levelId)
+      const levelId = (beat.trigger as any).levelId ?? 1;
+      const chapter = Math.min(levelId, 5);
+      const entry = this.loadedStories.get(chapter);
+      if (entry) {
+        entry.beats.push(beat as any);
+      } else {
+        this.loadedStories.set(chapter, { beats: [beat as any] });
+      }
+    }
+    const totalBeats = GameApp.EMBEDDED_STORY_BEATS.length;
+    console.log(`[Preload] 内联故事数据加载完成: ${totalBeats} beats, ${this.loadedStories.size} chapters`);
+    this.storiesLoaded = true;
+
+    // 同时尝试 resources.load 异步更新（可选，成功则覆盖）
+    for (let chapter = 1; chapter <= 5; chapter++) {
+      resources.load(`stories/${chapter}`, (err, asset) => {
+        if (!err && asset) {
+          const json = (asset as any).json ?? asset;
+          if (json?.beats) {
+            this.loadedStories.set(chapter, { beats: json.beats });
+            console.log(`[Preload] resources.load 覆盖第${chapter}章: ${json.beats.length} beats`);
+          }
+        }
+      });
+    }
+
+    this.checkAllLoadedAndStart();
+  }
+
+  private checkAllLoadedAndStart(): void {
+    if (this.texturesLoaded && this.storiesLoaded) {
+      this.startGame();
+    }
   }
 
   private startGame(): void {
     if (this.gameStarted) return;
     this.gameStarted = true;
+    // 纹理和故事 JSON 加载完成后初始化新系统
+    this.initNewSystems();
     this.audio.playMusic('bgm-menu');
     this.showMenu();
   }
@@ -535,6 +622,7 @@ export class GameApp extends Component {
     this._transitioning = true;
 
     if (from && from.active) {
+      tween(from).stop();
       tween(from)
         .to(duration * 0.6, { scale: new Vec3(0.95, 0.95, 1) })
         .call(() => { from.active = false; })
@@ -543,6 +631,7 @@ export class GameApp extends Component {
 
     to.setScale(0.95, 0.95);
     to.active = true;
+    tween(to).stop();
     tween(to)
       .to(duration, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' })
       .call(() => { this._transitioning = false; })
@@ -1407,6 +1496,9 @@ export class GameApp extends Component {
     // 先销毁后激活：playView 当前处于非激活状态时清理旧子节点，
     // 确保触摸监听器被同步移除，避免处理器残留导致 _sort 访问 null camera 崩溃
     this.safeDestroyAllChildren(this.playView);
+    // 销毁后重置对已销毁子节点的引用，避免 stale 引用导致 Color.copy(null) 崩溃
+    this.pulseChargeNode = null;
+    this.pulseChargeGraphics = null;
     this.crossFadeView(this.getCurrentView(), this.playView, 0.35);
     this.buildPlayUI();
     // 确保成就解锁通知在游戏中可见
@@ -1528,6 +1620,52 @@ export class GameApp extends Component {
     storyLabelComp.color = new Color(40, 35, 30);
     this.storyBubble.label = storyLabelComp;
     storyNode.active = false;
+
+    // 伙伴系统UI：显示当前工具伙伴
+    {
+      const toolConfig = toolConfigs[this.selectedToolIndex];
+      console.log('[GameApp] selectedToolIndex:', this.selectedToolIndex, 'toolConfig:', toolConfig?.id, 'companions size:', this.companions.size);
+      const toolId = toolConfig.id;
+      const companion = this.companions.get(toolId);
+      console.log('[GameApp] companion:', companion);
+      if (companion) {
+        const companionNode = new Node('CompanionUI');
+        companionNode.setParent(this.playView);
+        companionNode.layer = UI_2D_LAYER;
+        companionNode.setPosition(DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 280, 0);
+        const companionUT = companionNode.addComponent(UITransform);
+        companionUT.setContentSize(120, 120);
+        console.log('[GameApp] CompanionUI class:', typeof CompanionUI, CompanionUI);
+        try {
+          // 优先尝试字符串方式（通用类名）
+          this.companionUI = companionNode.addComponent('CompanionUI');
+          console.log('[GameApp] this.companionUI after addComponent (string):', this.companionUI);
+        } catch (e) {
+          console.error('[GameApp] addComponent(CompanionUI) error with string:', e);
+        }
+        if (!this.companionUI) {
+          // 备用尝试类方式
+          try {
+            this.companionUI = companionNode.addComponent(CompanionUI);
+            console.log('[GameApp] this.companionUI after addComponent (class):', this.companionUI);
+          } catch (e) {
+            console.error('[GameApp] addComponent(CompanionUI) error with class:', e);
+          }
+        }
+        if (this.companionUI) {
+          this.companionUI.init(toolId, companion);
+          this.companionUI.node.active = true;
+          console.log('[GameApp] CompanionUI created successfully:', companion.getConfig().name);
+        } else {
+          console.error('[GameApp] addComponent(CompanionUI) returned null/undefined!');
+          // 最后尝试直接生成实例（仅限测试诊断）
+          this.companionUI = companionNode.addComponent('UITransform') as any;
+          console.log('[GameApp] Fallback: created UITransform only');
+        }
+      } else {
+        console.log('[GameApp] No companion found for toolId:', toolId, 'Map keys:', [...this.companions.keys()]);
+      }
+    }
 
     // 新手引导：第1关首次进入时
     if (this.currentLevelIndex === 0 && !this.tutorialShown) {
@@ -2121,10 +2259,11 @@ export class GameApp extends Component {
       level_id: levelConfigs[this.currentLevelIndex].id,
     });
     // 伙伴系统：记录每次刮除
-    const toolId = `tool.${toolType}`;
+    const toolId = toolConfigs[this.selectedToolIndex].id;
     const companion = this.companions.get(toolId);
     if (companion) {
       companion.recordStroke(isCorrect);
+      this.companionUI?.onStroke(isCorrect);
       if (companion.checkSkillTrigger()) {
         this.context.analytics.track('companion_skill_triggered', { toolId, type: 'precision' });
       }
@@ -2161,6 +2300,13 @@ export class GameApp extends Component {
     this.shakeNode(this.playView, 5, 0.2);
     this.scratchBoard?.flashRed(0.2);
     this.showZoneErrorFlash(zoneId);
+
+    // 伙伴系统：buffer 技能触发（禁区点击时消耗充能）
+    const toolId = toolConfigs[this.selectedToolIndex].id;
+    const companion = this.companions.get(toolId);
+    if (companion && companion.consumeBufferCharge()) {
+      this.context.analytics.track('companion_skill_triggered', { toolId, type: 'buffer' });
+    }
   }
 
   private showZoneErrorFlash(zoneId: string): void {
@@ -2229,11 +2375,12 @@ export class GameApp extends Component {
     this.comboBonusAccumulator.add(10, combo);
 
     // 伙伴系统：连击触发 spread 技能
-    const toolId = `tool.${toolConfigs[this.selectedToolIndex].id}`;
+    const toolId = toolConfigs[this.selectedToolIndex].id;
     const companion = this.companions.get(toolId);
     if (companion && companion.checkSpreadTrigger(combo)) {
       this.context.analytics.track('companion_skill_triggered', { toolId, type: 'spread', combo });
     }
+    this.companionUI?.onComboReach(combo);
 
     // 更新连击进度条
     this.updateComboProgressBar(combo);
@@ -2501,14 +2648,23 @@ export class GameApp extends Component {
 
     this.pulseChargeNode.active = true;
     const gfx = this.pulseChargeGraphics;
-    gfx.clear();
+    try {
+      gfx.clear();
+    } catch {
+      return;
+    }
 
     const barW = 100;
     const barH = 8;
     const startX = -barW / 2;
 
-    // 背景槽
-    gfx.fillColor = new Color(60, 68, 75, 180);
+    // 背景槽 - 确保 fillColor 有效
+    const bgColor = new Color();
+    bgColor.r = 60;
+    bgColor.g = 68;
+    bgColor.b = 75;
+    bgColor.a = 180;
+    gfx.fillColor = bgColor;
     gfx.roundRect(startX, -barH / 2, barW, barH, 4);
     gfx.fill();
 
@@ -2893,6 +3049,7 @@ export class GameApp extends Component {
   // ==================== Pause View ====================
 
   private showPause(): void {
+    if (this.state !== GameState.Playing) return; // 防止 Result 等状态误触发暂停
     this.state = GameState.Paused;
     this.pauseStartTime = Date.now(); // 记录暂停开始时间
     // 先销毁后激活：pauseView 当前处于非激活状态时清理旧子节点
@@ -4262,6 +4419,8 @@ export class GameApp extends Component {
   private safeDestroyAllChildren(node: Node): void {
     for (const child of node.children) {
       this.clearTouchListenersRecursive(child);
+      child.stopAllActions();
+      tween(child).stop();
     }
     node.destroyAllChildren();
   }

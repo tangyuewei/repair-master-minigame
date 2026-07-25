@@ -2,7 +2,8 @@ import {
   _decorator,
   Component,
 } from 'cc';
-import { GameFlowCore, GameState, StateChangeCallback, isValidTransition } from '../domain/gameFlow.ts';
+import { GameFlowCore, isValidTransition } from '../domain/gameFlow.ts';
+import { GameState, type StateChangeCallback } from '../domain/gameFlow.ts';
 const { ccclass } = _decorator;
 
 @ccclass('GameFlowController')

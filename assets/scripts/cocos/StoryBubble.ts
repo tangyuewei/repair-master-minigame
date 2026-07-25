@@ -10,15 +10,18 @@ export class StoryBubble extends Component {
 
   show(text: string, duration: number = 4000): void {
     if (!this.label || !this.node) return;
+    // 停止上一个未完成的 tween，防止多个动画冲突
+    tween(this.node).stop();
+    if (this.hideTimerId) {
+      clearTimeout(this.hideTimerId);
+      this.hideTimerId = 0;
+    }
     this.label.string = text;
     this.node.active = true;
     this.node.setScale(v3(0.8, 0.8, 1));
+    this.node.opacity = 255;
     tween(this.node).to(0.2, { scale: v3(1, 1, 1) }, { easing: 'backOut' }).start();
-
-    if (this.hideTimerId) {
-      director.getScheduler().unscheduleAllForTarget(this);
-    }
-    this.hideTimerId = setTimeout(() => this.hide(), duration);
+    this.hideTimerId = window.setTimeout(() => this.hide(), duration);
   }
 
   hide(): void {
@@ -38,5 +41,6 @@ export class StoryBubble extends Component {
       clearTimeout(this.hideTimerId);
       this.hideTimerId = 0;
     }
+    tween(this.node).stop();
   }
 }

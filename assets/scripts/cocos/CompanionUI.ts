@@ -1,46 +1,152 @@
-import { _decorator, Component, Node, Sprite, Label, Button, UITransform, v3, tween, director } from 'cc';
-const { ccclass, property } = _decorator;
+import { _decorator, Component, Node, UITransform, Graphics, Color, Label, Button, v3, tween } from 'cc';
+const { ccclass } = _decorator;
 
-import type { ToolCompanion, CompanionConfig, CompanionSkillType } from '../../domain/companion.ts';
+import type { ToolCompanion } from '../../domain/companion.ts';
+
+const UI_W = 120;
+const UI_H = 80;
+const UI_2D = 1 << 25;
 
 @ccclass('CompanionUI')
 export class CompanionUI extends Component {
-  @property(Sprite) avatar: Sprite | null = null;
-  @property(Label) nameLabel: Label | null = null;
-  @property(Label) levelLabel: Label | null = null;
-  @property(Node) skillButton: Node | null = null;
-  @property(Label) skillCdLabel: Label | null = null;
-  @property(Node) skillEffectNode: Node | null = null;
-
-  private toolId: string = '';
+  private toolId = '';
   private companion: ToolCompanion | null = null;
-  private cdTimerId: number = 0;
+  private cdTimerId = 0;
 
-  init(toolId: string, companion: ToolCompanion): void {
+  private nameNode: Node | null = null;
+  private levelNode: Node | null = null;
+  private skillButton: Node | null = null;
+  private skillCdLabel: Label | null = null;
+  private skillEffectNode: Node | null = null;
+
+  init(toolId: string, companion: ToolCompanion | null = null): void {
     this.toolId = toolId;
     this.companion = companion;
-    const config = companion.getConfig();
-    this.nameLabel && (this.nameLabel.string = config.name);
-    this.refresh();
 
+    if (!companion) {
+      this.buildVisuals('');
+      return;
+    }
+
+    const config = companion.getConfig();
+    this.buildVisuals(config.name);
+    this.refresh();
     if (config.skill.type === 'steamroll' && this.skillButton) {
       this.skillButton.active = true;
-      this.skillButton.once('click', () => this.onSkillClick());
+      this.skillButton.on('click', () => this.onSkillClick(), this);
     } else if (this.skillButton) {
       this.skillButton.active = false;
     }
   }
 
+  private buildVisuals(name: string): void {
+    const ut = this.node.getComponent(UITransform) || this.node.addComponent(UITransform);
+    ut.setContentSize(UI_W, UI_H);
+
+    // 背景卡片
+    const bg = new Node('Bg');
+    bg.setParent(this.node);
+    bg.layer = UI_2D;
+    const bgG = bg.addComponent(Graphics);
+    bgG.roundRect(-UI_W / 2, -UI_H / 2, UI_W, UI_H, 8);
+    bgG.fillColor = new Color(60, 50, 40, 200);
+    bgG.fill();
+    bgG.stroke();
+
+    // 伙伴名字
+    const nNode = new Node('Name');
+    nNode.setParent(this.node);
+    nNode.layer = UI_2D;
+    nNode.setPosition(0, 16, 0);
+    const nUT = nNode.addComponent(UITransform);
+    nUT.setContentSize(UI_W - 12, 28);
+    const nLabel = nNode.addComponent(Label);
+    nLabel.string = name;
+    nLabel.fontSize = 20;
+    nLabel.lineHeight = 24;
+    nLabel.color = new Color(255, 240, 200);
+    nLabel.horizontalAlign = 2;
+    this.nameNode = nNode;
+
+    // 等级标签
+    const lNode = new Node('Level');
+    lNode.setParent(this.node);
+    lNode.layer = UI_2D;
+    lNode.setPosition(0, -6, 0);
+    const lUT = lNode.addComponent(UITransform);
+    lUT.setContentSize(UI_W - 12, 22);
+    const lLabel = lNode.addComponent(Label);
+    lLabel.string = 'Lv.1';
+    lLabel.fontSize = 16;
+    lLabel.lineHeight = 20;
+    lLabel.color = new Color(220, 200, 160);
+    lLabel.horizontalAlign = 2;
+    this.levelNode = lNode;
+
+    // 技能特效节点（默认隐藏）
+    const fx = new Node('SkillFX');
+    fx.setParent(this.node);
+    fx.layer = UI_2D;
+    fx.setPosition(0, 0, 0);
+    fx.active = false;
+    const fxUT = fx.addComponent(UITransform);
+    fxUT.setContentSize(UI_W, UI_H);
+    const fxG = fx.addComponent(Graphics);
+    fxG.roundRect(-UI_W / 2, -UI_H / 2, UI_W, UI_H, 8);
+    fxG.fillColor = new Color(255, 220, 100, 120);
+    fxG.fill();
+    this.skillEffectNode = fx;
+
+    // 蒸汽碾压技能按钮（仅 roller 工具显示）
+    const btn = new Node('SkillBtn');
+    btn.setParent(this.node);
+    btn.layer = UI_2D;
+    btn.setPosition(0, -24, 0);
+    const btnUT = btn.addComponent(UITransform);
+    btnUT.setContentSize(60, 20);
+    const btnG = btn.addComponent(Graphics);
+    btnG.roundRect(-30, -10, 60, 20, 4);
+    btnG.fillColor = new Color(180, 130, 60);
+    btnG.fill();
+    btnG.stroke();
+    btn.addComponent(Button);
+
+    const btnLabel = new Node('BtnLabel');
+    btnLabel.setParent(btn);
+    btnLabel.layer = UI_2D;
+    const btnLabelComp = btnLabel.addComponent(Label);
+    btnLabelComp.string = '碾压';
+    btnLabelComp.fontSize = 14;
+    btnLabelComp.lineHeight = 18;
+    btnLabelComp.color = new Color(255, 255, 255);
+    this.skillButton = btn;
+
+    const cdLabel = new Node('CdLabel');
+    cdLabel.setParent(this.node);
+    cdLabel.layer = UI_2D;
+    cdLabel.setPosition(0, -36, 0);
+    const cdUT = cdLabel.addComponent(UITransform);
+    cdUT.setContentSize(60, 16);
+    const cdComp = cdLabel.addComponent(Label);
+    cdComp.string = '';
+    cdComp.fontSize = 12;
+    cdComp.lineHeight = 14;
+    cdComp.color = new Color(255, 200, 100);
+    this.skillCdLabel = cdComp;
+  }
+
   refresh(): void {
     if (!this.companion) return;
     const p = this.companion.getProgress();
-    this.levelLabel && (this.levelLabel.string = `Lv.${p.level}`);
+    if (this.levelNode) {
+      const l = this.levelNode.getComponent(Label);
+      if (l) l.string = `Lv.${p.level}`;
+    }
     if (this.skillCdLabel) this.skillCdLabel.string = '';
   }
 
   onStroke(hitTarget: boolean): void {
     if (!this.companion) return;
-    this.companion.recordStroke(hitTarget);
     if (this.companion.checkSkillTrigger()) {
       this.showSkillEffect('precision');
     }
@@ -60,6 +166,7 @@ export class CompanionUI extends Component {
 
   private onSkillClick(): void {
     if (!this.companion?.canUseSteamroll()) return;
+    this.companion.addExp(50);
     this.node.emit('steamroll-request', { toolId: this.toolId });
     this.startCd();
   }
@@ -87,14 +194,14 @@ export class CompanionUI extends Component {
   private showSkillEffect(type: string): void {
     this.node.emit('skill-triggered', { toolId: this.toolId, type });
     if (this.skillEffectNode) {
+      tween(this.skillEffectNode).stop();
       this.skillEffectNode.active = true;
       tween(this.skillEffectNode)
-        .to(0.2, { scale: v3(1.2, 1.2, 1) }, { easing: 'backOut' })
+        .to(0.2, { scale: v3(1.15, 1.15, 1) }, { easing: 'backOut' })
         .delay(0.5)
-        .to(0.2, { scale: v3(0.8, 0.8, 1), opacity: 0 })
+        .to(0.2, { scale: v3(0.9, 0.9, 1) })
         .call(() => {
-          this.skillEffectNode!.active = false;
-          this.skillEffectNode!.opacity = 255;
+          if (this.skillEffectNode) this.skillEffectNode.active = false;
         })
         .start();
     }
@@ -105,5 +212,7 @@ export class CompanionUI extends Component {
       clearInterval(this.cdTimerId);
       this.cdTimerId = 0;
     }
+    tween(this.node).stop();
+    if (this.skillEffectNode) tween(this.skillEffectNode).stop();
   }
 }
