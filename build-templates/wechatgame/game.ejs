@@ -24,8 +24,8 @@ if (canvas){
     canvas.width = _w;
     canvas.height = _h;
 }
-// Adjust initial canvas size
-if (canvas && window.devicePixelRatio >= 2) {canvas.width *= info.devicePixelRatio; canvas.height *= info.devicePixelRatio;}
+// WeChat adapter already sets canvas to physical pixel size — do NOT multiply by DPR again
+console.log('[DIAG] canvas before DPR skip:', canvas.width, canvas.height, 'screen:', info.screenWidth, info.screenHeight, 'DPR:', info.devicePixelRatio);
 
 const importMap = require("<%= importMapFile%>").default;
 System.warmup({

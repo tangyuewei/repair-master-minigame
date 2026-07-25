@@ -344,10 +344,11 @@ export class GameApp extends Component {
       canvasNode.setParent(scene);
     }
 
-    // 配置 Camera
+    // 配置 Camera — orthoHeight 由 Canvas 组件根据 fitWidth/fitHeight 自动计算，不要手动设置
     cameraNode.layer = UI_2D_LAYER;
     camera.projection = 0; // ORTHO
-    camera.orthoHeight = DESIGN_HEIGHT / 2;
+    // 不设置 orthoHeight — Canvas.fitWidth=true 会自动计算为 DESIGN_WIDTH/2 以填满宽度
+    // 手动设置会覆盖 Canvas 的计算结果导致显示异常
     camera.near = 1;
     camera.far = 2000;
     camera.priority = 1 << 30;
@@ -355,13 +356,19 @@ export class GameApp extends Component {
     camera.clearFlags = 1; // SOLID_COLOR
     cameraNode.setPosition(0, 0, 1000);
 
-    // 配置 Canvas
+    // 配置 Canvas — FIXED_WIDTH 策略: 填满宽度，高度按比例
     canvasNode.layer = UI_2D_LAYER;
     canvas = canvasNode.getComponent(Canvas) || canvasNode.addComponent(Canvas);
     canvas.cameraComponent = camera;
     canvas.fitWidth = true;
-    canvas.fitHeight = true;
+    canvas.fitHeight = false; // FIXED_WIDTH: 不拉伸高度，避免变形
     canvas.alignMode = 1; // ON_RESIZE
+
+    // 诊断日志
+    const _c = (window as any).canvas || (window as any).__canvas;
+    console.log('[DIAG] ensureCanvas canvas:', _c?.width, _c?.height,
+      'designW:', DESIGN_WIDTH, 'designH:', DESIGN_HEIGHT,
+      'canvasW:', canvasNode.getComponent(UITransform)?.contentSize?.width);
 
     // 确保 UITransform 存在
     const canvasUT = canvasNode.getComponent(UITransform) || canvasNode.addComponent(UITransform);
@@ -1932,10 +1939,10 @@ export class GameApp extends Component {
       stageLabel.node.setPosition(DESIGN_WIDTH / 2 - 70, DESIGN_HEIGHT / 2 - 368, 0);
     }
 
-    // === 底部操作区 (y: 0-120) ===
-    // 撤销按钮 — 左下
+    // === 底部操作区 (y: -DESIGN_HEIGHT/2 到 -DESIGN_HEIGHT/2+220 是工具栏区域) ===
+    // 撤销按钮 — 工具栏底部左侧
     this.undoButton = this.createButton(this.playView, 'UndoBtn', `↩ 撤销 (${this.MAX_UNDOS})`, 110, 40, () => this.performUndo());
-    this.undoButton.setPosition(-200, -DESIGN_HEIGHT / 2, 0);
+    this.undoButton.setPosition(-200, -DESIGN_HEIGHT / 2 + 40, 0);
     const undoGfx = this.undoButton.getComponent(Graphics);
     if (undoGfx) {
       undoGfx.fillColor = new Color(80, 85, 95);
@@ -1943,10 +1950,10 @@ export class GameApp extends Component {
       undoGfx.fill();
     }
 
-    // 完成按钮 — 中下
+    // 完成按钮 — 工具栏底部中央
     const finishBtn = this.createButton(this.playView, 'FinishBtn', '完成修复', 160, 44,
       () => { this.scheduleOnce(() => this.finishLevel()); });
-    finishBtn.setPosition(0, -DESIGN_HEIGHT / 2, 0);
+    finishBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 40, 0);
     const finishGfx = finishBtn.getComponent(Graphics);
     if (finishGfx) {
       finishGfx.fillColor = new Color(16, 185, 129);
