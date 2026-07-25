@@ -442,46 +442,10 @@ export class GameApp extends Component {
   }
 
   private preloadTextures(): void {
-    const themes = ['wall', 'sticker', 'hole', 'floor', 'furniture', 'phone'];
-    let loaded = 0;
-    const total = themes.length;
-
-    const onProgress = () => {
-      loaded++;
-      console.log(`[Preload] 纹理加载进度: ${loaded}/${total} (${Math.round(loaded / total * 100)}%)`);
-      this.updateLoadingProgress(loaded / total);
-      if (loaded >= total) {
-        this.texturesLoaded = true;
-        this.checkAllLoadedAndStart();
-      }
-    };
-
-    for (const theme of themes) {
-      console.log(`[Preload] 开始加载纹理: ${theme}`);
-      resources.load(
-        `textures/themes/${theme}/spriteFrame`,
-        SpriteFrame,
-        (err, spriteFrame) => {
-          if (err) {
-            console.error(`[Preload] 纹理加载失败 ${theme}:`, err);
-          } else if (!spriteFrame) {
-            console.warn(`[Preload] 纹理为空 ${theme}`);
-          } else {
-            this.themeTextures.set(theme, spriteFrame);
-            console.log(`[Preload] 纹理加载成功: ${theme}`);
-          }
-          onProgress();
-        },
-      );
-    }
-
-    this.scheduleOnce(() => {
-      if (!this.gameStarted) {
-        console.warn('Text 纹理加载超时，跳过并继续启动游戏');
-        this.texturesLoaded = true;
-        this.checkAllLoadedAndStart();
-      }
-    }, 3);
+    // 主题纹理已改用 SceneRenderer 程序化渲染，无需加载独立纹理文件
+    // 若未来添加主题纹理资源，恢复 resources.load('textures/themes/${theme}/spriteFrame') 即可
+    this.texturesLoaded = true;
+    this.checkAllLoadedAndStart();
   }
 
   private storiesLoaded = false;
@@ -4419,7 +4383,6 @@ export class GameApp extends Component {
   private safeDestroyAllChildren(node: Node): void {
     for (const child of node.children) {
       this.clearTouchListenersRecursive(child);
-      child.stopAllActions();
       tween(child).stop();
     }
     node.destroyAllChildren();
