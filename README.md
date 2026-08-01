@@ -3,8 +3,8 @@
 > Cocos Creator 3.8 LTS + TypeScript 微信小游戏 — 一款治愈系修复模拟游戏
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-145%20passing-green.svg)](tests/)
-[![Version](https://img.shields.io/badge/version-1.1.0-orange.svg)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-195%20passing-green.svg)](tests/)
+[![Version](https://img.shields.io/badge/version-1.1.0-orange.svg)](#版本历史)
 
 ---
 
@@ -119,72 +119,112 @@ repair-master-minigame/
 │   │   └── main.scene              # 主场景
 │   ├── scripts/
 │   │   ├── cocos/                  # Cocos 组件层
-│   │   │   ├── GameApp.ts          # 主控制器（程序化构建全部UI）
+│   │   │   ├── GameApp.ts          # 主控制器（程序化构建全部 UI）
+│   │   │   ├── RepairGameRoot.ts   # 游戏根节点 / 生命周期管理
+│   │   │   ├── GameFlowController.ts # 关卡流程状态机
 │   │   │   ├── ScratchBoard.ts     # 刮除面板组件
 │   │   │   ├── GameContext.ts      # 平台服务集成层
 │   │   │   ├── AudioManager.ts     # 音频管理器
+│   │   │   ├── AchievementPanel.ts # 成就面板
+│   │   │   ├── CollectionV2.ts     # 收藏图鉴 V2
+│   │   │   ├── CompanionUI.ts      # 工具伙伴 UI
+│   │   │   ├── DailyBoardUI.ts     # 每日挑战 / 委托 UI
+│   │   │   ├── StoryBubble.ts      # 叙事气泡 UI
+│   │   │   ├── ZoneOverlayRenderer.ts # 区域叠加渲染
+│   │   │   ├── StainGenerator.ts   # 污渍生成器
 │   │   │   ├── effects/            # 视觉特效系统（纯 TS，零 Cocos 依赖）
 │   │   │   │   ├── ParticleSystem.ts  # 通用粒子引擎
 │   │   │   │   ├── ScratchEffects.ts  # 刮除粒子（关卡级主题色）
 │   │   │   │   ├── ComboEffects.ts    # 连击特效（主题化梯度）
 │   │   │   │   ├── CelebrationEffects.ts # 通关庆祝（主题化烟花）
-│   │   │   │   └── SparkleEffects.ts   # 环境闪光点
-│   │   │   ├── scene/              # 场景渲染
-│   │   │   │   ├── SceneRenderer.ts    # 场景渲染器（背景/表面/装饰/区域图案）
-│   │   │   │   ├── sceneConfigs.ts     # 21 关场景配置（含 stainPalette）
-│   │   │   │   └── decorationDrawers.ts # 装饰元素绘制库
-│   │   │   └── StainGenerator.ts   # 污渍生成器
+│   │   │   │   ├── SparkleEffects.ts   # 环境闪光点
+│   │   │   │   └── ToolTrail.ts        # 工具拖尾特效
+│   │   │   └── scene/              # 场景渲染
+│   │   │       ├── SceneRenderer.ts    # 场景渲染器（背景/表面/装饰/区域图案）
+│   │   │       ├── sceneConfigs.ts     # 21 关场景配置（含 stainPalette）
+│   │   │       ├── decorationDrawers.ts # 装饰元素绘制库
+│   │   │       └── BrightnessController.ts # 表面亮度控制
 │   │   ├── config/                 # 游戏配置
 │   │   │   ├── levels.ts           # 21 关配置（含隐藏关卡）
 │   │   │   ├── tools.ts            # 4 种工具配置
+│   │   │   ├── achievements.ts     # 成就配置
 │   │   │   └── monetization.ts     # 广告配置（默认关闭）
 │   │   ├── domain/                 # 纯逻辑层（无 Cocos 依赖，可独立测试）
+│   │   │   ├── types.ts            # 共享类型定义
 │   │   │   ├── levelRunner.ts      # 关卡运行器
-│   │   │   ├── scratchCoverage.ts   # 刮除覆盖率计算（96×96网格）
-│   │   │   ├── scoring.ts          # 星级评分算法（前 10 关 3 星放宽）
+│   │   │   ├── scratchCoverage.ts   # 刮除覆盖率计算（96×96 网格）
+│   │   │   ├── scoring.ts          # 星级评分算法（V1）
+│   │   │   ├── scoringV2.ts        # 星级评分算法（V2）
 │   │   │   ├── progress.ts         # 进度模型
 │   │   │   ├── zoneCoverage.ts     # 区域判定引擎
-│   │   │   └── comboRewards.ts     # 连击里程碑文案
+│   │   │   ├── comboRewards.ts     # 连击里程碑文案
+│   │   │   ├── achievement.ts      # 成就定义
+│   │   │   ├── achievementTracker.ts # 成就追踪
+│   │   │   ├── coinSystem.ts       # 金币 / 商店货币
+│   │   │   ├── companion.ts        # 工具伙伴逻辑
+│   │   │   ├── dailyBoard.ts       # 每日挑战看板
+│   │   │   ├── dailyChallenge.ts   # 每日挑战逻辑
+│   │   │   ├── endlessMode.ts      # 无尽模式
+│   │   │   ├── gameFlow.ts         # 游戏流程状态
+│   │   │   ├── narrative.ts        # 叙事引擎
+│   │   │   └── shopConfig.ts       # 商店配置
 │   │   ├── platform/               # 平台桥接
 │   │   │   ├── PlatformBridge.ts   # 存储/分享/震动接口
 │   │   │   └── WeChatBridge.ts     # 微信小游戏实现
 │   │   ├── services/               # 服务层
-│   │   │   ├── ProgressStore.ts    # 进度存储
-│   │   │   └── Analytics.ts        # 数据分析（6项核心事件）
+│   │   │   ├── ProgressStore.ts    # 进度存储（V2 迁移）
+│   │   │   └── Analytics.ts        # 数据分析（6 项核心事件）
 │   │   └── monetization/           # 商业化（默认关闭）
 │   │       └── AdService.ts        # 广告服务
 │   └── resources/
-│       └── textures/
-│           └── themes/             # 6 张主题修复后图片
+│       ├── stories/                # 关卡叙事 JSON（Lv1-5）
+│       ├── collections/            # 收藏卡片 JSON
+│       ├── commissions/            # 委托模板 JSON
+│       ├── screenshots/            # 截图资源
+│       └── textures/               # 图标 / 主题纹理
 ├── build-templates/
 │   └── wechatgame/                 # 微信小游戏构建模板
-├── tests/                          # 145 个单元测试
+├── tests/                          # 27 个测试文件，195 个测试用例
 │   ├── domain.test.ts
 │   ├── integration.test.ts
 │   ├── zoneCoverage.test.ts
+│   ├── scoring.test.ts
+│   ├── scoringV2.test.ts
+│   ├── unlock.test.ts
+│   ├── multiStage.test.ts
+│   ├── levelConfig.test.ts
+│   ├── narrative.test.ts
+│   ├── narrativeIntegration.test.ts
+│   ├── companion.test.ts
+│   ├── dailyBoard.test.ts
+│   ├── gameFlowController.test.ts
+│   ├── progressStoreMigration.test.ts
+│   ├── analytics.test.ts
+│   ├── sceneRenderer.test.ts
 │   ├── particleSystem.test.ts
 │   ├── scratchEffects.test.ts
 │   ├── comboEffects.test.ts
 │   ├── celebrationEffects.test.ts
-│   ├── sceneRenderer.test.ts
-│   ├── levelConfig.test.ts
-│   ├── multiStage.test.ts
-│   ├── scoring.test.ts
-│   ├── unlock.test.ts
+│   ├── sparkleEffects.test.ts
+│   ├── particleReduction.test.ts
+│   ├── canvasTexture.test.ts
 │   ├── errorFeedback.test.ts
 │   ├── forbiddenMask.test.ts
 │   ├── zoneOverlay.test.ts
-│   ├── particleReduction.test.ts
-│   ├── stainGeneratorForbidden.test.ts
-│   ├── sparkleEffects.test.ts
-│   └── canvasTexture.test.ts
-├── outputs/                        # 上架素材
-│   ├── screenshots/                # 发布/备案截图
+│   └── stainGeneratorForbidden.test.ts
+├── outputs/                        # 上架 / 调试素材
+│   ├── screenshots/                # 发布 / 备案截图
+│   ├── ai-themes/                  # AI 主题资源
 │   ├── release-info.html           # 发布信息
-│   └── record-filing.html          # 备案信息
+│   ├── record-filing.html          # 备案信息
+│   └── minigame-avatar.svg         # 小游戏头像
 └── docs/                           # 文档
     ├── wechat-launch-checklist.md  # 微信上线核对清单
-    └── scene-setup.md              # Cocos 场景设置指南
+    ├── scene-setup.md              # Cocos 场景设置指南
+    ├── asset-pipeline.md           # 资源流水线说明
+    ├── release-pack.md             # 上架打包说明
+    ├── test-report.md              # 测试报告
+    └── plans/                      # 规划文档
 ```
 
 ---
@@ -204,7 +244,7 @@ npm test              # 运行全部测试
 npm test -- --verbose # 详细输出
 ```
 
-**47 个测试全部通过**，覆盖：域逻辑、覆盖率计算、星级评分、进度解锁、多阶段运行器、区域判定、平台集成、广告逻辑、进度持久化等。
+**195 个测试全部通过**，覆盖：域逻辑、覆盖率计算、星级评分（V1/V2）、进度解锁、多阶段运行器、区域判定、叙事引擎、伙伴系统、成就、每日挑战、进度持久化等。
 
 ---
 
@@ -292,6 +332,18 @@ platform/      ← 平台桥接，隔离微信/浏览器差异
 ---
 
 ## 📝 版本历史
+
+- **v1.1.0** (2026-08-01) — 系统扩展与体验重构
+  - 叙事系统：NarrativeEngine + StoryBubble（Lv1-5 故事 JSON）
+  - 工具伙伴系统：ToolCompanion + CompanionUI
+  - 成就系统：achievements 配置 + AchievementPanel + 成就追踪
+  - 每日挑战 / 委托系统：dailyChallenge / dailyBoard + commissions JSON
+  - 收藏图鉴 V2：CollectionV2 + collections 卡片 JSON
+  - 评分系统 V2：scoringV2 + ProgressStore v2 迁移
+  - 商店 / 金币系统：shopConfig + coinSystem
+  - 无尽模式：endlessMode
+  - 设计系统重构：暖米色统一、首页重设计、对齐 DESIGN.md 契约
+  - 测试 47 → 195（27 个测试文件）
 
 - **v1.0.0** (2026-06-28) — 首发完整版
   - 20+1 关卡，4 种工具，6 种主题
