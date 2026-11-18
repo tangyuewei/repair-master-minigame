@@ -1082,6 +1082,29 @@ export class GameApp extends Component {
    */
   private drawThemeIcon(gfx: Graphics, theme: string, cx: number, cy: number, size: number): void {
     const s = size * 0.5;
+
+    // 主题徽章底座：柔和阴影 → 主题色圆盘 → 顶部高光，赋予图标层次与主题辨识度
+    const badgeR = s * 1.05;
+    // 底部阴影盘（下移 2px，深色半透明）
+    gfx.fillColor = new Color(0, 0, 0, 28);
+    gfx.circle(cx, cy - 2, badgeR);
+    gfx.fill();
+    // 主题色圆盘
+    const base = THEME_COLORS[theme] ?? new Color(200, 200, 200);
+    gfx.fillColor = new Color(base.r, base.g, base.b, 210);
+    gfx.circle(cx, cy, badgeR);
+    gfx.fill();
+    // 圆盘描边（提亮，勾勒边界）
+    gfx.strokeColor = new Color(255, 255, 255, 90);
+    gfx.lineWidth = 1.5;
+    gfx.circle(cx, cy, badgeR);
+    gfx.stroke();
+    // 顶部高光（用扁平圆角矩形模拟，位于圆盘上半部）
+    gfx.fillColor = new Color(255, 255, 255, 55);
+    gfx.roundRect(cx - badgeR * 0.5, cy + badgeR * 0.35, badgeR, badgeR * 0.28, badgeR * 0.14);
+    gfx.fill();
+
+    // 原有图标线条（白色半透明）绘制在徽章之上
     gfx.fillColor = new Color(255, 255, 255, 100);
     gfx.strokeColor = new Color(255, 255, 255, 140);
     gfx.lineWidth = 2.5;
