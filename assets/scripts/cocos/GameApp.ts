@@ -1172,14 +1172,6 @@ export class GameApp extends Component {
         gfx.fill();
         break;
       }
-        gfx.lineTo(cx + s * 0.15, cy + s * 0.1);
-        gfx.lineTo(cx + s * 0.05, cy + s * 0.5);
-        gfx.stroke();
-        gfx.moveTo(cx - s * 0.1, cy - s * 0.1);
-        gfx.lineTo(cx + s * 0.3, cy - s * 0.2);
-        gfx.stroke();
-        break;
-      }
       case 'floor': {
         // 木板图标
         for (let i = 0; i < 3; i++) {

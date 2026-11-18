@@ -4,6 +4,16 @@ import type { GameSettings } from './GameContext.ts';
 const { ccclass } = _decorator;
 
 /**
+ * 微信小游戏 wx 全局的最小类型片（仅声明音频与生命周期所需能力）。
+ * WebAudioContext 的 API 与浏览器标准 AudioContext 兼容，故直接复用其类型。
+ */
+interface WeChatAudioApi {
+  createWebAudioContext?: () => AudioContext;
+  onShow?: (cb: () => void) => void;
+  onAudioInterruptionEnd?: (cb: () => void) => void;
+}
+
+/**
  * 简易音频管理器。
  * 由于当前项目未提供实际音频素材，所有播放方法在素材缺失时静默降级，
  * 不影响游戏流程。素材就位后只需把占位路径替换为 resources/audio/ 下的真实文件即可。
@@ -15,14 +25,36 @@ export class AudioManager extends Component {
   private clipCache = new Map<string, AudioClip>();
 
   // ---- 程序化音效（Web Audio API） ----
+  /**
+   * 跨平台音频上下文接口。
+   * 浏览器端为 AudioContext；微信小游戏端为 wx.createWebAudioContext()（API 与之兼容）。
+   * 两者都提供 createGain/createOscillator/createBuffer/createBufferSource/currentTime/destination/state/resume。
+   */
   private audioCtx: AudioContext | null = null;
+
+  private getWxAudioApi(): WeChatAudioApi | undefined {
+    return (globalThis as typeof globalThis & { wx?: WeChatAudioApi }).wx;
+  }
 
   private getAudioCtx(): AudioContext | null {
     if (this.audioCtx) return this.audioCtx;
     try {
-      this.audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const wx = this.getWxAudioApi();
+      if (wx?.createWebAudioContext) {
+        // 微信小游戏：无 window/DOM，必须用官方 WebAudioContext。
+        this.audioCtx = wx.createWebAudioContext();
+        // 官方文档：基础库 2.25.3+ 创建后需显式 resume 一次；后台/中断切回也需恢复。
+        if (this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume();
+        }
+        wx.onShow?.(() => this.audioCtx?.resume());
+        wx.onAudioInterruptionEnd?.(() => this.audioCtx?.resume());
+      } else if (typeof window !== 'undefined') {
+        // 浏览器 / 微信开发者工具预览：标准 Web Audio API。
+        this.audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      }
     } catch {
-      // Web Audio API 不可用时静默降级
+      // 音频上下文不可用时静默降级，不影响游戏流程。
     }
     return this.audioCtx;
   }
