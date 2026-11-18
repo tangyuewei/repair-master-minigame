@@ -658,7 +658,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     newMechanic: undefined,
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.19'], sceneUnlocks: [] },
   },
-  // Lv20: 神殿壁画修复 — 极难关卡，需Lv1-Lv18均≥5★
+  // Lv20: 神殿壁画修复 — 高难关卡，需Lv1-Lv18均≥3★（原5★门槛过高形成内容墙）
   {
     id: 'level.20',
     chapter: 4,
@@ -668,7 +668,7 @@ const chapter4Levels: readonly LevelConfig[] = [
     difficultyRating: 10,
     unlockRequirement: unlock(
       [lv(1), lv(2), lv(3), lv(4), lv(5), lv(6), lv(7), lv(8), lv(9), lv(10), lv(11), lv(12), lv(13), lv(14), lv(15), lv(16), lv(17), lv(18)],
-      5,
+      3,
     ),
     beforeAsset: 'textures/levels/level.20/before',
     maskAsset: 'textures/levels/level.20/mask',

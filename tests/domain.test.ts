@@ -398,10 +398,10 @@ test('all levels 6-20 have unlock requirements defined', () => {
   }
 });
 
-test('level 20 unlock requirement includes all Lv1-Lv18 at 5★', () => {
+test('level 20 unlock requirement includes all Lv1-Lv18 at 3★', () => {
   const level20 = getLevelConfig('level.20');
   const req = level20.unlockRequirement;
   assert.ok(req, 'Lv20 should have unlock requirement');
   assert.equal(req.levelIds.length, 18, 'Lv20 should require 18 specific levels');
-  assert.equal(req.minStarsPerLevel, 5, 'Lv20 should require 5 stars per level');
+  assert.equal(req.minStarsPerLevel, 3, 'Lv20 should require 3 stars per level (not a 5★ content wall)');
 });

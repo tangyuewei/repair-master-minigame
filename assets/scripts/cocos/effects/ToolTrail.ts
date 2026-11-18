@@ -18,8 +18,8 @@ interface TrailPoint {
 export class ToolTrail {
   private points: TrailPoint[] = [];
   private graphics: ParticleGraphics | null = null;
-  private maxPoints = 5;        // 最多保留 5 个点（减少）
-  private fadeRate = 4.5;       // 每秒衰减速度（更快淡出）
+  private maxPoints = 12;       // 保留更多拖尾点，形成连贯笔迹（原 5 太短）
+  private fadeRate = 2.5;       // 每秒衰减速度（原 4.5 淡出过快，拖尾几乎看不见）
   private color: { r: number; g: number; b: number } = { r: 255, g: 255, b: 255 };
 
   /** 注入渲染目标 */
@@ -78,7 +78,7 @@ export class ToolTrail {
       const g = Math.round(this.color.g * alpha + 255 * (1 - alpha));
       const b = Math.round(this.color.b * alpha + 255 * (1 - alpha));
 
-      this.graphics.strokeColor = { r, g, b, a: Math.round(alpha * 40) };
+      this.graphics.strokeColor = { r, g, b, a: Math.round(alpha * 150) }; // 原 40（16%）几乎透明，提升到可见
       this.graphics.lineWidth = curr.radius * 1.5 * alpha; // 越旧越细
       this.graphics.moveTo(prev.x, prev.y);
       this.graphics.lineTo(curr.x, curr.y);

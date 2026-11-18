@@ -69,27 +69,27 @@ export class ScratchEffects {
       ? this.stainPalette.blobColor
       : undefined;
 
-    // 基础数量 1-2，连击时适度增加
-    const baseCount = 1 + Math.floor(Math.random() * 2);
-    const comboBonus = Math.min(Math.floor(combo / 2), 4); // 连击最多加 4 个（减半）
+    // 基础数量 4-6，连击时增加（原 1-2 太稀疏，刮除反馈几乎不可见）
+    const baseCount = 4 + Math.floor(Math.random() * 3);
+    const comboBonus = Math.min(Math.floor(combo / 2), 6);
     const count = baseCount + comboBonus;
 
-    // 连击时粒子适度增强（削弱）
-    const spread = combo >= 5 ? 240 : 150;
-    const speedMult = 1.0 + combo * 0.03;
-    const sizeMult = 1.0 + combo * 0.02;
+    // 连击时粒子增强
+    const spread = combo >= 5 ? 280 : 180;
+    const speedMult = 1.0 + combo * 0.05;
+    const sizeMult = 1.0 + combo * 0.04;
 
     const config: ParticleConfig = {
       shape: getThemeParticleShape(theme),
-      size: (3 + Math.random() * 4) * sizeMult,  // 粒子 3-7px（略小）
+      size: (5 + Math.random() * 5) * sizeMult,  // 粒子 5-10px
       sizeEnd: 0,
       color: { ...color },
       colorEnd: { ...color },
       alpha: 1,
       alphaEnd: 0,
-      speed: (90 + Math.random() * 60) * speedMult, // 速度适中
+      speed: (110 + Math.random() * 70) * speedMult,
       gravity: 0.4,  // 重力感
-      lifetime: 200 + Math.random() * 200, // 适中存活时间
+      lifetime: 240 + Math.random() * 220,
       rotation: 4 + Math.random() * 5,     // 更快旋转
     };
 
@@ -104,8 +104,8 @@ export class ScratchEffects {
 
     this.particleSystem.emit(config, emitter);
 
-    // 连击≥8 时才发射闪光粒子（进一步减少视觉噪音）
-    if (combo >= 8) {
+    // 连击≥3 即发射闪光粒子（原 ≥8 门槛过高，连击期几乎没有闪光）
+    if (combo >= 3) {
       this.emitSparkle(position, combo);
     }
   }

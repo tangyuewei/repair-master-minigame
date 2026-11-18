@@ -35,7 +35,7 @@ interface UndoSnapshot {
   readonly logicState: import('../domain/scratchCoverage.ts').ScratchCoverageState; // 逻辑网格状态
 }
 
-const MASK_CELLS = 96; // 域逻辑精度：96x96
+const MASK_CELLS = 54; // 与视觉网格对齐： solved "板子刮干净了覆盖率卡在55%"（逻辑/视觉橡皮半径不再错位）
 const VISUAL_GRID = 54; // 视觉渲染精度：54x54（每格约 11px，2916 格，兼具精细度与性能）
 const UI_2D_LAYER = 1 << 25;
 
@@ -91,7 +91,7 @@ export class ScratchBoard extends Component {
   private currentCombo = 0;
   private lastScratchTimestamp = 0;
   private readonly BASE_COMBO_TIME_WINDOW_MS = 2000; // 基础连击时间窗口：2秒
-  private readonly MIN_CELLS_FOR_COMBO = 5; // 最小连击面积：5个格子(从3提高到5)
+  private readonly MIN_CELLS_FOR_COMBO = 3; // 最小连击面积：3个格子（原5过高，正常刮除很难累积连击）
   /** 脉冲海绵：累计连击数用于触发脉冲波 */
   private pulseAccumulatedCombo = 0;
   private readonly PULSE_TRIGGER_INTERVAL = 5; // 每5次连击触发一次脉冲波（降低阈值增强存在感）
@@ -104,6 +104,16 @@ export class ScratchBoard extends Component {
   private lastVibrateTime = 0;
   private lastSoundTime = 0;
   private readonly FEEDBACK_INTERVAL_MS = 50; // 震动/音效最小间隔，避免过于频繁
+
+  // ---- 性能：帧批处理状态 ----
+  /** 帧末纹理上传脏标记。避免每个插值点都做 512×512 getImageData + uploadData（约 1MB/次） */
+  private dirtTextureDirty = false;
+  /** 每笔划只保存一次撤销快照。避免逐插值点深拷贝 2916 个 Uint8Array（最多 200 次/帧） */
+  private strokeSnapshotSaved = false;
+  /** 每笔划的禁区/敏感区惩罚只报一次，避免一次滑动累计几十次失误 */
+  private strokeMistakeReported = false;
+  /** 雷达脉冲降频计数器：每 3 帧更新一次，降低全量重绘频率 */
+  private radarFrameCounter = 0;
 
   // ---- 网格渲染方案 ----
   // visualGrid[cellY * VISUAL_GRID + cellX] = 1 表示该格有污渍，0 表示已刮除
@@ -265,8 +275,20 @@ export class ScratchBoard extends Component {
     // 触摸波纹动画
     this.updateRipples(dt);
 
-    // 污渍雷达：80%+ 覆盖率时脉冲高亮剩余污渍
-    this.updateRadar(dt);
+    // 污渍雷达：降频到每 3 帧一次（内部全量重绘 2916 格 + 1MB 纹理上传，无需每帧执行）
+    // 传入累计 dt 保持脉冲动画速度一致
+    this.radarFrameCounter++;
+    if (this.radarFrameCounter >= 3) {
+      this.updateRadar(dt * this.radarFrameCounter);
+      this.radarFrameCounter = 0;
+    }
+
+    // 帧末统一上传污渍纹理：一帧最多 1 次，兑现"每帧 1 次纹理上传"设计约束
+    // 快速滑动时可避免 63~200 次/帧的 1MB 同步纹理回传
+    if (this.dirtTextureDirty) {
+      this.updateDirtTexture();
+      this.dirtTextureDirty = false;
+    }
   }
 
   // ============ 构建三层结构 ============
@@ -689,6 +711,9 @@ export class ScratchBoard extends Component {
 
   private onTouchStart(event: EventTouch): void {
     this.isTouching = true;
+    // 新笔划开始：重置撤销快照与惩罚标记，均整笔划只处理一次
+    this.strokeSnapshotSaved = false;
+    this.strokeMistakeReported = false;
     const localPos = this.convertTouchToLocal(event);
     if (localPos) {
       this.lastTouchPos = localPos;
@@ -831,7 +856,8 @@ export class ScratchBoard extends Component {
       }
     }
 
-    this.updateDirtTexture();
+    // 雷达高亮绘制完成，标记纹理待上传（帧末统一执行一次）
+    this.dirtTextureDirty = true;
   }
 
   /**
@@ -864,18 +890,20 @@ export class ScratchBoard extends Component {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const distance = Math.sqrt(dx * dx + dy * dy);
-    // 动态步长：根据工具半径调整，工具越大步长越小
-    // 基准步长 0.008（比原 0.02 更密），确保快速移动不断层
-    const baseStep = 0.008;
+    // 步长 0.02（≈12px，接近视觉网格单格 11px），兼顾无断层与性能
+    // 原 0.008 会把一次滑动拆成 200+ 个插值点，逐点触发纹理上传与快照深拷贝
+    const baseStep = 0.02;
     const toolRadius = this.currentTool.brushRadius * this.currentTool.erasePower;
     // 工具半径越大，步长越小，确保边缘覆盖完整
     const step = Math.min(baseStep, toolRadius * 0.3);
     const steps = Math.ceil(distance / step);
     // 防止极端情况（steps 过大导致卡顿）
-    const MAX_STEPS = 200;
+    const MAX_STEPS = 40;
     const actualSteps = Math.min(steps, MAX_STEPS);
     for (let i = 1; i <= actualSteps; i++) {
-      const t = i / steps; // 使用原始 steps 保持均匀分布
+      // 用 actualSteps 而非 steps：原写法在 steps>MAX_STEPS 时 t 永远到不了 1，
+      // 导致快速甩动的插值点无法抵达真实触点（"越擦越跟不上手"）
+      const t = i / actualSteps;
       this.processScratch(from.x + dx * t, from.y + dy * t);
     }
   }
@@ -888,14 +916,14 @@ export class ScratchBoard extends Component {
     // 更新最后一次刮除位置（供 GameApp 连击浮动文字跟随显示）
     this.lastScratchPosition = {
       x: (nx - 0.5) * this.boardSize,
-      y: ((1 - ny) - 0.5) * this.boardSize,
+      y: (ny - 0.5) * this.boardSize,
     };
     this.updateToolCursor();
 
     // 添加拖尾点
     if (this.toolTrail && this.isTouching) {
       const pixelX = (nx - 0.5) * this.boardSize;
-      const pixelY = ((1 - ny) - 0.5) * this.boardSize;
+      const pixelY = (ny - 0.5) * this.boardSize;
       const trailRadius = this.currentTool.brushRadius * this.currentTool.erasePower * this.boardSize * 0.5;
       this.toolTrail.addPoint(pixelX, pixelY, Math.max(trailRadius, 2));
     }
@@ -914,7 +942,7 @@ export class ScratchBoard extends Component {
           const oldCombo = this.currentCombo;
           this.currentCombo = Math.ceil(this.currentCombo / 2);
           const px = (nx - 0.5) * this.boardSize;
-          const py = ((1 - ny) - 0.5) * this.boardSize;
+          const py = (ny - 0.5) * this.boardSize;
           this.callbacks?.onAbilityActivate?.('steamroll', `蒸汽续命! ${oldCombo}→${this.currentCombo}`, px, py);
         } else {
           this.currentCombo = 0;
@@ -930,10 +958,13 @@ export class ScratchBoard extends Component {
       this.currentCombo = 0;
       this.pulseAccumulatedCombo = 0;
       this.lastScratchTimestamp = 0; // 重置时间窗口
-      this.callbacks?.onMistake();
-      this.callbacks?.onToolUse(this.currentTool.type, false);
-      this.achievementTracker?.onMistake();
-      this.context?.vibrate(50);
+      if (!this.strokeMistakeReported) {
+        this.strokeMistakeReported = true;
+        this.callbacks?.onMistake();
+        this.callbacks?.onToolUse(this.currentTool.type, false);
+        this.achievementTracker?.onMistake();
+        this.context?.vibrate(50);
+      }
       return;
     }
 
@@ -948,13 +979,16 @@ export class ScratchBoard extends Component {
       this.currentCombo = 0;
       this.pulseAccumulatedCombo = 0;
       this.lastScratchTimestamp = 0;
-      this.callbacks?.onMistake();
-      // 通知具体命中的错误区域
-      if (result.hitForbiddenZones.length > 0) {
-        this.callbacks?.onZoneMistake(result.hitForbiddenZones[0]);
+      // 一次划过会拆成多个插值点，失误计数/惩罚整笔划只报一次
+      if (!this.strokeMistakeReported) {
+        this.strokeMistakeReported = true;
+        this.callbacks?.onMistake();
+        if (result.hitForbiddenZones.length > 0) {
+          this.callbacks?.onZoneMistake(result.hitForbiddenZones[0]);
+        }
+        this.context?.vibrate(80);
+        this.context?.playEffect('sfx-mistake', 0.5);
       }
-      this.context?.vibrate(80);
-      this.context?.playEffect('sfx-mistake', 0.5);
 
       // 不更新覆盖率，不擦除视觉 — 完全拒绝
       return;
@@ -966,9 +1000,12 @@ export class ScratchBoard extends Component {
       this.pulseAccumulatedCombo = 0;
       this.lastScratchTimestamp = now; // 记录时间但重置连击
       this.callbacks?.onCombo(0);
-      this.achievementTracker?.onMistake();
-      this.context?.vibrate(20);
-      this.context?.playEffect('sfx-mistake', 0.3);
+      if (!this.strokeMistakeReported) {
+        this.strokeMistakeReported = true;
+        this.achievementTracker?.onMistake();
+        this.context?.vibrate(20);
+        this.context?.playEffect('sfx-mistake', 0.3);
+      }
 
       // 保存撤销快照（敏感区域刮擦也应可撤销）
       const affectedCells = this.collectAffectedCells(nx, ny, this.currentTool.brushRadius * this.currentTool.erasePower);
@@ -1013,7 +1050,7 @@ export class ScratchBoard extends Component {
             this.triggerPulseWave(nx, ny);
             // 能力激活视觉反馈
             const px = (nx - 0.5) * this.boardSize;
-            const py = ((1 - ny) - 0.5) * this.boardSize;
+            const py = (ny - 0.5) * this.boardSize;
             this.callbacks?.onAbilityActivate?.('pulse', '脉冲波!', px, py);
           }
         }
@@ -1049,16 +1086,16 @@ export class ScratchBoard extends Component {
         );
       }
 
-      // 发射闪亮粒子（当刮除足够多格子时，阈值提高到 6）
+      // 发射闪亮粒子（刮除少量格子即可，增强即时正反馈）
       const erasedCount = affectedCells.size;
-      if (erasedCount >= 6 && this.sparkleEffects) {
+      if (erasedCount >= 3 && this.sparkleEffects) {
         const pixelX = (nx - 0.5) * this.boardSize;
-        const pixelY = ((1 - ny) - 0.5) * this.boardSize;
+        const pixelY = (ny - 0.5) * this.boardSize;
         this.sparkleEffects.emitSparkles({ x: pixelX, y: pixelY });
       }
 
-      // 大面积刮除时的屏幕微震反馈（≥12 格触发，减少频率）
-      if (erasedCount >= 12 && this.callbacks?.onScreenShake) {
+      // 大面积刮除时的屏幕微震反馈（≥6 格触发）
+      if (erasedCount >= 6 && this.callbacks?.onScreenShake) {
         const intensity = Math.min(1.5, 0.4 + erasedCount * 0.1);
         this.callbacks.onScreenShake(intensity, 0.08);
       }
@@ -1158,7 +1195,8 @@ export class ScratchBoard extends Component {
     }
 
     ctx.globalCompositeOperation = 'source-over';
-    this.updateDirtTexture();
+    // 不再每次擦除都上传纹理：置脏标记，由 update() 帧末统一上传一次
+    this.dirtTextureDirty = true;
   }
 
   /**
@@ -1166,6 +1204,10 @@ export class ScratchBoard extends Component {
    */
   private saveUndoSnapshot(dirtyCells: ReadonlySet<number>): void {
     if (dirtyCells.size === 0) return;
+    // 每笔划只保存一次：避免一个快速滑动的 200 个插值点产生 200 份全网格深拷贝
+    // （每份含 2916 个 Uint8Array 对象 + 9216 字节逻辑网格，是 GC 抖动的主因）
+    if (this.strokeSnapshotSaved) return;
+    this.strokeSnapshotSaved = true;
 
     const visualGridCopy = new Uint8Array(this.visualGrid);
     const stainColorsCopy = this.stainColors.map(c => {
@@ -1293,7 +1335,7 @@ export class ScratchBoard extends Component {
     this.visualGrid = new Uint8Array(snapshot.visualGrid);
     this.stainColors = snapshot.stainColors;
 
-    // 恢复逻辑网格（96×96）— 确保撤销后覆盖率与视觉一致
+    // 恢复逻辑网格（与视觉网格同为 54×54）— 确保撤销后覆盖率与视觉一致
     this.coverage.restoreLogicState(snapshot.logicState);
 
     // 重绘污渍层
