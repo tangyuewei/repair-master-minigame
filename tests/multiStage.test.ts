@@ -6,10 +6,10 @@ import { toolConfigs } from '../assets/scripts/config/tools.ts';
 import { getLevelConfig } from '../assets/scripts/config/levels.ts';
 
 const mockToolConfigs: readonly ToolConfig[] = [
-  { id: 'tool.scraper', type: 'scraper', displayName: '刮刀', brushRadius: 0.028, erasePower: 1, vibrationMs: 12, soundAsset: '', unlockStars: 0, skinId: 'scraper' },
-  { id: 'tool.brush', type: 'brush', displayName: '刷子', brushRadius: 0.034, erasePower: 0.9, vibrationMs: 8, soundAsset: '', unlockStars: 5, skinId: 'brush' },
-  { id: 'tool.sponge', type: 'sponge', displayName: '海绵', brushRadius: 0.045, erasePower: 0.85, vibrationMs: 10, soundAsset: '', unlockStars: 12, skinId: 'sponge' },
-  { id: 'tool.roller', type: 'roller', displayName: '滚筒', brushRadius: 0.06, erasePower: 0.75, vibrationMs: 14, soundAsset: '', unlockStars: 20, skinId: 'roller' },
+  { id: 'tool.scraper', type: 'scraper', displayName: '刮刀', brushRadius: 0.028, erasePower: 1, vibrationMs: 12, soundAsset: '', unlockStars: 0, skinId: 'scraper', abilityLabel: '精准刮除', specialAbility: 'precision', description: '精准刮除' },
+  { id: 'tool.brush', type: 'brush', displayName: '刷子', brushRadius: 0.034, erasePower: 0.9, vibrationMs: 8, soundAsset: '', unlockStars: 5, skinId: 'brush', abilityLabel: '连击延长', specialAbility: 'comboMaster', description: '连击延长' },
+  { id: 'tool.sponge', type: 'sponge', displayName: '海绵', brushRadius: 0.045, erasePower: 0.85, vibrationMs: 10, soundAsset: '', unlockStars: 12, skinId: 'sponge', abilityLabel: '脉冲波', specialAbility: 'pulse', description: '脉冲波' },
+  { id: 'tool.roller', type: 'roller', displayName: '滚筒', brushRadius: 0.06, erasePower: 0.75, vibrationMs: 14, soundAsset: '', unlockStars: 20, skinId: 'roller', abilityLabel: '蒸汽碾压', specialAbility: 'steamroll', description: '蒸汽碾压' },
 ];
 
 const singleStageLevel: LevelConfig = {

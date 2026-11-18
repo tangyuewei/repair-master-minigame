@@ -1,7 +1,7 @@
 import { _decorator, Component, Node, UITransform, Graphics, Color, Label, Button, v3, tween } from 'cc';
 const { ccclass } = _decorator;
 
-import type { ToolCompanion } from '../../domain/companion.ts';
+import type { ToolCompanion } from '../domain/companion.ts';
 
 const UI_W = 120;
 const UI_H = 80;
@@ -11,7 +11,7 @@ const UI_2D = 1 << 25;
 export class CompanionUI extends Component {
   private toolId = '';
   private companion: ToolCompanion | null = null;
-  private cdTimerId = 0;
+  private cdTimerId: ReturnType<typeof setInterval> | undefined = undefined;
 
   private nameNode: Node | null = null;
   private levelNode: Node | null = null;
@@ -184,7 +184,7 @@ export class CompanionUI extends Component {
       this.skillCdLabel && (this.skillCdLabel.string = `${remain}s`);
       if (remain <= 0) {
         clearInterval(this.cdTimerId);
-        this.cdTimerId = 0;
+        this.cdTimerId = undefined;
         if (btnComp) btnComp.interactable = true;
         this.skillCdLabel && (this.skillCdLabel.string = '');
       }
@@ -210,7 +210,7 @@ export class CompanionUI extends Component {
   onDestroy(): void {
     if (this.cdTimerId) {
       clearInterval(this.cdTimerId);
-      this.cdTimerId = 0;
+      this.cdTimerId = undefined;
     }
     tween(this.node).stop();
     if (this.skillEffectNode) tween(this.skillEffectNode).stop();

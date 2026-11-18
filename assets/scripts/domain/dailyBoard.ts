@@ -90,7 +90,7 @@ export class DailyBoard {
 
   private generateVariant(template: CommissionTemplate, rng: () => number, index: number): CommissionVariant {
     const base = template.variantOverrides ?? {};
-    const variant: CommissionVariant = { ...base };
+    const variant: { -readonly [K in keyof CommissionVariant]?: CommissionVariant[K] } = { ...base };
 
     switch (template.type) {
       case 'timed':

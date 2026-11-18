@@ -25,3 +25,14 @@ settings/v2/packages/*.local.json
 .DS_Store
 Thumbs.db
 /.claude/
+
+# 调试截图（一律放 outputs/，根目录禁止）
+/*.png
+/test-screenshots/
+
+# 依赖与工具锁
+node_modules/
+skills-lock.json
+
+# AI 工具目录
+/.agents/

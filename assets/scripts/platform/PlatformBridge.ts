@@ -9,6 +9,9 @@ export interface PlatformBridge {
   readonly share: (payload: SharePayload) => void;
   readonly getStorageSync: (key: string) => string | null;
   readonly setStorageSync: (key: string, value: string) => void;
+  /** 前台/后台切换（可选）——存档 flush、音频恢复等生命周期处理 */
+  readonly onAppShow?: (callback: () => void) => void;
+  readonly onAppHide?: (callback: () => void) => void;
 }
 
 export class BrowserPlatformBridge implements PlatformBridge {
@@ -32,5 +35,17 @@ export class BrowserPlatformBridge implements PlatformBridge {
 
   setStorageSync(key: string, value: string): void {
     globalThis.localStorage?.setItem(key, value);
+  }
+
+  onAppShow(callback: () => void): void {
+    globalThis.document?.addEventListener?.('visibilitychange', () => {
+      if (!globalThis.document?.hidden) callback();
+    });
+  }
+
+  onAppHide(callback: () => void): void {
+    globalThis.document?.addEventListener?.('visibilitychange', () => {
+      if (globalThis.document?.hidden) callback();
+    });
   }
 }

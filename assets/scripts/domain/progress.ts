@@ -69,19 +69,16 @@ export function applyLevelResult(
   ]);
 
   // 扫描所有关卡，将新满足解锁条件的加入 unlockedLevelIds
+  // 用 ...progress 兜底，保证 companionProgress/seenBeatIds/collectionCards/dailyCommissions 等字段不丢失
   const tempProgress: ProgressData = {
+    ...progress,
     completedLevels,
     highestStarsByLevel,
     totalStars,
     unlockedToolSkins,
     unlockedAlbumEntries,
     unlockedScenes,
-    unlockedLevelIds: progress.unlockedLevelIds,
-    coins: progress.coins,
-    dailyChallenges: progress.dailyChallenges,
-    endlessHighScore: progress.endlessHighScore,
-    totalComboRecord: progress.totalComboRecord,
-    purchasedItems: progress.purchasedItems,
+    totalComboRecord: Math.max(progress.totalComboRecord, result.longestCombo),
   };
   const newlyUnlocked: string[] = [];
   if (allLevels) {
@@ -97,6 +94,7 @@ export function applyLevelResult(
   const unlockedLevelIds = unique([...progress.unlockedLevelIds, ...newlyUnlocked]);
 
   const nextProgress: ProgressData = {
+    ...progress,
     completedLevels,
     highestStarsByLevel,
     totalStars,
@@ -104,11 +102,7 @@ export function applyLevelResult(
     unlockedAlbumEntries,
     unlockedScenes,
     unlockedLevelIds,
-    coins: progress.coins,
-    dailyChallenges: progress.dailyChallenges,
-    endlessHighScore: progress.endlessHighScore,
     totalComboRecord: Math.max(progress.totalComboRecord, result.longestCombo),
-    purchasedItems: progress.purchasedItems,
   };
 
   return {

@@ -10,7 +10,7 @@ const UI_2D_LAYER = 1 << 25;
 export class ZoneOverlayRenderer {
   private zoneOverlayGfx: Graphics | null = null;
   private boardSize: number = 600;
-  private zones: ScratchZone[] | undefined;
+  private zones: readonly ScratchZone[] | undefined;
 
   /**
    * 更新方法（保留接口，但不再每帧重绘）
@@ -43,7 +43,7 @@ export class ZoneOverlayRenderer {
    * 渲染区域覆盖层
    * - 半透明填充 + 实线边框 + 标签
    */
-  render(zones: ScratchZone[] | undefined): void {
+  render(zones: readonly ScratchZone[] | undefined): void {
     if (!this.zoneOverlayGfx || !zones || zones.length === 0) return;
 
     this.zones = zones;

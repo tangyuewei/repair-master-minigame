@@ -7,11 +7,11 @@ import * as drawers from './decorationDrawers.ts';
  * 场景渲染器 — 根据 SceneConfig 绘制场景背景和干净表面
  */
 export class SceneRenderer {
-  private zones: ScratchZone[] | undefined;
+  private zones: readonly ScratchZone[] | undefined;
   /**
    * 设置区域信息（用于计算区域图案位置）
    */
-  setZones(zones: ScratchZone[] | undefined): void {
+  setZones(zones: readonly ScratchZone[] | undefined): void {
     this.zones = zones;
   }
 

@@ -1,3 +1,5 @@
+import { EventBus } from '../core/EventBus.ts';
+import type { GameEvents } from '../core/events.ts';
 import {
   _decorator,
   Component,
@@ -48,20 +50,6 @@ const THEME_DIRTY_COLORS: Record<string, Color> = {
   phone:     new Color(55, 60, 70, 255),     // 深灰指纹 — 与干净层(220,230,240)高对比
 };
 
-export interface ScratchBoardCallbacks {
-  onCoverageUpdate: (coverage: number) => void;
-  onToolUse: (toolType: RepairToolType, isCorrect: boolean) => void;
-  onMistake: () => void;
-  onZoneMistake: (zoneId: string) => void;
-  onCombo: (combo: number) => void;
-  /** 大面积刮除时的屏幕微震反馈（intensity: 像素振幅） */
-  onScreenShake?: (intensity: number, duration: number) => void;
-  /** 工具特殊能力激活时的视觉反馈 */
-  onAbilityActivate?: (abilityType: string, label: string, posX: number, posY: number) => void;
-  /** 脉冲充能进度更新（0~1） */
-  onPulseChargeUpdate?: (charge: number) => void;
-}
-
 export interface ScratchBoardContext {
   vibrate(durationMs: number): void;
   playEffect(name: string, volume?: number): void;
@@ -88,6 +76,16 @@ export class ScratchBoard extends Component {
   private level!: LevelConfig;
   private availableTools: ToolConfig[] = [];
   private currentTool!: ToolConfig;
+
+  /** 供外部（GameApp）只读访问当前工具 */
+  getCurrentTool(): ToolConfig | null {
+    return this.currentTool ?? null;
+  }
+
+  /** P2-2：机型分档调参（雷达刷新间隔） */
+  setRadarInterval(frames: number): void {
+    this.radarIntervalFrames = Math.max(1, frames);
+  }
   private currentCombo = 0;
   private lastScratchTimestamp = 0;
   private readonly BASE_COMBO_TIME_WINDOW_MS = 2000; // 基础连击时间窗口：2秒
@@ -97,7 +95,7 @@ export class ScratchBoard extends Component {
   private readonly PULSE_TRIGGER_INTERVAL = 5; // 每5次连击触发一次脉冲波（降低阈值增强存在感）
   private isTouching = false;
   private lastTouchPos: { x: number; y: number } | null = null;
-  private callbacks: ScratchBoardCallbacks | null = null;
+  private bus: EventBus<GameEvents> | null = null;
   private context: ScratchBoardContext | null = null;
   private themeSpriteFrame: SpriteFrame | null = null;
   private achievementTracker: AchievementTracker | null = null;
@@ -114,6 +112,8 @@ export class ScratchBoard extends Component {
   private strokeMistakeReported = false;
   /** 雷达脉冲降频计数器：每 3 帧更新一次，降低全量重绘频率 */
   private radarFrameCounter = 0;
+  /** 雷达刷新间隔（帧）—— 由 DeviceTier 决定，低端机更稀疏 */
+  private radarIntervalFrames = 3;
 
   // ---- 网格渲染方案 ----
   // visualGrid[cellY * VISUAL_GRID + cellX] = 1 表示该格有污渍，0 表示已刮除
@@ -174,7 +174,7 @@ export class ScratchBoard extends Component {
     tools: ToolConfig[],
     selectedTool: ToolConfig,
     boardSize: number,
-    callbacks: ScratchBoardCallbacks,
+    bus: EventBus<GameEvents> | null,
     context?: ScratchBoardContext,
     themeSpriteFrame?: SpriteFrame | null,
     achievementTracker?: AchievementTracker | null,
@@ -183,7 +183,7 @@ export class ScratchBoard extends Component {
     this.availableTools = tools;
     this.currentTool = selectedTool;
     this.boardSize = boardSize;
-    this.callbacks = callbacks;
+    this.bus = bus;
     this.context = context ?? null;
     this.currentCombo = 0;
     this.pulseAccumulatedCombo = 0;
@@ -278,7 +278,7 @@ export class ScratchBoard extends Component {
     // 污渍雷达：降频到每 3 帧一次（内部全量重绘 2916 格 + 1MB 纹理上传，无需每帧执行）
     // 传入累计 dt 保持脉冲动画速度一致
     this.radarFrameCounter++;
-    if (this.radarFrameCounter >= 3) {
+    if (this.radarFrameCounter >= this.radarIntervalFrames) {
       this.updateRadar(dt * this.radarFrameCounter);
       this.radarFrameCounter = 0;
     }
@@ -943,13 +943,13 @@ export class ScratchBoard extends Component {
           this.currentCombo = Math.ceil(this.currentCombo / 2);
           const px = (nx - 0.5) * this.boardSize;
           const py = (ny - 0.5) * this.boardSize;
-          this.callbacks?.onAbilityActivate?.('steamroll', `蒸汽续命! ${oldCombo}→${this.currentCombo}`, px, py);
+          this.bus?.emit('scratch:ability', { abilityType: 'steamroll', label: `蒸汽续命! ${oldCombo}→${this.currentCombo}`, x: px, y: py });
         } else {
           this.currentCombo = 0;
         }
         this.pulseAccumulatedCombo = 0;
-        this.callbacks?.onPulseChargeUpdate?.(0);
-        this.callbacks?.onCombo(this.currentCombo);
+        this.bus?.emit('scratch:pulse-charge', { charge: 0 });
+        this.bus?.emit('scratch:combo', { combo: this.currentCombo });
       }
     }
 
@@ -960,8 +960,8 @@ export class ScratchBoard extends Component {
       this.lastScratchTimestamp = 0; // 重置时间窗口
       if (!this.strokeMistakeReported) {
         this.strokeMistakeReported = true;
-        this.callbacks?.onMistake();
-        this.callbacks?.onToolUse(this.currentTool.type, false);
+        this.bus?.emit('scratch:mistake', {});
+        this.bus?.emit('scratch:tool', { toolType: this.currentTool.type, isCorrect: false });
         this.achievementTracker?.onMistake();
         this.context?.vibrate(50);
       }
@@ -982,9 +982,9 @@ export class ScratchBoard extends Component {
       // 一次划过会拆成多个插值点，失误计数/惩罚整笔划只报一次
       if (!this.strokeMistakeReported) {
         this.strokeMistakeReported = true;
-        this.callbacks?.onMistake();
+        this.bus?.emit('scratch:mistake', {});
         if (result.hitForbiddenZones.length > 0) {
-          this.callbacks?.onZoneMistake(result.hitForbiddenZones[0]);
+          this.bus?.emit('scratch:zone-mistake', { zoneId: result.hitForbiddenZones[0] });
         }
         this.context?.vibrate(80);
         this.context?.playEffect('sfx-mistake', 0.5);
@@ -999,7 +999,7 @@ export class ScratchBoard extends Component {
       this.currentCombo = 0;
       this.pulseAccumulatedCombo = 0;
       this.lastScratchTimestamp = now; // 记录时间但重置连击
-      this.callbacks?.onCombo(0);
+      this.bus?.emit('scratch:combo', { combo: 0 });
       if (!this.strokeMistakeReported) {
         this.strokeMistakeReported = true;
         this.achievementTracker?.onMistake();
@@ -1013,8 +1013,8 @@ export class ScratchBoard extends Component {
         this.saveUndoSnapshot(affectedCells);
         this.eraseCells(affectedCells);
       }
-      this.callbacks?.onCoverageUpdate(this.coverage.coverageRatio);
-      this.callbacks?.onToolUse(this.currentTool.type, true);
+      this.bus?.emit('scratch:coverage', { coverage: this.coverage.coverageRatio });
+      this.bus?.emit('scratch:tool', { toolType: this.currentTool.type, isCorrect: true });
       return;
     }
 
@@ -1036,31 +1036,30 @@ export class ScratchBoard extends Component {
         // 精密刮刀特殊能力：每次刮擦连击+2（奖励精准操作）
         const comboGain = this.currentTool.specialAbility === 'precision' ? 2 : 1;
         this.currentCombo += comboGain;
-        this.callbacks?.onCombo(this.currentCombo);
+        this.bus?.emit('scratch:combo', { combo: this.currentCombo });
         this.achievementTracker?.onCombo(this.currentCombo);
 
         // 脉冲海绵特殊能力：每 PULSE_TRIGGER_INTERVAL 次连击触发脉冲波
         if (this.currentTool.specialAbility === 'pulse') {
           this.pulseAccumulatedCombo++;
           // 通知脉冲充能进度
-          this.callbacks?.onPulseChargeUpdate?.(this.pulseAccumulatedCombo / this.PULSE_TRIGGER_INTERVAL);
+          this.bus?.emit('scratch:pulse-charge', { charge: this.pulseAccumulatedCombo / this.PULSE_TRIGGER_INTERVAL });
           if (this.pulseAccumulatedCombo >= this.PULSE_TRIGGER_INTERVAL) {
             this.pulseAccumulatedCombo = 0;
-            this.callbacks?.onPulseChargeUpdate?.(0);
+            this.bus?.emit('scratch:pulse-charge', { charge: 0 });
             this.triggerPulseWave(nx, ny);
             // 能力激活视觉反馈
             const px = (nx - 0.5) * this.boardSize;
             const py = (ny - 0.5) * this.boardSize;
-            this.callbacks?.onAbilityActivate?.('pulse', '脉冲波!', px, py);
+            this.bus?.emit('scratch:ability', { abilityType: 'pulse', label: '脉冲波!', x: px, y: py });
           }
         }
 
         // 精密刮刀特殊能力：连击+2（不显示特效，避免干扰）
       }
       // 小面积刮擦不重置连击，也不增加 — 保持当前连击状态
-      this.callbacks?.onToolUse(this.currentTool.type, true);
+      this.bus?.emit('scratch:tool', { toolType: this.currentTool.type, isCorrect: true });
 
-      const now = Date.now();
       if (now - this.lastVibrateTime >= this.FEEDBACK_INTERVAL_MS) {
         this.context?.vibrate(this.currentTool.vibrationMs);
         this.lastVibrateTime = now;
@@ -1095,15 +1094,15 @@ export class ScratchBoard extends Component {
       }
 
       // 大面积刮除时的屏幕微震反馈（≥6 格触发）
-      if (erasedCount >= 6 && this.callbacks?.onScreenShake) {
+      if (erasedCount >= 6) {
         const intensity = Math.min(1.5, 0.4 + erasedCount * 0.1);
-        this.callbacks.onScreenShake(intensity, 0.08);
+        this.bus?.emit('scratch:screen-shake', { intensity, duration: 0.08 });
       }
     }
     // 注意：刮到已清理区域（changedCells === 0）不重置连击
     // 这是正常操作，不是错误 — 只有 mistakes 才会重置连击
 
-    this.callbacks?.onCoverageUpdate(this.coverage.coverageRatio);
+    this.bus?.emit('scratch:coverage', { coverage: this.coverage.coverageRatio });
 
     // 更新亮度（覆盖率阈值：30%/70%）
     this.checkBrightnessUpdate(this.coverage.coverageRatio);
@@ -1122,10 +1121,10 @@ export class ScratchBoard extends Component {
       // 擦除脉冲范围内的格子
       this.eraseCells(pulseCells);
       // 更新覆盖率
-      this.callbacks?.onCoverageUpdate(this.coverage.coverageRatio);
+      this.bus?.emit('scratch:coverage', { coverage: this.coverage.coverageRatio });
       // 脉冲视觉反馈：更强的屏幕震动
-      if (this.callbacks?.onScreenShake) {
-        this.callbacks.onScreenShake(3, 0.12);
+      {
+        this.bus?.emit('scratch:screen-shake', { intensity: 3, duration: 0.12 });
       }
       // 震动反馈
       this.context?.vibrate(30);
@@ -1235,7 +1234,7 @@ export class ScratchBoard extends Component {
   switchTool(tool: ToolConfig): void {
     this.currentTool = tool;
     this.pulseAccumulatedCombo = 0;
-    this.callbacks?.onPulseChargeUpdate?.(0);
+    this.bus?.emit('scratch:pulse-charge', { charge: 0 });
     this.updateToolCursor();
     // 成就：记录工具切换
     this.achievementTracker?.onToolSwitch();
@@ -1249,7 +1248,7 @@ export class ScratchBoard extends Component {
     this.currentCombo = 0;
     this.pulseAccumulatedCombo = 0;
     this.lastScratchTimestamp = 0;
-    this.callbacks?.onCombo(0);
+    this.bus?.emit('scratch:combo', { combo: 0 });
     this.context?.vibrate(tool.vibrationMs * 4); // 切换震动是正常使用的4倍
     this.context?.playEffect(tool.soundAsset, 0.5);
   }
@@ -1342,7 +1341,7 @@ export class ScratchBoard extends Component {
     this.renderDirtToCanvas();
 
     // 同步回调通知（让GameApp更新撤销按钮UI）
-    this.callbacks?.onCoverageUpdate(snapshot.coverage);
+    this.bus?.emit('scratch:coverage', { coverage: snapshot.coverage });
 
     // 撤销时重新检查亮度
     this.checkBrightnessUpdate(snapshot.coverage);

@@ -183,6 +183,8 @@ export interface DailyCommissionSave {
 }
 
 export interface ProgressData {
+  /** 存档结构版本（ProgressStore 迁移用） */
+  readonly version?: number;
   readonly completedLevels: Record<string, LevelResult>;
   readonly unlockedToolSkins: readonly string[];
   readonly unlockedAlbumEntries: readonly string[];
@@ -243,7 +245,9 @@ export type AnalyticsEventName =
   // 收藏卡片
   | 'card_unlocked'
   // 撤销
-  | 'undo_used';
+  | 'undo_used'
+  // 启动降级（阶段失败不白屏，记录后继续）
+  | 'boot_error';
 
 export interface AnalyticsEvent {
   readonly name: AnalyticsEventName;

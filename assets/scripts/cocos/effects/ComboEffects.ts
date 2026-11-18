@@ -37,8 +37,8 @@ export class ComboEffects {
   private currentCombo = 0;
   private theme: RepairTheme | null = null;
 
-  constructor() {
-    this.particleSystem = new ParticleSystem({ maxParticles: 80 });
+  constructor(maxParticles: number = 80) {
+    this.particleSystem = new ParticleSystem({ maxParticles });
   }
 
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */

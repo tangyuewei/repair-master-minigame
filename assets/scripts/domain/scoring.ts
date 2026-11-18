@@ -42,13 +42,26 @@ const NORMAL_THREE_STAR = {
   mistakeBonus: 2,        // 额外 +2 容错
 } as const;
 
-function getStarParams(level: LevelConfig): typeof EASY_MULT {
+interface FiveStarParams {
+  readonly timeRatio: number;
+  readonly mistakeMult: number;
+  readonly minCombo: number;
+  readonly maxMistakeRatio: number;
+}
+
+function getStarParams(level: LevelConfig): FiveStarParams {
   const chapter = level.chapter ?? 1;
   return chapter <= FIVE_STAR_EASY_CHAPTER_MAX ? EASY_MULT : NORMAL_MULT;
 }
 
+/**
+ * 完成容差：与 ScratchBoard/GameApp 的触发阈值保持一致
+ * （覆盖率浮点误差 + 视觉/逻辑网格差异，差 0.5% 以内视为完成）。
+ */
+const COVERAGE_EPSILON = 0.005;
+
 export function scoreLevel(input: ScoreInput): LevelResult {
-  const completed = input.coverage >= input.level.targetCoverage;
+  const completed = input.coverage >= input.level.targetCoverage - COVERAGE_EPSILON;
   if (!completed) {
     return {
       levelId: input.level.id,
@@ -83,11 +96,10 @@ export function scoreLevel(input: ScoreInput): LevelResult {
   // 11+ 关：时间 ≤90%，错误 ≤ maxAllowed × 2 + 2
   const chapter = input.level.chapter ?? 1;
   const isFirst10Levels = chapter <= 2;
-  const threeStarParams = isFirst10Levels ? EASY_THREE_STAR : NORMAL_THREE_STAR;
-  const threeStarTimeThreshold = timeLimit * threeStarParams.timeRatio;
+  const threeStarTimeThreshold = timeLimit * (isFirst10Levels ? EASY_THREE_STAR.timeRatio : NORMAL_THREE_STAR.timeRatio);
   const threeStarMistakeThreshold = isFirst10Levels
-    ? maxAllowed * threeStarParams.mistakeMultiplier
-    : maxAllowed * threeStarParams.mistakeMultiplier + threeStarParams.mistakeBonus;
+    ? maxAllowed * EASY_THREE_STAR.mistakeMultiplier
+    : maxAllowed * NORMAL_THREE_STAR.mistakeMultiplier + NORMAL_THREE_STAR.mistakeBonus;
 
   const timeOkFor3 = input.elapsedSeconds <= threeStarTimeThreshold;
   const mistakesOkFor3 = input.mistakes <= threeStarMistakeThreshold;
@@ -147,6 +159,45 @@ function roundRatio(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-// ── V2 兼容层：新评分系统导出 ──────────────────────────────────
-export { scoreLevelV2 } from './scoringV2.ts';
-export type { ScoreBreakdown, ScoreResultV2, ScoreInputV2 } from './scoringV2.ts';
+// ── 四维评分诊断（原 scoringV2，P1-3 并入）──────────────────────
+// 星级只有一套规则（上方 scoreLevel）；breakdown 仅用于结算页展示/埋点分析。
+
+export interface ScoreBreakdown {
+  readonly completion: number;      // 0-100
+  readonly timeEfficiency: number;  // 0-100
+  readonly mistakeControl: number;  // 0-100
+  readonly comboMastery: number;    // 0-100
+  readonly perfectionBonus: number; // 0 or 20
+  readonly totalScore: number;      // 综合分（排行榜/分析用）
+}
+
+/**
+ * 计算四维评分诊断（不产生第二套星级规则）。
+ */
+export function explainScore(input: ScoreInput): ScoreBreakdown {
+  const { level, coverage, elapsedSeconds, mistakes, longestCombo } = input;
+  const timeLimit = level.timeLimitSeconds;
+  const maxMistakes = level.maxMistakesForFiveStars;
+  const theoreticalMaxCombo = Math.max(10, level.difficultyRating * 2);
+
+  // 1. 完成度 (0-100)：覆盖率 / 目标覆盖率，上限 100
+  const completion = Math.min(100, (coverage / level.targetCoverage) * 100);
+
+  // 2. 时间效率 (0-100)：剩余时间占比
+  const remainingRatio = Math.max(0, (timeLimit - elapsedSeconds) / timeLimit);
+  const timeEfficiency = clamp(Math.round(remainingRatio * 100), 0, 100);
+
+  // 3. 失误控制 (0-100)：0 失误=100，每增加一个失误扣分
+  const mistakeAllowance = Math.max(1, maxMistakes * 2);
+  const mistakeControl = mistakes === 0 ? 100 : clamp(Math.round(100 * (1 - mistakes / mistakeAllowance)), 0, 100);
+
+  // 4. 连击掌握 (0-100)：最长连击 / 理论最大连击
+  const comboMastery = clamp(Math.round((longestCombo / theoreticalMaxCombo) * 100), 0, 100);
+
+  // 5. 完美奖励 (0 或 20)：零失误 + 连击 ≥ 10
+  const perfectionBonus = (mistakes === 0 && longestCombo >= 10) ? 20 : 0;
+
+  const totalScore = completion * 0.2 + timeEfficiency * 0.25 + mistakeControl * 0.25 + comboMastery * 0.2 + perfectionBonus;
+
+  return { completion, timeEfficiency, mistakeControl, comboMastery, perfectionBonus, totalScore };
+}

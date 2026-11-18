@@ -64,8 +64,8 @@ export class CelebrationEffects {
   private fallingStarsEmitted = false;
   private theme: RepairTheme | null = null;
 
-  constructor() {
-    this.particleSystem = new ParticleSystem({ maxParticles: 60 });
+  constructor(maxParticles: number = 60) {
+    this.particleSystem = new ParticleSystem({ maxParticles });
   }
 
   /** 注入渲染目标（Cocos Graphics 组件或 mock） */

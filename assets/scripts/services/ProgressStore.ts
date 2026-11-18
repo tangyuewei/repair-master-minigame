@@ -29,16 +29,35 @@ export function migrateProgress(raw: any): ProgressData {
   return { ...emptyProgress, ...data } as ProgressData;
 }
 
+export interface ProgressStoreOptions {
+  /** 防抖落盘延迟（ms）。0 = 同步写（默认，测试友好）；生产建议 1000-2000 */
+  readonly debounceMs?: number;
+  /** 可注入定时器（测试用；默认 setTimeout/clearTimeout） */
+  readonly setTimer?: (fn: () => void, ms: number) => unknown;
+  readonly clearTimer?: (handle: unknown) => void;
+}
+
 export class ProgressStore {
   private readonly storage: KeyValueStorage;
   private readonly key: string;
+  private readonly debounceMs: number;
+  private readonly setTimer: (fn: () => void, ms: number) => unknown;
+  private readonly clearTimer: (handle: unknown) => void;
+  private pending: ProgressData | null = null;
+  private timerHandle: unknown = null;
 
-  constructor(storage: KeyValueStorage, key = 'repair-master.progress.v1') {
+  constructor(storage: KeyValueStorage, key = 'repair-master.progress.v1', options: ProgressStoreOptions = {}) {
     this.storage = storage;
     this.key = key;
+    this.debounceMs = options.debounceMs ?? 0;
+    this.setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+    this.clearTimer = options.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
   }
 
   load(): ProgressData {
+    // 防抖期间读取：优先返回未落盘的最新状态（读己之写）
+    if (this.pending) return { ...this.pending };
+
     const raw = this.storage.getItem(this.key);
     if (!raw) return { ...emptyProgress };
 
@@ -52,7 +71,38 @@ export class ProgressStore {
   }
 
   save(progress: ProgressData): void {
-    this.storage.setItem(this.key, JSON.stringify(progress));
+    this.pending = progress;
+    if (this.debounceMs <= 0) {
+      this.writePending();
+      return;
+    }
+    if (this.timerHandle !== null) {
+      this.clearTimer(this.timerHandle);
+    }
+    this.timerHandle = this.setTimer(() => {
+      this.timerHandle = null;
+      this.writePending();
+    }, this.debounceMs);
+  }
+
+  /** 立即落盘（切后台/退出前必须调用，防丢档）。 */
+  flush(): void {
+    if (this.timerHandle !== null) {
+      this.clearTimer(this.timerHandle);
+      this.timerHandle = null;
+    }
+    this.writePending();
+  }
+
+  /** 是否有未落盘的进度。 */
+  hasPending(): boolean {
+    return this.pending !== null;
+  }
+
+  private writePending(): void {
+    if (!this.pending) return;
+    this.storage.setItem(this.key, JSON.stringify(this.pending));
+    this.pending = null;
   }
 }
 

@@ -1,7 +1,7 @@
 import { _decorator, Component, Node, Label, Button, ScrollView, Prefab, instantiate, v3 } from 'cc';
 const { ccclass, property } = _decorator;
 
-import type { DailyBoard, DailyCommission, CommissionType, CommissionTemplate } from '../../domain/dailyBoard.ts';
+import type { DailyBoard, DailyCommission, CommissionType, CommissionTemplate } from '../domain/dailyBoard.ts';
 
 @ccclass('DailyBoardUI')
 export class DailyBoardUI extends Component {
@@ -30,10 +30,10 @@ export class DailyBoardUI extends Component {
     content.destroyAllChildren();
 
     if (this.commissions.length === 0) {
-      this.emptyNode?.setActive(true);
+      if (this.emptyNode) this.emptyNode.active = true;
       return;
     }
-    this.emptyNode?.setActive(false);
+    if (this.emptyNode) this.emptyNode.active = false;
 
     for (const commission of this.commissions) {
       const item = instantiate(this.commissionItemPrefab);
@@ -54,14 +54,14 @@ export class DailyBoardUI extends Component {
     if (commission.completed && !commission.claimed) {
       acceptBtn && (acceptBtn.node.active = true);
       acceptBtn?.node.once('click', () => this.onClaim(commission));
-      claimedMark?.setActive(false);
+      if (claimedMark) claimedMark.active = false;
     } else if (commission.claimed) {
       acceptBtn && (acceptBtn.node.active = false);
-      claimedMark?.setActive(true);
+      if (claimedMark) claimedMark.active = true;
     } else {
       acceptBtn && (acceptBtn.node.active = true);
       acceptBtn?.node.once('click', () => this.onAccept(commission));
-      claimedMark?.setActive(false);
+      if (claimedMark) claimedMark.active = false;
     }
   }
 
@@ -71,6 +71,7 @@ export class DailyBoardUI extends Component {
       case 'timed': return '限时挑战';
       case 'restricted': return '特殊要求';
       case 'tool_specific': return '伙伴指定';
+      default: return '日常清理';
     }
   }
 

@@ -26,9 +26,12 @@ export interface CompanionProgress {
   readonly lastFavorabilityDate: string; // YYYY-MM-DD
 }
 
+/** 内部可变副本：对外 API 仍暴露 readonly CompanionProgress */
+type MutableProgress = { -readonly [K in keyof CompanionProgress]: CompanionProgress[K] };
+
 export class ToolCompanion {
   private config: CompanionConfig;
-  private progress: CompanionProgress;
+  private progress: MutableProgress;
 
   constructor(config: CompanionConfig, initialProgress?: Partial<CompanionProgress>) {
     this.config = config;

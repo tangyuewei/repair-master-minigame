@@ -5,6 +5,8 @@ interface WeChatMiniGameApi {
   readonly shareAppMessage?: (payload: { readonly title: string; readonly imageUrl: string; readonly query: string }) => void;
   readonly getStorageSync?: (key: string) => string;
   readonly setStorageSync?: (key: string, value: string) => void;
+  readonly onShow?: (callback: () => void) => void;
+  readonly onHide?: (callback: () => void) => void;
 }
 
 function getWx(): WeChatMiniGameApi | undefined {
@@ -27,5 +29,13 @@ export class WeChatBridge implements PlatformBridge {
 
   setStorageSync(key: string, value: string): void {
     getWx()?.setStorageSync?.(key, value);
+  }
+
+  onAppShow(callback: () => void): void {
+    getWx()?.onShow?.(callback);
+  }
+
+  onAppHide(callback: () => void): void {
+    getWx()?.onHide?.(callback);
   }
 }

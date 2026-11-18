@@ -8,6 +8,7 @@ import { defaultMonetizationConfig } from '../config/monetization.ts';
 import { emptyProgress } from '../domain/progress.ts';
 import type { ProgressData } from '../domain/types.ts';
 import { AudioManager } from './AudioManager.ts';
+import { RemoteConfig, DEFAULT_REMOTE_CONFIG, type GameRemoteConfig } from '../core/RemoteConfig.ts';
 
 const SETTINGS_KEY = 'repair-master.settings.v1';
 
@@ -38,6 +39,8 @@ export class GameContext {
   readonly progressStore: ProgressStore;
   private settings: GameSettings;
   audioManager: AudioManager | null = null;
+  /** P3-1：远程数值配置（本地默认兜底，refresh() 热更） */
+  readonly remoteConfig: RemoteConfig<GameRemoteConfig> = new RemoteConfig<GameRemoteConfig>({ ...DEFAULT_REMOTE_CONFIG });
 
   constructor() {
     this.platform = detectPlatform() === 'wechat' ? new WeChatBridge() : new BrowserPlatformBridge();
@@ -46,8 +49,21 @@ export class GameContext {
     this.progressStore = new ProgressStore({
       getItem: (k) => this.platform.getStorageSync(k),
       setItem: (k, v) => this.platform.setStorageSync(k, v),
+    }, 'repair-master.progress.v1', {
+      // P2-1：防抖落盘（游戏中频繁存档不再逐次同步写）；切后台强制 flush
+      debounceMs: 1500,
     });
     this.settings = this.loadSettings();
+    // 切后台/退出前强制落盘 + 埋点上报，防丢档/丢事件
+    this.platform.onAppHide?.(() => {
+      this.progressStore.flush();
+      void this.analytics.flush();
+    });
+  }
+
+  /** 立即落盘进度（结算后、关键节点调用；切后台由平台钩子自动触发） */
+  flushProgress(): void {
+    this.progressStore.flush();
   }
 
   vibrate(durationMs: number): void {
