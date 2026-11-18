@@ -6,6 +6,10 @@
 参考案例：《抓大鹅》《清理达人》《打个螺丝》。
 所有视觉通过 Cocos Graphics API 程序化绘制，禁止外部图片。
 
+> **视觉方向（v2 · 温润墨绿）**：从「暖纸卡通」升级为「精致治愈」。保留治愈基因，
+> 采用冷调近白底 + 墨绿主色 + 琥珀强调 + 清晰字阶。「运行时真源」为
+> `assets/scripts/cocos/design/DesignTokens.ts`，本文件的色值表供对照，改动请同步两处。
+
 ## 设计分辨率
 
 720 × 1280（竖屏），BOARD_SIZE = 600。
@@ -16,20 +20,24 @@
 
 | Token | 值 | 用途 |
 |-------|-----|------|
-| `brand-primary` | `rgb(16, 185, 129)` | 主按钮、标题栏、CTA |
-| `brand-primary-dark` | `rgb(5, 140, 95)` | 标题栏装饰条、阴影 |
-| `brand-primary-light` | `rgb(134, 239, 172)` | 高亮、呼吸动画 |
-| `brand-accent` | `rgb(245, 158, 11)` | 星星、金币、成就金色 |
-| `brand-accent-dark` | `rgb(195, 135, 10)` | 星数文字（白底可读） |
+| `brand-primary` | `rgb(31, 122, 92)` | 主按钮、标题栏、CTA（墨绿 #1F7A5C） |
+| `brand-primary-dark` | `rgb(18, 86, 63)` | 标题栏装饰条、阴影（#12563F） |
+| `brand-primary-light` | `rgb(127, 201, 166)` | 高亮、呼吸动画（#7FC9A6） |
+| `brand-accent` | `rgb(232, 161, 58)` | 星星、金币、成就金色（琥珀 #E8A13A） |
+| `brand-accent-dark` | `rgb(184, 122, 30)` | 星数文字（白底可读, #B8761E） |
+| `brand-coral` | `rgb(228, 120, 95)` | 热度、连击（珊瑚 #E4785F） |
 
 ### 背景色
 
 | Token | 值 | 用途 |
 |-------|-----|------|
-| `bg-page` | `rgb(222, 215, 202)` | 首页/设置页背景 |
-| `bg-card-overlay` | `rgba(0, 0, 0, 0.20)` | 卡片底部文字遮罩 |
-| `bg-card-overlay-light` | `rgba(0, 0, 0, 0.10)` | 卡片中部过渡遮罩 |
-| `bg-overlay` | `rgba(0, 0, 0, 0.63)` | 弹窗遮罩层 |
+| `bg-page` | `rgb(246, 248, 244)` | 首页/设置页背景（冷调近白 #F6F8F4） |
+| `bg-page-dark` | `rgb(233, 238, 232)` | 页面渐变深端（#E9EEE8） |
+| `surface-card` | `rgb(255, 255, 255)` | 卡片表面 |
+| `surface-sunken` | `rgb(238, 242, 236)` | 凹陷/禁用态底 |
+| `bg-card-overlay` | `rgba(32, 48, 42, 0.20)` | 卡片底部文字遮罩 |
+| `bg-card-overlay-light` | `rgba(32, 48, 42, 0.10)` | 卡片中部过渡遮罩 |
+| `bg-overlay` | `rgba(18, 34, 28, 0.59)` | 弹窗遮罩层（带绿灰冷调） |
 
 ### 语义色
 

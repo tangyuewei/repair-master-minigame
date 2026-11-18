@@ -11,6 +11,7 @@ import {
   AchievementId,
   type AchievementDef,
 } from '../config/achievements.ts';
+import { drawIcon } from './design/IconDrawer.ts';
 
 const UI_2D_LAYER = 1 << 25;
 
@@ -116,15 +117,26 @@ export class AchievementPanel {
     hdrGfx.rect(-boardSize / 2, -55, boardSize, 2);
     hdrGfx.fill();
 
-    // 标题
+    // 标题 + 矢量奖杯图标
+    const titleIconNode = new Node('TitleIcon');
+    titleIconNode.layer = UI_2D_LAYER;
+    titleIconNode.setParent(this.panelNode);
+    titleIconNode.addComponent(UITransform).setContentSize(40, 40);
+    titleIconNode.setPosition(-82, boardSize / 2 - 45, 0);
+    const titleIconGfx = titleIconNode.addComponent(Graphics);
+    titleIconGfx.fillColor = new Color(232, 161, 58); // brand.accent
+    titleIconGfx.strokeColor = new Color(232, 161, 58);
+    titleIconGfx.lineWidth = 2.4;
+    drawIcon(titleIconGfx, 'trophy', 0, 0, 36);
+
     const titleNode = new Node('Title');
     titleNode.layer = UI_2D_LAYER;
     titleNode.setParent(this.panelNode);
     const titleUt = titleNode.addComponent(UITransform);
     titleUt.setContentSize(500, 70);
-    titleNode.setPosition(0, boardSize / 2 - 45, 0);
+    titleNode.setPosition(24, boardSize / 2 - 45, 0);
     const titleLabel = titleNode.addComponent(Label);
-    titleLabel.string = '🏆 成就';
+    titleLabel.string = '成就';
     titleLabel.fontSize = 40;
     titleLabel.color = new Color(255, 255, 255);
     titleLabel.horizontalAlign = 1; // CENTER
@@ -358,12 +370,22 @@ export class AchievementPanel {
       const iconUt = iconNode.addComponent(UITransform);
       iconUt.setContentSize(52, 52);
       iconNode.setPosition(-halfW + 40, 0, 0);
-      const iconLbl = iconNode.addComponent(Label);
-      iconLbl.string = progress.unlocked ? def.icon : '🔒';
-      iconLbl.fontSize = 28;
-      iconLbl.color = progress.unlocked ? new Color(80, 65, 20) : new Color(140, 135, 125);
-      iconLbl.horizontalAlign = 1;
-      iconLbl.verticalAlign = 1;
+      if (progress.unlocked) {
+        // 已解锁：显示配置图标（内容层图标，后续统一替换）
+        const iconLbl = iconNode.addComponent(Label);
+        iconLbl.string = def.icon;
+        iconLbl.fontSize = 28;
+        iconLbl.color = new Color(80, 65, 20);
+        iconLbl.horizontalAlign = 1;
+        iconLbl.verticalAlign = 1;
+      } else {
+        // 未解锁：矢量锁图标
+        const lockGfx = iconNode.addComponent(Graphics);
+        lockGfx.fillColor = new Color(140, 135, 125);
+        lockGfx.strokeColor = new Color(140, 135, 125);
+        lockGfx.lineWidth = 2.4;
+        drawIcon(lockGfx, 'lock', 0, 0, 26);
+      }
 
       // 标题
       const titleNode = new Node('Title');

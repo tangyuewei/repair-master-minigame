@@ -67,10 +67,10 @@ export class DailyBoardUI extends Component {
 
   private getTypeLabel(type: CommissionType): string {
     switch (type) {
-      case 'normal': return '📋 日常清理';
-      case 'timed': return '⏱ 限时挑战';
-      case 'restricted': return '🚫 特殊要求';
-      case 'tool_specific': return '🛠 伙伴指定';
+      case 'normal': return '日常清理';
+      case 'timed': return '限时挑战';
+      case 'restricted': return '特殊要求';
+      case 'tool_specific': return '伙伴指定';
     }
   }
 
