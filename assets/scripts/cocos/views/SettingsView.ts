@@ -34,6 +34,7 @@ export class SettingsView {
   showSettings(): void {
     this.app.state = GameState.Settings;
     this.app.hideAllViews();
+    this.app.ui.clearPopups(); // 视图切换默认清空弹窗栈，防止弹窗穿透到新视图
     // 先销毁后激活：settingsView 处于非激活状态时清理旧子节点
     safeDestroyAllChildren(this.app.settingsView);
     this.app.ui.show('settings', 0.3);

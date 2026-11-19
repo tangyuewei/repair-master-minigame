@@ -110,7 +110,11 @@ export class PauseView {
       const pauseDuration = Date.now() - this.app.pauseStartTime;
       this.app.startTime += pauseDuration; // 调整开始时间，补偿暂停时长
     }
+    // 浮层退出：先停 tween 并复位 transform，再隐藏；同步 UIManager.currentName 回 play
+    tween(this.app.pauseView).stop();
+    this.app.pauseView.setScale(1, 1, 1);
     this.app.pauseView.active = false;
+    this.app.ui.setCurrent('play');
     this.app.state = GameState.Playing;
   }
 }

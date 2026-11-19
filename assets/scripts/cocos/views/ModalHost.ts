@@ -209,10 +209,11 @@ export class ModalHost {
 
   /** 通用弹窗背景容器（统一暖色调） */
   createPopupOverlay(parent: Node, title: string, width: number, height: number): Node {
-    // P0-4：弹窗栈管理（防重复开、统一销毁）
+    // 单一入口：所有弹窗统一挂 GameRoot 下的 PopupLayer，先挂载再压栈（顺序不可颠倒）。
+    // parent 形参保留以兼容既有调用签名，实际父节点固定为 popupLayer。
     const popup = new Node('Popup');
+    popup.setParent(this.app.popupLayer);
     this.app.ui.pushPopup(popup);
-    popup.setParent(parent);
     popup.layer = UI_2D_LAYER;
     const popupUT = popup.addComponent(UITransform);
     popupUT.setContentSize(width, height);
@@ -235,8 +236,9 @@ export class ModalHost {
     return popup;
   }
 
-  /** 关闭菜单弹框并清理引用 */
+  /** 关闭菜单弹框：先递归 off 触摸监听，再走弹窗栈出栈销毁 */
   dismissMenuPopup(popup: Node): void {
+    if (popup && popup.isValid) clearTouchListenersRecursive(popup);
     this.app.ui.popPopup(popup);
   }
 
@@ -244,19 +246,13 @@ export class ModalHost {
    * 显示解锁信息弹窗 — 点击未解锁卡片时弹出
    */
   showLockInfoPopup(level: LevelConfig): void {
-    if (this.app.lockInfoPopup) {
-      const old = this.app.lockInfoPopup;
-      this.app.lockInfoPopup = null;
-      clearTouchListenersRecursive(old);
-      this.app.scheduleOnce(() => old.destroy());
-    }
-
     const popup = new Node('LockInfoPopup');
-    popup.setParent(this.app.menuView);
+    popup.setParent(this.app.popupLayer);
     popup.layer = UI_2D_LAYER;
     const popupUT = popup.addComponent(UITransform);
     popupUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
     popup.setPosition(0, 0, 0);
+    this.app.ui.pushPopup(popup);
 
     const overlay = popup.addComponent(Graphics);
     overlay.fillColor = new Color(0, 0, 0, 160);
@@ -301,8 +297,7 @@ export class ModalHost {
     // 关闭按钮
     const closeBtn = createButton(popup, 'CloseBtn', '知道了', 160, 44, () => {
       clearTouchListenersRecursive(popup);
-      this.app.lockInfoPopup = null;
-      this.app.scheduleOnce(() => popup.destroy());
+      this.app.ui.popPopup(popup);
     });
     closeBtn.setPosition(0, -panelH / 2 + 35, 0);
     const closeGfx = closeBtn.getComponent(Graphics);
@@ -311,8 +306,6 @@ export class ModalHost {
       closeGfx.roundRect(-80, -22, 160, 44, 22);
       closeGfx.fill();
     }
-
-    this.app.lockInfoPopup = popup;
   }
 
   showDailySignIn(): void {
@@ -325,7 +318,8 @@ export class ModalHost {
     const popupUT = popup.addComponent(UITransform);
     popupUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
     popup.setPosition(0, 0, 0);
-    popup.setParent(this.app.menuView);
+    popup.setParent(this.app.popupLayer);
+    this.app.ui.pushPopup(popup);
 
     // 半透明遮罩（暖色调）
     const overlay = popup.addComponent(Graphics);
@@ -443,9 +437,9 @@ export class ModalHost {
         data.streak = Math.min(data.streak + 1, 7);
         data.totalRewards.push(DAILY_REWARDS[data.streak - 1]);
         this.saveDailyData(data);
-        // 替换显示
+        // 先出栈销毁旧弹窗，再重建，避免同帧双遮罩闪烁
         clearTouchListenersRecursive(popup);
-        this.app.scheduleOnce(() => popup.destroy());
+        this.app.ui.popPopup(popup);
         this.showDailySignIn();
       });
     }
@@ -469,7 +463,7 @@ export class ModalHost {
 
     closeBtn.on(Node.EventType.TOUCH_END, () => {
       clearTouchListenersRecursive(popup);
-      this.app.scheduleOnce(() => popup.destroy());
+      this.app.ui.popPopup(popup);
     });
 
     // 遮罩点击关闭
@@ -477,7 +471,7 @@ export class ModalHost {
       const uiPos = e.getUILocation();
       if (uiPos.x < -panelW / 2 || uiPos.x > panelW / 2 || uiPos.y < -panelH / 2 || uiPos.y > panelH / 2) {
         clearTouchListenersRecursive(popup);
-        this.app.scheduleOnce(() => popup.destroy());
+        this.app.ui.popPopup(popup);
       }
     });
   }

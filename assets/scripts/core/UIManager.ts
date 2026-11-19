@@ -4,17 +4,23 @@ import { Node, tween, Vec3 } from 'cc';
  * UIManager — 视图与弹窗的统一管理器（P0-4）。
  *
  * 职责：
- * 1. 视图注册：命名视图节点，统一显隐与过场（crossfade + 缩放回弹）
+ * 1. 视图注册：命名视图节点，统一显隐与轻量过场（位移淡入，禁止 scale 过场）
  * 2. 弹窗栈：push/pop 语义，防重复开、支持叠层，销毁时统一清理
- * 3. 过场互斥：动画期间拒绝新的视图切换（替代散落的 _transitioning 标志）
+ * 3. 过场状态机：过场期间收到新切换请求先 finalize 上一过场再切，绝不静默丢弃
  */
 export class UIManager {
   private readonly views = new Map<string, Node>();
   private currentName: string | null = null;
   private readonly popupStack: Node[] = [];
   private transitioning = false;
+  /** 当前正在进行过场的目标视图，用于被新切换打断时强制收尾复位 */
+  private transitionTarget: Node | null = null;
+  /** 过场时长（显式字段赋值：node --test 的 strip-only 模式不支持构造器参数属性） */
+  private readonly transitionSec: number;
 
-  constructor(private readonly transitionSec = 0.25) {}
+  constructor(transitionSec: number = 0.25) {
+    this.transitionSec = transitionSec;
+  }
 
   // ── 视图 ──────────────────────────────────────────────────────
 
@@ -40,55 +46,97 @@ export class UIManager {
     return this.transitioning;
   }
 
-  /** 立即隐藏全部视图（无过场）。 */
+  /** 立即隐藏全部视图（无过场），并复位所有视图 transform，杜绝残留变形。 */
   hideAll(): void {
     for (const node of this.views.values()) {
+      tween(node).stop();
+      node.setScale(1, 1, 1);
+      node.setPosition(0, 0, 0);
       node.active = false;
     }
     this.currentName = null;
+    this.transitioning = false;
+    this.transitionTarget = null;
   }
 
   /**
    * 无动画直接激活命名视图（速度优先场景：暂停、结算）。
+   * 强制 stop tween + 复位 scale/position，避免过场被打断后残留变形。
    * 不触碰其他视图的显隐——由调用方决定是否先 hideAll()。
    */
   activateNow(name: string): void {
     const to = this.views.get(name);
     if (!to) return;
+    tween(to).stop();
+    to.setScale(1, 1, 1);
+    to.setPosition(0, 0, 0);
     to.active = true;
     this.currentName = name;
+    this.transitioning = false;
+    this.transitionTarget = null;
+  }
+
+  /**
+   * 仅同步 currentName，不改任何节点 active（供 resumeGame 等"浮层退出"场景把
+   * 当前视图从 pause 纠正回 play 使用）。
+   */
+  setCurrent(name: string): void {
+    this.currentName = name;
+  }
+
+  /**
+   * 强制收尾当前过场：停止目标 tween 并把 transform 复位到稳定态。
+   * 供 show() 在被新切换打断时调用。
+   */
+  private finalizeTransition(): void {
+    if (this.transitionTarget) {
+      tween(this.transitionTarget).stop();
+      this.transitionTarget.setScale(1, 1, 1);
+      this.transitionTarget.setPosition(0, 0, 0);
+      this.transitionTarget = null;
+    }
     this.transitioning = false;
   }
 
   /**
-   * 切换到命名视图：旧视图缩放淡出，新视图缩放淡入（backOut）。
-   * 过场期间的重复调用会被忽略。
+   * 切换到命名视图。禁止 scale 过场（FIXED_WIDTH 下会带动全部子节点缩放错位）；
+   * 仅用 ≤40px 的轻量位移淡入，结束回调强制复位 position/scale。
+   * 过场期间收到新请求：先 finalize 上一过场再切，绝不静默丢弃切换。
    */
   show(name: string, duration: number = this.transitionSec): void {
-    if (this.transitioning) return;
     const to = this.views.get(name);
     if (!to) return;
 
-    const from = this.getCurrent();
-    this.transitioning = true;
-    this.currentName = name;
+    // 过场被打断：先收尾上一过场（stop tween + 复位目标 transform），再执行本次切换
+    if (this.transitioning) this.finalizeTransition();
 
-    if (from && from.active && from !== to) {
+    // 已是当前激活的同一视图：忽略，防止无谓重建/重入
+    if (this.currentName === name && to.active) return;
+
+    const from = this.getCurrent();
+    this.currentName = name;
+    this.transitioning = true;
+    this.transitionTarget = to;
+
+    // 旧视图立即隐藏并复位，避免与新视图叠加穿透
+    if (from && from !== to && from.active) {
       tween(from).stop();
-      tween(from)
-        .to(duration * 0.6, { scale: new Vec3(0.95, 0.95, 1) })
-        .call(() => {
-          if (from !== to) from.active = false;
-        })
-        .start();
+      from.setScale(1, 1, 1);
+      from.setPosition(0, 0, 0);
+      from.active = false;
     }
 
-    to.setScale(0.95, 0.95);
-    to.active = true;
+    // 轻量位移淡入：不缩放。结束回调强制复位 transform 并解除过场标记
     tween(to).stop();
+    to.setScale(1, 1, 1);
+    to.setPosition(0, -30, 0);
+    to.active = true;
     tween(to)
-      .to(duration, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' })
+      .to(duration, { position: new Vec3(0, 0, 0) }, { easing: 'quadOut' })
       .call(() => {
+        to.setPosition(0, 0, 0);
+        to.setScale(1, 1, 1);
+        if (this.transitionTarget === to) this.transitionTarget = null;
         this.transitioning = false;
       })
       .start();

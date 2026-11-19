@@ -125,6 +125,7 @@ export class GameApp extends Component {
   resultView: Node;
   collectionView: Node;
   settingsView: Node;
+  popupLayer!: Node; // 所有弹窗的唯一父节点（GameRoot 子节点，位于 7 个视图之上）
 
   scratchBoard: ScratchBoard | null = null;
   coverageBar: Graphics | null = null;
@@ -365,6 +366,13 @@ export class GameApp extends Component {
         view.setParent(this.node);
         view.active = false;
       }
+      // 唯一弹窗父节点：在 7 个视图之后挂载，保证弹窗渲染位于所有全屏视图之上
+      this.popupLayer = new Node('PopupLayer');
+      this.popupLayer.layer = UI_2D_LAYER;
+      this.popupLayer.setParent(this.node);
+      const popupUT = this.popupLayer.getComponent(UITransform) || this.popupLayer.addComponent(UITransform);
+      popupUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+      this.popupLayer.active = true;
       this.loadingView.active = true;
       this._viewsInitialized = true;
     }
@@ -377,7 +385,7 @@ export class GameApp extends Component {
     this.hideAllViews();
     // 先销毁后激活：loadingView 处于非激活状态时清理旧子节点
     safeDestroyAllChildren(this.loadingView);
-    this.loadingView.active = true;
+    this.ui.activateNow('loading'); // 统一走 UIManager 状态，同步 currentName 并复位 transform
 
     const bg = createGraphics(this.loadingView, 'Bg');
     bg.fillColor = new Color(222, 215, 202);
@@ -399,7 +407,7 @@ export class GameApp extends Component {
     barBg.fill();
 
     const bar = createGraphics(this.loadingView, 'Bar');
-    barBg.fillColor = C.brand.primary;
+    bar.fillColor = C.brand.primary; // 品牌色给填充条；底条 barBg 保持上方固定浅色
     bar.roundRect(-150, -200, 0, 16, 8);
     bar.fill();
 
@@ -463,7 +471,7 @@ export class GameApp extends Component {
   // ==================== Menu View ====================
 
   menuPage = 0; // 当前页码
-  lockInfoPopup: Node | null = null; // 解锁信息弹窗
+  // 解锁信息弹窗已统一由 UIManager 弹窗栈管理，原 lockInfoPopup 字段移除
 
   // ── 每日签到 ──────────────────────────────────────────────────
 

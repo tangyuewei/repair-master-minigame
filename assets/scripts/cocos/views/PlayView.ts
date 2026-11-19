@@ -138,6 +138,7 @@ export class PlayView {
     this.app.state = GameState.Playing;
     this.app._finishing = false;
     this.app.hideAllViews();
+    this.app.ui.clearPopups(); // 视图切换默认清空弹窗栈，防止弹窗穿透到新视图
     // 先销毁后激活：playView 当前处于非激活状态时清理旧子节点，
     // 确保触摸监听器被同步移除，避免处理器残留导致 _sort 访问 null camera 崩溃
     safeDestroyAllChildren(this.app.playView);

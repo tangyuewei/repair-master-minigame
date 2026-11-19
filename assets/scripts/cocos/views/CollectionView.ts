@@ -38,6 +38,7 @@ export class CollectionView {
       this.app.collectionTab = 'album';
     }
     this.app.hideAllViews();
+    this.app.ui.clearPopups(); // 视图切换默认清空弹窗栈，防止弹窗穿透到新视图
     // 先销毁后激活：collectionView 处于非激活状态时清理旧子节点
     safeDestroyAllChildren(this.app.collectionView);
     this.app.ui.show('collection', 0.3);

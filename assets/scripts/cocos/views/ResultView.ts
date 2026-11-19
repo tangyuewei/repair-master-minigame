@@ -37,7 +37,8 @@ export class ResultView {
 
     this.app.state = GameState.Result;
     this.app._finishing = false; // 结算完成，重置动效标志
-    // 隐藏除 playView 外的所有视图，保留 ScratchBoard 活跃以便修复前后对比
+    // result 覆盖 play 语义：隐藏其余 5 个全屏视图，playView 保持 active
+    // 以便"修复前后对比"时露出其中的 ScratchBoard（不是叠加穿透，而是显式建模）
     this.app.loadingView.active = false;
     this.app.menuView.active = false;
     this.app.pauseView.active = false;
@@ -49,11 +50,13 @@ export class ResultView {
     // 确保旧节点的触摸监听器在 PointerEventDispatcher 中被同步移除，
     // 防止节点在激活后又被标记销毁导致处理器残留，进而 _sort 访问 null camera 崩溃
     safeDestroyAllChildren(this.app.resultView);
-    // resultView 从底部滑入（特殊过场，不与 crossFadeView 混用）
+    // 唯一一次激活：activateNow 内部已 stop tween + 复位 scale/position
     this.app.ui.activateNow('result');
+    // result 特例过场：仅 position 底部上滑，不触碰 scale
     this.app.resultView.setPosition(0, -DESIGN_HEIGHT, 0);
     tween(this.app.resultView)
       .to(0.3, { position: new Vec3(0, 0, 0) }, { easing: 'backOut' })
+      .call(() => this.app.resultView.setPosition(0, 0, 0)) // 被打断后由 activateNow/hideAll 复位；正常结束再兜底
       .start();
 
     // 移除上一次可能残留的触摸拦截监听器
@@ -62,9 +65,6 @@ export class ResultView {
       this.app.resultView.off(Node.EventType.TOUCH_MOVE, this.app.resultSwallowTouch);
       this.app.resultView.off(Node.EventType.TOUCH_END, this.app.resultSwallowTouch);
     }
-
-    // 激活结果页
-    this.app.ui.activateNow('result');
 
     // 使用显式触摸事件拦截代替 BlockInputEvents
     // BlockInputEvents 销毁时引擎未同步清理指针处理器，导致 _sort 访问 null camera 崩溃
