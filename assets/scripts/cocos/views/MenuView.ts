@@ -90,7 +90,8 @@ export class MenuView {
     titleNode.setParent(this.app.menuView);
     titleNode.layer = UI_2D_LAYER;
     const titleUT = titleNode.addComponent(UITransform);
-    titleUT.setContentSize(500, 60);
+    // 盒高 46 = 36pt 字形自然盒（2026-11-19：原 60 与副标题盒重叠 13px）
+    titleUT.setContentSize(500, 46);
     titleNode.setPosition(0, DESIGN_HEIGHT / 2 - 42, 0);
     const titleLabel = titleNode.addComponent(Label);
     titleLabel.string = '万能修复大师';
@@ -106,7 +107,8 @@ export class MenuView {
     subNode.layer = UI_2D_LAYER;
     const subUT = subNode.addComponent(UITransform);
     subUT.setContentSize(400, 30);
-    subNode.setPosition(0, DESIGN_HEIGHT / 2 - 74, 0);
+    // y=552：盒 [537,567]，与主标题盒底 575 净距 8（原 566 重叠 13px，2026-11-19）
+    subNode.setPosition(0, DESIGN_HEIGHT / 2 - 88, 0);
     const subLabel = subNode.addComponent(Label);
     subLabel.string = 'Repair Master';
     subLabel.fontSize = Tokens.fontSize.sm;
@@ -301,10 +303,13 @@ export class MenuView {
     }
 
     // 隐藏关卡第21关 - 仅在解锁后在最后一页显示
+    // （2026-11-19：补上末页判定——注释一直写着"最后一页"，代码却每页都画，
+    //   且 300×220 卡与翻页导航重叠 52px。现在收窄到 280×134，落在
+    //   旅程区底（-358）与导航顶（-508）之间的空档 [-500,-368]。）
     const level21 = levelConfigs.find((l) => l.id === 'level.21')!;
     const level21Unlocked = isLevelUnlocked(progress, level21);
 
-    if (level21Unlocked) {
+    if (level21Unlocked && this.app.menuPage === totalPages - 1) {
       const level21Index = levelConfigs.indexOf(level21);
       const level21BestStars = progress.highestStarsByLevel[level21.id] ?? 0;
       // 在最后一页底部显示
@@ -315,7 +320,8 @@ export class MenuView {
         level21Unlocked,
         level21BestStars,
       );
-      secretCard.setPosition(0, -DESIGN_HEIGHT / 2 + 180, 0);
+      // 卡心 y=-433：卡 134 高占 [-500,-368]，上距旅程区 10、下距导航 8
+      secretCard.setPosition(0, -DESIGN_HEIGHT / 2 + 207, 0);
 
       secretCard.on(Node.EventType.TOUCH_END, () => {
         this.app.currentLevelIndex = level21Index;
@@ -392,10 +398,11 @@ export class MenuView {
     // 栏2 关卡名（左锚点 + 自动缩放）
     const title = level.scenarioName ?? level.title;
     const nameLabel = createLabel(card, 'Name', title, Tokens.fontSize.md, unlocked ? C.text.primary : C.text.muted);
+    // y 走垂直布局契约：与下方主题行保持 ≥8px 净距（原 15/-20 仅 5px，2026-11-19）
     const nameUt = nameLabel.node.getComponent(UITransform)!;
     nameUt.setAnchorPoint(0, 0.5);
     nameUt.setContentSize(titleWidth, 46);
-    nameLabel.node.setPosition(titleLeft, 15, 0);
+    nameLabel.node.setPosition(titleLeft, 21, 0);
     nameLabel.horizontalAlign = HorizontalTextAlignment.LEFT;
     nameLabel.verticalAlign = VerticalTextAlignment.CENTER;
     nameLabel.overflow = Overflow.SHRINK;
@@ -405,7 +412,7 @@ export class MenuView {
     const themeUt = themeLabel.node.getComponent(UITransform)!;
     themeUt.setAnchorPoint(0, 0.5);
     themeUt.setContentSize(titleWidth, 32);
-    themeLabel.node.setPosition(titleLeft, -20, 0);
+    themeLabel.node.setPosition(titleLeft, -26, 0);
     themeLabel.horizontalAlign = HorizontalTextAlignment.LEFT;
     themeLabel.verticalAlign = VerticalTextAlignment.CENTER;
     themeLabel.overflow = Overflow.SHRINK;
@@ -817,7 +824,8 @@ export class MenuView {
     bestStars: number,
   ): Node {
     const cardW = 280;
-    const cardH = 200;
+    // 134 高 = 旅程区底(-358) 与翻页导航顶(-508) 之间的空档；原 200 高压住导航 52px
+    const cardH = 134;
     const card = new Node(`Level_${index + 1}_Secret`);
     card.setParent(parent);
     card.layer = UI_2D_LAYER;
@@ -839,35 +847,20 @@ export class MenuView {
       gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
       gfx.stroke();
 
-      const secretNum = createLabel(card, 'Num', '???', 56, C.brand.accent);
-      secretNum.node.setPosition(0, 20, 0);
+      // 三行自上而下堆叠（2026-11-19 垂直布局契约，行距 8）：
+      // 原 200 高卡内 '???'(y=20)/标题(y=-30)/传说(y=-60) 盒互相重叠 2~15px。
+      const secretNum = createLabel(card, 'Num', '???', 44, C.brand.accent);
+      secretNum.node.setPosition(0, 38, 0);   // 盒 [11, 65]
 
-      const titleLabel = createLabel(card, 'Title', level.title, 28, C.text.gold);
-      titleLabel.node.setPosition(0, -30, 0);
+      const titleLabel = createLabel(card, 'Title', level.title, 22, C.text.gold);
+      titleLabel.node.setPosition(0, -13, 0); // 盒 [-29, 3]
 
-      const epicLabel = createLabel(card, 'Epic', '传说关卡', 26, C.brand.accent);
-      epicLabel.node.setPosition(0, -60, 0);
-
-      if (bestStars > 0) {
-        const starsStr = '★'.repeat(bestStars) + '☆'.repeat(5 - bestStars);
-        const starsLabel = createLabel(card, 'Stars', starsStr, 28, C.text.gold);
-        starsLabel.node.setPosition(0, halfH - 35, 0);
-      } else {
-        // 星光图标 + 挑战提示
-        const goIcon = new Node('SecretGoIcon');
-        goIcon.setParent(card);
-        goIcon.layer = UI_2D_LAYER;
-        goIcon.addComponent(UITransform).setContentSize(28, 28);
-        goIcon.setPosition(-48, halfH - 35, 0);
-        const goIconGfx = goIcon.addComponent(Graphics);
-        goIconGfx.fillColor = C.brand.accent;
-        goIconGfx.strokeColor = C.brand.accent;
-        goIconGfx.lineWidth = 2;
-        drawIcon(goIconGfx, 'sparkle', 0, 0, 24);
-
-        const goLabel = createLabel(card, 'Go', '点击挑战', 28, C.brand.accent);
-        goLabel.node.setPosition(24, halfH - 35, 0);
-      }
+      // 传说关卡 + 星级/挑战提示合并为一行（原三行在 134 高内放不下）
+      const tailText = bestStars > 0
+        ? `传说关卡 · ${'★'.repeat(bestStars)}${'☆'.repeat(5 - bestStars)}`
+        : '传说关卡 · 点击挑战';
+      const tailLabel = createLabel(card, 'Tail', tailText, 18, C.brand.accent);
+      tailLabel.node.setPosition(0, -51, 0);  // 盒 [-65, -37]
     } else {
       // 迷雾/锁状态
       gfx.fillColor = new Color(40, 40, 60, 255);
@@ -879,20 +872,22 @@ export class MenuView {
       gfx.roundRect(-halfW, -halfH, cardW, cardH, 16);
       gfx.stroke();
 
-      const lockIcon = createLabel(card, 'Lock', '🌫️', 50, new Color(150, 150, 200));
-      lockIcon.node.setPosition(0, 10, 0);
+      // 三行自上而下堆叠（2026-11-19 垂直布局契约，行距 8）：
+      // 原锁图标(y=10)/'???'(y=-30) 盒重叠 15px，条件行(y=halfH-30) 高高在上。
+      const lockIcon = createLabel(card, 'Lock', '🌫️', 28, new Color(150, 150, 200));
+      lockIcon.node.setPosition(0, 44, 0);    // 盒 [25, 63]
 
-      const secretLabel = createLabel(card, 'Secret', '???', 40, new Color(200, 200, 240));
-      secretLabel.node.setPosition(0, -30, 0);
+      const secretLabel = createLabel(card, 'Secret', '???', 32, new Color(200, 200, 240));
+      secretLabel.node.setPosition(0, -4, 0); // 盒 [-25, 17]
 
       const condLabel = createLabel(
         card,
         'Condition',
         '通关第20关解锁',
-        24,
+        22,
         new Color(180, 180, 220),
       );
-      condLabel.node.setPosition(0, halfH - 30, 0);
+      condLabel.node.setPosition(0, -49, 0);  // 盒 [-65, -33]
     }
 
     return card;

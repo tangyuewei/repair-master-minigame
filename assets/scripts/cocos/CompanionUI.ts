@@ -4,7 +4,9 @@ const { ccclass } = _decorator;
 import type { ToolCompanion } from '../domain/companion.ts';
 
 const UI_W = 120;
-const UI_H = 80;
+// 96 高才装得下 名字/等级/技能按钮/CD 四行（2026-11-19：原 80 高四行盒互叠 3~6px，
+// 且 CD 行越过卡底 4px）。行距 4，自上而下 34/7/-18/-40。
+const UI_H = 96;
 const UI_2D = 1 << 25;
 
 @ccclass('CompanionUI')
@@ -57,7 +59,7 @@ export class CompanionUI extends Component {
     const nNode = new Node('Name');
     nNode.setParent(this.node);
     nNode.layer = UI_2D;
-    nNode.setPosition(0, 16, 0);
+    nNode.setPosition(0, 34, 0); // 盒 [22, 46]
     const nUT = nNode.addComponent(UITransform);
     nUT.setContentSize(UI_W - 12, 28);
     const nLabel = nNode.addComponent(Label);
@@ -72,7 +74,7 @@ export class CompanionUI extends Component {
     const lNode = new Node('Level');
     lNode.setParent(this.node);
     lNode.layer = UI_2D;
-    lNode.setPosition(0, -6, 0);
+    lNode.setPosition(0, 7, 0); // 盒 [-4, 18]
     const lUT = lNode.addComponent(UITransform);
     lUT.setContentSize(UI_W - 12, 22);
     const lLabel = lNode.addComponent(Label);
@@ -101,7 +103,7 @@ export class CompanionUI extends Component {
     const btn = new Node('SkillBtn');
     btn.setParent(this.node);
     btn.layer = UI_2D;
-    btn.setPosition(0, -24, 0);
+    btn.setPosition(0, -18, 0); // 盒 [-28, -8]
     const btnUT = btn.addComponent(UITransform);
     btnUT.setContentSize(60, 20);
     const btnG = btn.addComponent(Graphics);
@@ -124,7 +126,7 @@ export class CompanionUI extends Component {
     const cdLabel = new Node('CdLabel');
     cdLabel.setParent(this.node);
     cdLabel.layer = UI_2D;
-    cdLabel.setPosition(0, -36, 0);
+    cdLabel.setPosition(0, -40, 0); // 盒 [-48, -32]，贴卡底不再越出
     const cdUT = cdLabel.addComponent(UITransform);
     cdUT.setContentSize(60, 16);
     const cdComp = cdLabel.addComponent(Label);

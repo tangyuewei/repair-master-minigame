@@ -98,3 +98,110 @@ export function estimateTextWidth(text: string, fontSize: number): number {
   }
   return width;
 }
+
+// ── 弹窗垂直布局契约 ──────────────────────────────────────────────
+// 与 uiPrimitives.createLabel 的默认盒高（fontSize + 10，垂直居中）对齐。
+// 背景：2026-11-19 每日挑战弹窗标题与内容都用硬编码绝对 y，40pt 内容行
+// 与 36pt 弹窗标题盒重叠 18px。所有"标题 + 垂直堆叠内容"的弹窗必须走
+// 这套纯函数排布，并由 tests/popupLayout.test.ts 锁定，禁止再手排 y。
+
+/** createLabel 默认盒高（options.height 缺省值） */
+export function labelHeight(fontSize: number): number {
+  return fontSize + 10;
+}
+
+/** createLabel 默认盒半高（文字垂直居中） */
+export function labelHalfHeight(fontSize: number): number {
+  return labelHeight(fontSize) / 2;
+}
+
+/** createPopupOverlay 弹窗标题中心 y 的单一真源 */
+export function popupTitleY(panelH: number): number {
+  return panelH / 2 - 40;
+}
+
+/** 弹窗标题盒底沿 —— 内容首行盒顶的硬上限 */
+export function popupTitleBottomY(panelH: number, titleFontSize = 36): number {
+  return popupTitleY(panelH) - labelHalfHeight(titleFontSize);
+}
+
+/**
+ * 自上而下堆叠各行的中心 y。
+ * topEdge：首行盒顶允许到达的最高 y；gap：相邻行的净间距（盒边到盒边）。
+ */
+export function stackYs(topEdge: number, heights: readonly number[], gap: number): number[] {
+  const ys: number[] = [];
+  let cursor = topEdge;
+  for (const h of heights) {
+    ys.push(cursor - h / 2);
+    cursor -= h + gap;
+  }
+  return ys;
+}
+
+/**
+ * 一组垂直盒（中心 y + 高）两两净间距 ≥ minGap。
+ * 同一弹窗所有文本行/按钮（含弹窗标题）必须整体通过，否则视为字体重叠回归。
+ */
+export function rowsClear(boxes: readonly { y: number; h: number }[], minGap = MIN_GAP): boolean {
+  const sorted = [...boxes].sort((a, b) => b.y - a.y);
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const upperBottom = sorted[i].y - sorted[i].h / 2;
+    const lowerTop = sorted[i + 1].y + sorted[i + 1].h / 2;
+    if (upperBottom - lowerTop < minGap) return false;
+  }
+  return true;
+}
+
+// ── 各弹窗行布局真源（ModalHost 消费，tests/popupLayout.test.ts 锁定） ──
+
+export interface PopupRow {
+  readonly name: string;
+  readonly y: number;
+  readonly h: number;
+}
+
+export function rowY(rows: readonly PopupRow[], name: string): number {
+  const row = rows.find((r) => r.name === name);
+  if (!row) throw new Error(`popup row not found: ${name}`);
+  return row.y;
+}
+
+/**
+ * 每日挑战弹窗（560×500）行布局。
+ * 2026-11-19 字体重叠修复：内容自「标题盒底 - 12」堆叠，行间净距 12。
+ */
+export function dailyChallengeRows(alreadyDone: boolean): readonly PopupRow[] {
+  const gap = 12;
+  const panelH = 500;
+  const [challengeTitle, desc, level] = stackYs(
+    popupTitleBottomY(panelH) - gap,
+    [labelHeight(40), labelHeight(28), labelHeight(24)],
+    gap,
+  );
+  const tailFont = alreadyDone ? 32 : 26;
+  const tail = level - labelHeight(24) / 2 - gap - labelHeight(tailFont) / 2;
+  const rows: PopupRow[] = [
+    { name: 'popupTitle', y: popupTitleY(panelH), h: labelHeight(36) },
+    { name: 'challengeTitle', y: challengeTitle, h: labelHeight(40) },
+    { name: 'desc', y: desc, h: labelHeight(28) },
+    { name: 'level', y: level, h: labelHeight(24) },
+    { name: 'tail', y: tail, h: labelHeight(tailFont) },
+  ];
+  if (!alreadyDone) {
+    rows.push({ name: 'start', y: tail - labelHeight(26) / 2 - gap - 56 / 2, h: 56 });
+  }
+  rows.push({ name: 'close', y: -180, h: 50 });
+  return rows;
+}
+
+/** 无尽模式弹窗（560×500）行布局（2026-11-19：最高分行距标题原仅 6px） */
+export function endlessModeRows(): readonly PopupRow[] {
+  return [
+    { name: 'popupTitle', y: popupTitleY(500), h: labelHeight(36) },
+    { name: 'highScore', y: popupTitleBottomY(500) - 12 - labelHeight(32) / 2, h: labelHeight(32) },
+    { name: 'desc', y: 90, h: labelHeight(26) },
+    { name: 'start', y: -20, h: 64 },
+    { name: 'close', y: -140, h: 50 },
+  ];
+}

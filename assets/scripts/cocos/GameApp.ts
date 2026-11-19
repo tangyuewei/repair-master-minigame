@@ -401,7 +401,8 @@ export class GameApp extends Component {
     title.node.setPosition(0, 100, 0);
 
     const subtitle = createLabel(this.loadingView, 'Sub', 'Repair Master', 28, new Color(120, 130, 140));
-    subtitle.node.setPosition(0, 50, 0);
+    // y=42：盒 [23,61]，与标题盒底(71)净距 10（原 50 仅 2px，2026-11-19）
+    subtitle.node.setPosition(0, 42, 0);
 
     const tipLabel = createLabel(this.loadingView, 'Tip', '正在准备修复工具...', 24, new Color(140, 145, 150));
     tipLabel.node.setPosition(0, -100, 0);

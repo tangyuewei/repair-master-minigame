@@ -12,6 +12,9 @@ import {
   safeDestroyAllChildren, splitUnlockText, gfxGlow,
 } from '../ui/uiPrimitives.ts';
 import { ScrollList } from '../ui/ScrollList.ts';
+import {
+  popupTitleY, dailyChallengeRows, endlessModeRows, rowY,
+} from '../ui/layoutMath.ts';
 import { Tokens, withAlpha, lerpColor } from '../design/DesignTokens.ts';
 import { drawIcon, type IconName } from '../design/IconDrawer.ts';
 import { levelConfigs } from '../../config/levels.ts';
@@ -60,7 +63,7 @@ const SHOP_ICON: Record<string, IconName> = {
 };
 
 /** 分类图标 Tab 的布局常量（面板中心原点，y 向上） */
-const SHOP_TAB_Y = 296;
+const SHOP_TAB_Y = 291; // 2026-11-19：296→291，与分隔线(337)净距 8（原 3px）
 const SHOP_TAB_W = 128;
 const SHOP_TAB_GAP = 16;
 const SHOP_TAB_H = 76;
@@ -68,7 +71,7 @@ const SHOP_TAB_H = 76;
 /** 商品滚动列表视口（面板中心原点），右侧留出滚动条轨道空间 */
 const SHOP_LIST_W = 560;
 const SHOP_LIST_H = 512;
-const SHOP_LIST_Y = -4;
+const SHOP_LIST_Y = -8; // 2026-11-19：-4→-8，首项与分类 Tab 底净距 9（随 TAB_Y 下移）
 const SHOP_LIST_ITEM_H = 100;
 const SHOP_LIST_GAP = 12;
 const SHOP_TRACK_X = SHOP_LIST_W / 2 + 12; // 292，面板半宽 320 之内
@@ -278,23 +281,28 @@ export class ModalHost {
 
     const popup = this.createPopupOverlay(this.app.menuView, '每日挑战', 560, 500);
 
+    // 垂直排布走 layoutMath 契约（2026-11-19 修复字体重叠）：
+    // 原硬编码 y=180 的 40pt 挑战标题与弹窗标题（y=210）盒重叠 18px。
+    // 行 y 唯一真源是 dailyChallengeRows，禁止在本函数内手排 y。
+    const rows = dailyChallengeRows(alreadyDone);
+
     // 挑战信息
     const titleLabel = createLabel(popup, 'ChallengeTitle', `${info.icon} ${info.name}`, 40, new Color(180, 120, 20));
-    titleLabel.node.setPosition(0, 180, 0);
+    titleLabel.node.setPosition(0, rowY(rows, 'challengeTitle'), 0);
 
     const descLabel = createLabel(popup, 'ChallengeDesc', info.description, 28, new Color(90, 80, 65));
-    descLabel.node.setPosition(0, 120, 0);
+    descLabel.node.setPosition(0, rowY(rows, 'desc'), 0);
 
     const levelName = levelConfigs[levelIndex].scenarioName ?? levelConfigs[levelIndex].title;
     const levelLabel = createLabel(popup, 'LevelName', `关卡: ${levelName}`, 24, new Color(120, 110, 95));
-    levelLabel.node.setPosition(0, 70, 0);
+    levelLabel.node.setPosition(0, rowY(rows, 'level'), 0);
 
     if (alreadyDone) {
       const doneLabel = createLabel(popup, 'Done', '今日挑战已完成!', 32, C.brand.primary);
-      doneLabel.node.setPosition(0, 10, 0);
+      doneLabel.node.setPosition(0, rowY(rows, 'tail'), 0);
     } else {
       const rewardLabel = createLabel(popup, 'Reward', `奖励: 💰50 + 经验`, 26, new Color(180, 140, 20));
-      rewardLabel.node.setPosition(0, 10, 0);
+      rewardLabel.node.setPosition(0, rowY(rows, 'tail'), 0);
 
       // 开始挑战按钮
       const startBtn = createButton(popup, 'StartChallenge', '开始挑战', 240, 56, () => {
@@ -303,7 +311,7 @@ export class ModalHost {
         // 标记为每日挑战模式（简化处理：直接开始关卡）
         this.app.showPlay();
       });
-      startBtn.setPosition(0, -60, 0);
+      startBtn.setPosition(0, rowY(rows, 'start'), 0);
       const startGfx = startBtn.getComponent(Graphics);
       if (startGfx) {
         startGfx.fillColor = new Color(234, 88, 12);
@@ -314,7 +322,7 @@ export class ModalHost {
 
     // 关闭按钮
     const closeBtn = createButton(popup, 'Close', '✕ 关闭', 200, 50, () => this.dismissMenuPopup(popup));
-    closeBtn.setPosition(0, -180, 0);
+    closeBtn.setPosition(0, rowY(rows, 'close'), 0);
     const closeGfx = closeBtn.getComponent(Graphics);
     if (closeGfx) {
       closeGfx.fillColor = new Color(180, 175, 165);
@@ -329,13 +337,15 @@ export class ModalHost {
   showEndlessMode(): void {
     const progress = this.app.context.loadProgress();
     const popup = this.createPopupOverlay(this.app.menuView, '无尽模式', 560, 500);
+    // 行 y 唯一真源是 endlessModeRows（2026-11-19：原最高分行距标题仅 6px）
+    const rows = endlessModeRows();
 
     // 历史最高
     const highScoreLabel = createLabel(popup, 'HighScore', `🏆 最高分: ${progress.endlessHighScore}`, 32, new Color(180, 120, 20));
-    highScoreLabel.node.setPosition(0, 160, 0);
+    highScoreLabel.node.setPosition(0, rowY(rows, 'highScore'), 0);
 
     const descLabel = createLabel(popup, 'Desc', '从已有关卡中随机抽取\n时间越来越紧！', 26, new Color(90, 80, 65));
-    descLabel.node.setPosition(0, 90, 0);
+    descLabel.node.setPosition(0, rowY(rows, 'desc'), 0);
 
     // 开始按钮
     const startBtn = createButton(popup, 'StartEndless', '♾️ 开始挑战', 280, 64, () => {
@@ -348,7 +358,7 @@ export class ModalHost {
       this.app.currentLevelIndex = levelConfigs.indexOf(baseLevel);
       this.app.showPlay();
     });
-    startBtn.setPosition(0, -20, 0);
+    startBtn.setPosition(0, rowY(rows, 'start'), 0);
     const startGfx = startBtn.getComponent(Graphics);
     if (startGfx) {
       startGfx.fillColor = new Color(139, 92, 246);
@@ -358,7 +368,7 @@ export class ModalHost {
 
     // 关闭按钮
     const closeBtn = createButton(popup, 'Close', '✕ 关闭', 200, 50, () => this.dismissMenuPopup(popup));
-    closeBtn.setPosition(0, -140, 0);
+    closeBtn.setPosition(0, rowY(rows, 'close'), 0);
     const closeGfx = closeBtn.getComponent(Graphics);
     if (closeGfx) {
       closeGfx.fillColor = new Color(180, 175, 165);
@@ -390,9 +400,9 @@ export class ModalHost {
     const panel = createGraphics(popup, 'Panel');
     drawWarmPanelBackground(panel, width, height, 20);
 
-    // 标题（深色文字，适配浅色背景）
+    // 标题（深色文字，适配浅色背景）；y 走 layoutMath 单一真源
     const titleLabel = createLabel(popup, 'PopupTitle', title, 36, new Color(80, 65, 40));
-    titleLabel.node.setPosition(0, height / 2 - 40, 0);
+    titleLabel.node.setPosition(0, popupTitleY(height), 0);
 
     // 吞触摸 + 点击面板外关闭：用面板半宽高判断，不硬编码 boardSize。
     popup.on(Node.EventType.TOUCH_START, (e: EventTouch) => { e.propagationStopped = true; });
@@ -650,7 +660,8 @@ export class ModalHost {
     const closeLbl = createLabel(closeBtn, 'Label', '关闭', 26, new Color(200, 200, 200));
     closeLbl.node.setPosition(0, 0, 0);
     if (canSign) {
-      closeBtn.setPosition(0, -panelH / 2 + 110, 0);
+      // 与签到按钮（y=-145）保持 ≥12px 净距（2026-11-19 垂直布局契约；原 -90 仅 5px）
+      closeBtn.setPosition(0, -panelH / 2 + 120, 0);
     }
 
     closeBtn.on(Node.EventType.TOUCH_END, () => this.dismissMenuPopup(popup));

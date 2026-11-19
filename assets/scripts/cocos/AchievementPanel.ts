@@ -171,8 +171,9 @@ export class AchievementPanel {
     const titleNode = new Node('Title');
     titleNode.layer = UI_2D_LAYER;
     titleNode.setParent(panel);
-    titleNode.addComponent(UITransform).setContentSize(500, 70);
-    titleNode.setPosition(24, boardH / 2 - 45, 0);
+    // 盒 50 = 40pt 自然盒（2026-11-19：原 70 与统计行盒重叠 10px）
+    titleNode.addComponent(UITransform).setContentSize(500, 50);
+    titleNode.setPosition(24, boardH / 2 - 40, 0);
     const titleLabel = titleNode.addComponent(Label);
     titleLabel.string = '成就';
     titleLabel.fontSize = 40;
@@ -187,8 +188,9 @@ export class AchievementPanel {
     const statsNode = new Node('Stats');
     statsNode.layer = UI_2D_LAYER;
     statsNode.setParent(panel);
-    statsNode.addComponent(UITransform).setContentSize(400, 30);
-    statsNode.setPosition(0, boardH / 2 - 85, 0);
+    // 盒 28 / y=372：与标题盒底(395)净距 9、与列表视口顶(350)净距 8（2026-11-19）
+    statsNode.addComponent(UITransform).setContentSize(400, 28);
+    statsNode.setPosition(0, boardH / 2 - 88, 0);
     const statsLabel = statsNode.addComponent(Label);
     statsLabel.string = `已解锁 ${unlockedCount}/${totalCount}`;
     statsLabel.fontSize = 22;
@@ -384,7 +386,8 @@ export class AchievementPanel {
       titleNode.layer = UI_2D_LAYER;
       titleNode.setParent(itemNode);
       titleNode.addComponent(UITransform).setContentSize(itemWidth - 120, 32);
-      titleNode.setPosition(20, 14, 0);
+      // 条目内三行 8px 净距（2026-11-19：原 14/-12 盒重叠 2px）
+      titleNode.setPosition(20, 28, 0); // 盒 [12, 44]
       const titleLbl = titleNode.addComponent(Label);
       titleLbl.string = def.title;
       titleLbl.fontSize = 24;
@@ -396,7 +399,7 @@ export class AchievementPanel {
       descNode.layer = UI_2D_LAYER;
       descNode.setParent(itemNode);
       descNode.addComponent(UITransform).setContentSize(itemWidth - 120, 24);
-      descNode.setPosition(20, -12, 0);
+      descNode.setPosition(20, -8, 0); // 盒 [-20, 4]
       const descLbl = descNode.addComponent(Label);
       descLbl.string = def.description;
       descLbl.fontSize = 18;

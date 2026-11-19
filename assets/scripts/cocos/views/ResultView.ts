@@ -241,7 +241,8 @@ export class ResultView {
 
     const level = levelConfigs[this.app.currentLevelIndex];
     const levelLabel = createLabel(this.app.resultView, 'LevelName', level.scenarioName ?? level.title, Tokens.fontSize.lg, C.text.onDark);
-    levelLabel.node.setPosition(0, 365, 0);
+    // y 走垂直布局契约：52pt 标题盒底 389 之下留 ≥12px 净距（原 365 仅 3px，2026-11-19）
+    levelLabel.node.setPosition(0, 356, 0);
 
     // 星星 — 点亮用琥珀令牌，未点亮用深墨灰
     const starsGfx = createGraphics(this.app.resultView, 'StarsGfx');

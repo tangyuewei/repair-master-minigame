@@ -268,7 +268,8 @@ export class PlayView {
         const companionNode = new Node('CompanionUI');
         companionNode.setParent(this.app.playView);
         companionNode.layer = UI_2D_LAYER;
-        companionNode.setPosition(DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 280, 0);
+        // y=388：卡 120×96 占 [340,436]，与连击条顶(332)净距 8（2026-11-19）
+        companionNode.setPosition(DESIGN_WIDTH / 2 - 60, DESIGN_HEIGHT / 2 - 252, 0);
         const companionUT = companionNode.addComponent(UITransform);
         companionUT.setContentSize(120, 120);
         this.app.companionUI = companionNode.addComponent(CompanionUI)!;
@@ -611,7 +612,8 @@ export class PlayView {
     comboBarBg.stroke();
     this.app.comboProgressBar = createGraphics(this.app.playView, 'ComboBar');
     this.app.comboProgressLabel = createLabel(this.app.playView, 'ComboBarLabel', '', 14, new Color(200, 220, 255));
-    this.app.comboProgressLabel.node.setPosition(192, DESIGN_HEIGHT / 2 - 301, 0);
+    // y=352：盒 [340,364]，与进度条顶(332)净距 8（原 -301 重叠 5px，2026-11-19）
+    this.app.comboProgressLabel.node.setPosition(192, DESIGN_HEIGHT / 2 - 288, 0);
 
     // === 游戏板 ===
 
@@ -649,8 +651,9 @@ export class PlayView {
 
     // === 底部操作区 ===
     // 撤销按钮 - 更精致
+    // y=-614：与工具卡底(-584)净距 8（2026-11-19；原 -600 被工具卡整卡盖住不可见）
     this.app.undoButton = createButton(this.app.playView, 'UndoBtn', `↩ 撤销 (${this.app.MAX_UNDOS})`, 110, 40, () => this.app.performUndo());
-    this.app.undoButton.setPosition(-200, -DESIGN_HEIGHT / 2 + 40, 0);
+    this.app.undoButton.setPosition(-200, -DESIGN_HEIGHT / 2 + 26, 0);
     const undoGfx = this.app.undoButton.getComponent(Graphics);
     if (undoGfx) {
       undoGfx.fillColor = new Color(80, 85, 95);
@@ -662,10 +665,10 @@ export class PlayView {
       undoGfx.stroke();
     }
 
-    // 完成按钮 - 更具吸引力
+    // 完成按钮 - 更具吸引力（y=-614 与撤销同行，见上）
     const finishBtn = createButton(this.app.playView, 'FinishBtn', '完成修复', 160, 44,
       () => { this.app.scheduleOnce(() => this.app.finishLevel()); });
-    finishBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 40, 0);
+    finishBtn.setPosition(0, -DESIGN_HEIGHT / 2 + 26, 0);
     const finishGfx = finishBtn.getComponent(Graphics);
     if (finishGfx) {
       // 渐变效果
@@ -691,12 +694,16 @@ export class PlayView {
     toolbarBg.roundRect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, 220, 20);
     toolbarBg.fill();
 
-    const toolbarLabel = createLabel(this.app.playView, 'ToolbarLabel', '工具', 28, new Color(200, 210, 220));
-    toolbarLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 150, 0);
+    const toolbarLabel = createLabel(this.app.playView, 'ToolbarLabel', '工具', 24, new Color(200, 210, 220));
+    // y 走垂直布局契约（2026-11-19）：底部三行 8px 净距——
+    // 标签盒 [-456,-422] / 工具卡 [-584,-464] / 撤销·完成 [-636,-592]。
+    // 原标签(-490)与工具卡顶(-500)重叠 9px，撤销/完成(-600)被工具卡整卡盖住。
+    toolbarLabel.node.setPosition(0, -DESIGN_HEIGHT / 2 + 201, 0);
 
     this.app.toolButtons = [];
     this.app.toolbarBtnSize = 130;
     const btnSize = this.app.toolbarBtnSize;
+    const cardH = 120; // 与 updateToolButtons 重绘同高（原 build 160 / update 130 不一致）
     const gap = 16;
     const totalW = availableTools.length * btnSize + (availableTools.length - 1) * gap;
     const startX = -totalW / 2 + btnSize / 2;
@@ -708,32 +715,33 @@ export class PlayView {
       btn.setParent(this.app.playView);
       btn.layer = UI_2D_LAYER;
       const ut = btn.addComponent(UITransform);
-      ut.setContentSize(btnSize, btnSize + 30);
-      btn.setPosition(startX + index * (btnSize + gap), -DESIGN_HEIGHT / 2 + 60, 0);
+      ut.setContentSize(btnSize, cardH);
+      btn.setPosition(startX + index * (btnSize + gap), -DESIGN_HEIGHT / 2 + 116, 0);
 
       const gfx = btn.addComponent(Graphics);
+      const halfH = cardH / 2; // 60
 
       // 选中时画发光边框
       if (isSelected) {
         gfx.strokeColor = withAlpha(C.brand.primary, 120);
         gfx.lineWidth = 4;
-        gfx.roundRect(-btnSize / 2 - 4, -(btnSize + 30) / 2 - 4, btnSize + 8, btnSize + 38, 18);
+        gfx.roundRect(-btnSize / 2 - 4, -halfH - 4, btnSize + 8, cardH + 8, 18);
         gfx.stroke();
         gfx.strokeColor = withAlpha(C.brand.primary, 255);
         gfx.lineWidth = 2;
-        gfx.roundRect(-btnSize / 2 - 1, -(btnSize + 30) / 2 - 1, btnSize + 2, btnSize + 32, 15);
+        gfx.roundRect(-btnSize / 2 - 1, -halfH - 1, btnSize + 2, cardH + 2, 15);
         gfx.stroke();
       }
 
       gfx.fillColor = isSelected
         ? C.brand.primary
         : withAlpha(C.text.secondary, 255);
-      gfx.roundRect(-btnSize / 2, -(btnSize + 30) / 2, btnSize, btnSize + 30, 14);
+      gfx.roundRect(-btnSize / 2, -halfH, btnSize, cardH, 14);
       gfx.fill();
 
       if (!isAllowed) {
         gfx.fillColor = withAlpha(C.semantic.danger, 60);
-        gfx.roundRect(-btnSize / 2, -(btnSize + 30) / 2, btnSize, btnSize + 30, 14);
+        gfx.roundRect(-btnSize / 2, -halfH, btnSize, cardH, 14);
         gfx.fill();
       }
 
@@ -743,11 +751,11 @@ export class PlayView {
         gfx.fillColor = C.text.onBrand;
         gfx.strokeColor = C.text.onBrand;
         gfx.lineWidth = 2.4;
-        drawIcon(gfx, toolIcon, 0, 28, 46);
+        drawIcon(gfx, toolIcon, 0, 36, 46); // 盒 [13, 59]
       }
 
       const nameLabel = createLabel(btn, 'Name', tool.displayName, 20, C.text.onBrand);
-      nameLabel.node.setPosition(0, -8, 0);
+      nameLabel.node.setPosition(0, -10, 0); // 盒 [-25, 5]
 
       // 显示工具特殊能力标签 — 让玩家直观看到每个工具的独特之处
       const abilityColor = tool.specialAbility === 'precision' ? C.brand.accent :
@@ -755,7 +763,7 @@ export class PlayView {
                           tool.specialAbility === 'pulse' ? C.brand.primaryLight :
                           withAlpha(C.brand.coral, 220);
       const abilityLabel = createLabel(btn, 'Ability', `✦${tool.abilityLabel}`, 16, abilityColor);
-      abilityLabel.node.setPosition(0, -32, 0);
+      abilityLabel.node.setPosition(0, -46, 0); // 盒 [-59, -33]
 
       btn.on(Node.EventType.TOUCH_END, () => {
         // 切换前如果连击≥3，显示"连击已保存"提示
@@ -783,30 +791,32 @@ export class PlayView {
       const isSelected = index === this.app.selectedToolIndex;
 
       gfx.clear();
+      // 与 buildToolbar 同几何：130×120（原 130×130 方形，切换工具后卡片高度会突变）
+      const halfH = 60;
 
       // 选中时画发光边框（双层：外圈+内圈）
       if (isSelected) {
         gfx.strokeColor = withAlpha(C.brand.primary, 120);
         gfx.lineWidth = 4;
-        gfx.roundRect(-btnSize / 2 - 4, -btnSize / 2 - 4, btnSize + 8, btnSize + 8, 18);
+        gfx.roundRect(-btnSize / 2 - 4, -halfH - 4, btnSize + 8, halfH * 2 + 8, 18);
         gfx.stroke();
         gfx.strokeColor = withAlpha(C.brand.primary, 255);
         gfx.lineWidth = 2;
-        gfx.roundRect(-btnSize / 2 - 1, -btnSize / 2 - 1, btnSize + 2, btnSize + 2, 15);
+        gfx.roundRect(-btnSize / 2 - 1, -halfH - 1, btnSize + 2, halfH * 2 + 2, 15);
         gfx.stroke();
       }
 
       gfx.fillColor = isSelected
         ? C.brand.primary
         : withAlpha(C.text.secondary, 255);
-      gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 14);
+      gfx.roundRect(-btnSize / 2, -halfH, btnSize, halfH * 2, 14);
       gfx.fill();
 
       const level = levelConfigs[this.app.currentLevelIndex];
       const tool = availableTools[index];
       if (tool && !level.allowedTools.includes(tool.type)) {
         gfx.fillColor = new Color(255, 100, 100, 60);
-        gfx.roundRect(-btnSize / 2, -btnSize / 2, btnSize, btnSize, 14);
+        gfx.roundRect(-btnSize / 2, -halfH, btnSize, halfH * 2, 14);
         gfx.fill();
       }
     });

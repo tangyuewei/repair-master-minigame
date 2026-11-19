@@ -121,7 +121,8 @@ export class CollectionView {
     }
 
     // Tab切换按钮（圆角胶囊样式 + 矢量图标）
-    const tabY = DESIGN_HEIGHT / 2 - 150;
+    // y=482：与顶部装饰线(522)净距 15（2026-11-19：原 -150=490 仅 3px）
+    const tabY = DESIGN_HEIGHT / 2 - 158;
     const albumTabBtn = createIconTextButton(
       this.app.collectionView, 'AlbumTab', 'book', '关卡图鉴', 200, 50,
       () => { this.app.collectionTab = 'album'; this.app.collectionPage = 0; this.showCollection(false); },
@@ -309,11 +310,12 @@ export class CollectionView {
       const iconLabel = createLabel(card, 'Icon', icon, 56, new Color(255, 255, 255, 230));
       iconLabel.node.setPosition(0, 35, 0);
 
-      // 名称 — 白色，更醒目
+      // 名称 — 白色，更醒目（y 走垂直布局契约：与下方星标保持 ≥8px 净距，
+      // 原 -half+52 与星标盒重叠 8px，2026-11-19）
       const maxNameLen = 8;
       const displayName = name.length > maxNameLen ? name.slice(0, maxNameLen) + '…' : name;
       const nameLabel = createLabel(card, 'Name', displayName, 22, new Color(255, 255, 255, 240));
-      nameLabel.node.setPosition(0, -half + 52, 0);
+      nameLabel.node.setPosition(0, -half + 68, 0);
 
       // 星级显示（金色星星）
       if (stars > 0) {

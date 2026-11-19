@@ -64,7 +64,8 @@ export class PauseView {
     accent.fill();
 
     const title = createLabel(this.app.pauseView, 'Title', '游戏暂停', Tokens.fontSize.lg, C.text.primary);
-    title.node.setPosition(0, panelH / 2 - 80, 0);
+    // y 走垂直布局契约：与下方提示行（y=panelH/2-122）保持 ≥12px 净距（原 -80 仅 7px，2026-11-19）
+    title.node.setPosition(0, panelH / 2 - 74, 0);
 
     const tip = createLabel(this.app.pauseView, 'Tip', '深呼吸，慢慢来', Tokens.fontSize.sm, C.text.muted);
     tip.node.setPosition(0, panelH / 2 - 122, 0);
