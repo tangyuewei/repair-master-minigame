@@ -21,94 +21,239 @@ import type {
   LevelConfig, LevelResult, RepairToolType, ToolConfig, ProgressData, CompanionSaveData, DailyCommissionSave,
 } from '../../domain/types.ts';
 import type { GameApp } from '../GameApp.ts';
-import { SHOP_ITEMS } from '../../domain/shopConfig.ts';
+import { SHOP_ITEMS, type ShopItemType } from '../../domain/shopConfig.ts';
 import { getDailyChallengeType, getDailyChallengeLevelIndex, isDailyChallengeCompleted, getTodayStr, CHALLENGE_INFO } from '../../domain/dailyChallenge.ts';
 import { generateEndlessLevel, pickRandomLevel, calcEndlessScore, createEndlessRng } from '../../domain/endlessMode.ts';
 
+// ── 商店分页展示模型（纯展示层派生数据，shopConfig.ts 保持纯数据不改）────────
+
+interface ShopPageDef {
+  readonly title: string;
+  readonly icon: IconName;
+  readonly color: Color;
+  readonly types: readonly ShopItemType[];
+}
+
+/** 4 页分组定义；每页 items = SHOP_ITEMS.filter(i => def.types.includes(i.type))，页内顺序沿用原顺序 */
+const SHOP_PAGE_DEFS: readonly ShopPageDef[] = [
+  { title: '消耗道具', icon: 'refresh', color: C.semantic.info, types: ['extraUndo', 'extraTime', 'comboProtect'] },
+  { title: '永久升级', icon: 'infinity', color: C.semantic.special, types: ['permanent'] },
+  { title: '礼包', icon: 'gift', color: C.brand.accentDark, types: ['bundle'] },
+  { title: '特殊道具', icon: 'diamond', color: C.brand.coral, types: ['special'] },
+];
+
+/** 商品 id → 矢量图标名；显示层只读此映射，不再读取商品配置里的 emoji 图标字段 */
+const SHOP_ICON: Record<string, IconName> = {
+  extra_undo: 'refresh',
+  extra_time: 'timer',
+  combo_shield: 'lock',
+  combo_boost: 'bolt',
+  permanent_undo: 'book',
+  permanent_time: 'infinity',
+  permanent_combo: 'trophy',
+  starter_bundle: 'gift',
+  mastery_bundle: 'sparkle',
+  scoring_boost: 'diamond',
+  level_skip: 'play',
+  reward_multiplier: 'coin',
+};
+
+/** 每页固定 4 个槽位的面板 y 坐标（面板中心原点，y 向上）；不足 4 项高位留白 */
+const SHOP_SLOT_Y: readonly number[] = [232, 114, -4, -122];
 
 /**
  * ModalHost — 从 GameApp 拆分的视图控制器（P0-3 架构拆分）。
  * 仅负责 UI 构建与本地交互；跨视图导航/共享状态经 app 回到 GameApp 编排层。
  */
 export class ModalHost {
+  /** 商店当前页唯一真源（会话级实例字段，跨 replacePopup 存活；buildShopPopup 内不得用局部页码） */
+  private shopPage = 0;
+
   constructor(readonly app: GameApp) {}
 
   /** 构建商店弹窗（完整构建但不压栈，供 showShop / replacePopup 复用） */
   buildShopPopup(): Node {
     const progress = this.app.context.loadProgress();
-    const popup = this.createPopupOverlay(this.app.menuView, '商店', 580, 700);
+    // 面板 640×920；点面板外关闭判定由 createPopupOverlay 按 width/2,height/2 自动同步
+    const popup = this.createPopupOverlay(this.app.menuView, '商店', 640, 920);
 
-    // 代币余额
-    const coinsLabel = createLabel(popup, 'Coins', `💰 ${progress.coins}`, 36, new Color(180, 140, 20));
-    coinsLabel.node.setPosition(0, 280, 0);
+    // 页码唯一真源是实例字段 this.shopPage；build 内只读，不声明局部页码
+    const def = SHOP_PAGE_DEFS[this.shopPage];
+    const items = SHOP_ITEMS.filter((item) => def.types.includes(item.type));
 
-    // 商品列表
-    SHOP_ITEMS.forEach((item, i) => {
-      const y = 200 - i * 120;
+    // ── 代币余额（y=368）：coin 图标独立子节点 + 数值 ──
+    const coinsLabel = createLabel(popup, 'Coins', `${progress.coins}`, 30, C.brand.accentDark);
+    coinsLabel.node.setPosition(30, 368, 0);
+    const coinsIcon = createGraphics(popup, 'CoinsIcon');
+    coinsIcon.fillColor = C.brand.accentDark;
+    coinsIcon.strokeColor = C.brand.accentDark;
+    coinsIcon.lineWidth = 2.2;
+    drawIcon(coinsIcon, 'coin', -50, 368, 32);
+
+    // ── 分隔线（y=338，560×2）──
+    const divider = createGraphics(popup, 'Divider');
+    divider.fillColor = withAlpha(C.brand.primary, 30);
+    divider.rect(-280, 337, 560, 2);
+    divider.fill();
+
+    // ── 分类标签（y=306）：组图标 + 标题 + 该页数量 ──
+    const categoryLabel = createLabel(popup, 'CategoryTitle', def.title, Tokens.fontSize.base, def.color);
+    categoryLabel.node.setPosition(0, 306, 0);
+    const categoryIcon = createGraphics(popup, 'CategoryIcon');
+    categoryIcon.fillColor = def.color;
+    categoryIcon.strokeColor = def.color;
+    categoryIcon.lineWidth = 2.2;
+    drawIcon(categoryIcon, def.icon, -70, 306, 24);
+    const countLabel = createLabel(popup, 'CategoryCount', `(${items.length})`, Tokens.fontSize.sm, C.text.muted);
+    countLabel.node.setPosition(180, 306, 0);
+
+    // ── 列表容器：仅作容器不做布局偏移；整棵 popup 由 replacePopup 重建，翻页不手动删子节点 ──
+    const listRoot = new Node('ListRoot');
+    listRoot.setParent(popup);
+    listRoot.layer = UI_2D_LAYER;
+    listRoot.addComponent(UITransform).setContentSize(560, 720);
+    listRoot.setPosition(0, 0, 0);
+
+    // ── 当前页商品：页内第 k 件填入槽位 k；不足 4 件高位留白 ──
+    items.forEach((item, k) => {
+      const slotY = SHOP_SLOT_Y[k];
       const owned = !item.consumable && progress.purchasedItems.includes(item.id);
 
-      // 物品行背景（浅白半透明）
-      const rowBg = createGraphics(popup, `ShopRow${i}`);
-      rowBg.fillColor = new Color(255, 255, 255, 120);
-      rowBg.roundRect(-250, y - 40, 500, 90, 12);
+      const row = new Node(`RowSlot${k}`);
+      row.setParent(listRoot);
+      row.layer = UI_2D_LAYER;
+      row.addComponent(UITransform).setContentSize(560, 100);
+      row.setPosition(0, slotY, 0);
+
+      // 行底（独立 Graphics 节点）
+      const rowBg = createGraphics(row, `Bg_${item.id}`);
+      rowBg.fillColor = owned ? withAlpha(C.surface.sunken, 160) : withAlpha(C.surface.card, 220);
+      rowBg.roundRect(-280, -50, 560, 100, Tokens.radius.md);
       rowBg.fill();
+      rowBg.strokeColor = withAlpha(C.brand.primary, 40);
+      rowBg.lineWidth = 1.5;
+      rowBg.stroke();
 
-      // 图标 + 名称
-      const nameLabel = createLabel(popup, `ShopName${i}`, `${item.icon} ${item.displayName}`, 28, new Color(60, 50, 35));
-      nameLabel.node.setPosition(-100, y + 15, 0);
+      // 商品图标（独立子节点 Graphics，避免被行底重画盖住）
+      const iconGfx = createGraphics(row, `Icon_${item.id}`);
+      const iconColor = owned ? withAlpha(def.color, 140) : def.color;
+      iconGfx.fillColor = iconColor;
+      iconGfx.strokeColor = iconColor;
+      iconGfx.lineWidth = 2.2;
+      drawIcon(iconGfx, SHOP_ICON[item.id], -240, 0, 48);
 
-      // 描述
-      const descLabel = createLabel(popup, `ShopDesc${i}`, item.description, 20, new Color(120, 110, 95));
-      descLabel.node.setPosition(-100, y - 15, 0);
+      // 名称：createLabel 默认居中，必须改 LEFT + 固定 contentSize，否则文字起排位置错误
+      const nameLabel = createLabel(row, `Name_${item.id}`, item.displayName, Tokens.fontSize.md, C.text.primary);
+      nameLabel.horizontalAlign = HorizontalTextAlignment.LEFT;
+      nameLabel.node.getComponent(UITransform)!.setContentSize(320, 40);
+      nameLabel.node.setPosition(-40, 22, 0);
 
-      // 购买按钮
-      const btnText = owned ? '已拥有' : `💰 ${item.cost}`;
-      const buyBtn = createButton(popup, `BuyBtn${i}`, btnText, 120, 44, () => {
-        const current = this.app.context.loadProgress();
-        const newCoins = current.coins - item.cost;
-        if (newCoins < 0) {
-          this.app.showFloatingText('代币不足!', new Color(239, 68, 68), 0);
-          return;
-        }
-        const updated = { ...current, coins: newCoins };
-        if (!item.consumable) {
-          updated.purchasedItems = [...current.purchasedItems, item.id];
-        }
-        this.app.context.saveProgress(updated);
-        this.app.audio.playEffect('sfx-reward', 0.5);
-        this.app.showFloatingText(`购买成功!`, C.brand.primary, 0);
-        // 同帧原子替换：先构建新商店，再 retire 旧弹窗，避免双遮罩叠加
-        this.app.ui.replacePopup(() => this.buildShopPopup());
-      });
-      buyBtn.setPosition(180, y, 0);
-      const buyGfx = buyBtn.getComponent(Graphics);
-      if (buyGfx) {
-        buyGfx.fillColor = owned ? new Color(180, 175, 165) : C.brand.primary;
-        buyGfx.roundRect(-60, -22, 120, 44, 22);
-        buyGfx.fill();
-      }
-      // 已拥有时按钮文字改为深色
+      // 描述：同样 LEFT 对齐
+      const descLabel = createLabel(row, `Desc_${item.id}`, item.description, Tokens.fontSize.sm, C.text.secondary);
+      descLabel.horizontalAlign = HorizontalTextAlignment.LEFT;
+      descLabel.node.getComponent(UITransform)!.setContentSize(320, 36);
+      descLabel.node.setPosition(-40, -22, 0);
+
+      // 购买 / 已拥有按钮
       if (owned) {
-        const buyLbl = buyBtn.getChildByName('Label')?.getComponent(Label);
-        if (buyLbl) buyLbl.color = new Color(80, 70, 55);
+        const ownedBtn = createButton(row, `Owned_${item.id}`, '已拥有', 140, 48, () => {});
+        ownedBtn.setPosition(205, 0, 0);
+        const ownedGfx = ownedBtn.getComponent(Graphics);
+        if (ownedGfx) {
+          ownedGfx.fillColor = C.surface.sunken;
+          ownedGfx.roundRect(-70, -24, 140, 48, 24);
+          ownedGfx.fill();
+        }
+        const ownedLbl = ownedBtn.getChildByName('Label')?.getComponent(Label);
+        if (ownedLbl) ownedLbl.color = C.text.muted;
+      } else {
+        const buyBtn = createIconTextButton(row, `Buy_${item.id}`, 'coin', `${item.cost}`, 140, 48, () => {
+          const current = this.app.context.loadProgress();
+          const newCoins = current.coins - item.cost;
+          if (newCoins < 0) {
+            this.app.showFloatingText('代币不足!', C.semantic.danger, 0);
+            return;
+          }
+          const updated = { ...current, coins: newCoins };
+          if (!item.consumable) {
+            updated.purchasedItems = [...current.purchasedItems, item.id];
+          }
+          this.app.context.saveProgress(updated);
+          this.app.audio.playEffect('sfx-reward', 0.5);
+          this.app.showFloatingText('购买成功!', C.brand.primary, 0);
+          // this.shopPage 不变 → 购买后页码保持；整棵重建走 replacePopup 避免双遮罩
+          this.app.ui.replacePopup(() => this.buildShopPopup());
+        });
+        buyBtn.setPosition(205, 0, 0);
+        const buyGfx = buyBtn.getComponent(Graphics);
+        if (buyGfx) {
+          buyGfx.fillColor = C.brand.primary;
+          buyGfx.roundRect(-70, -24, 140, 48, 24);
+          buyGfx.fill();
+        }
       }
     });
 
-    // 关闭按钮
-    const closeBtn = createButton(popup, 'Close', '✕ 关闭', 200, 50, () => this.dismissMenuPopup(popup));
-    closeBtn.setPosition(0, -300, 0);
+    // ── 页码导航（y=-232）：边界页按钮置禁用态（仍注册回调，gotoPage 内 no-op） ──
+    const prevDisabled = this.shopPage === 0;
+    const nextDisabled = this.shopPage === SHOP_PAGE_DEFS.length - 1;
+
+    const prevBtn = createButton(popup, 'PrevPage', '上一页', 180, 52, () => this.gotoPage(this.shopPage - 1));
+    prevBtn.setPosition(-200, -232, 0);
+    if (prevDisabled) {
+      const prevGfx = prevBtn.getComponent(Graphics);
+      if (prevGfx) {
+        prevGfx.fillColor = C.surface.sunken;
+        prevGfx.roundRect(-90, -26, 180, 52, 26);
+        prevGfx.fill();
+      }
+      const prevLbl = prevBtn.getChildByName('Label')?.getComponent(Label);
+      if (prevLbl) prevLbl.color = C.text.muted;
+    }
+
+    const navIndicator = createLabel(
+      popup, 'PageIndicator', `第 ${this.shopPage + 1} / ${SHOP_PAGE_DEFS.length} 页`,
+      Tokens.fontSize.base, C.text.secondary,
+    );
+    navIndicator.node.setPosition(0, -232, 0);
+
+    const nextBtn = createButton(popup, 'NextPage', '下一页', 180, 52, () => this.gotoPage(this.shopPage + 1));
+    nextBtn.setPosition(200, -232, 0);
+    const nextGfx = nextBtn.getComponent(Graphics);
+    if (nextGfx) {
+      nextGfx.fillColor = nextDisabled ? C.surface.sunken : C.brand.primary;
+      nextGfx.roundRect(-90, -26, 180, 52, 26);
+      nextGfx.fill();
+    }
+    if (nextDisabled) {
+      const nextLbl = nextBtn.getChildByName('Label')?.getComponent(Label);
+      if (nextLbl) nextLbl.color = C.text.muted;
+    }
+
+    // ── 关闭按钮（x=0, y=-360，纯文字，与行底 -172 / 导航底 -258 均不重叠）──
+    const closeBtn = createButton(popup, 'Close', '关闭', 200, 52, () => this.dismissMenuPopup(popup));
+    closeBtn.setPosition(0, -360, 0);
     const closeGfx = closeBtn.getComponent(Graphics);
     if (closeGfx) {
-      closeGfx.fillColor = new Color(180, 175, 165);
-      closeGfx.roundRect(-100, -25, 200, 50, 25);
+      closeGfx.fillColor = withAlpha(C.text.secondary, 255);
+      closeGfx.roundRect(-100, -26, 200, 52, 26);
       closeGfx.fill();
     }
     const closeLbl = closeBtn.getChildByName('Label')?.getComponent(Label);
-    if (closeLbl) closeLbl.color = new Color(60, 50, 35);
+    if (closeLbl) closeLbl.color = C.text.primary;
     return popup;
   }
 
+  /** 翻页：改实例字段 → 整棵 popup 走 replacePopup 原子重建（build 内读 this.shopPage） */
+  private gotoPage(next: number): void {
+    if (next < 0 || next >= SHOP_PAGE_DEFS.length || next === this.shopPage) return;
+    this.shopPage = next;
+    this.app.ui.replacePopup(() => this.buildShopPopup());
+  }
+
   showShop(): void {
+    // 每次打开从第 0 页开始，体验更可控（关闭时不在回调里重置，实例字段保持有效）
+    this.shopPage = 0;
     this.app.ui.pushPopup(this.buildShopPopup());
   }
 

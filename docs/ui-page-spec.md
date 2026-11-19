@@ -4,7 +4,8 @@
 > 适用范围：7 个全屏视图 + 6 个弹窗/浮层，共 13 个页面。
 > 真源优先级：`DesignTokens.ts`（运行时唯一真源）> `uiPrimitives.ts`（原语）> `IconDrawer.ts`（图标）> `DESIGN.md`（对照说明）> 本文。
 > 本文是对现状的规范化重构蓝图；文中"⚠ 现状"标注来自对现有代码的逐行审读，是必须修正的错乱根因。
-> **本次修订（P0 弹窗修复）**：新增 §5「弹窗与浮层统一架构（P0 修复）」，专治用户截图中的"弹窗叠加 / 透出 / 截断"。§5 是对 §2.4、§4.8–4.14 的细化与修订（含对已修一轮代码的现状纠正），**不推翻 §2 的全屏视图编排**；原「验收清单」顺延为 §6。
+> **本次修订（P0 弹窗修复）**：新增 §5「弹窗与浮层统一架构（P0 修复）」，专治用户截图中的"弹窗叠加 / 透出 / 截断"。§5 是对 §2.4、§4.8–4.14 的细化与修订（含对已修一轮代码的现状纠正），**不推翻 §2 的全屏视图编排**；原「验收清单」的编号见下行（本次已再顺延为 §7）。
+> **本次再修订（P0 商店列表）**：新增 §6「商店列表展示方案（P0 修复）」，以"按类别分页"替换溢出列表，专治用户截图中的"商品溢出面板 / 显示不全 / 错乱 / 关闭按钮压住商品"。原「验收清单」再顺延为 **§7**。§6 是 §4.8 的升级版，商店实现**以 §6 为准**。
 
 ---
 
@@ -459,7 +460,7 @@ showXxx():
 - **令牌/图标**：行底 `withAlpha(C.surface.card,.47)`；已拥有按钮=灰、购买按钮=`C.brand.primary`；代币不足飘字 `C.semantic.danger`。
 - **按钮层级**：购买=主（代币足）/禁用次（已拥有）；关闭=次。
 - **文案风格**：价格 `💰{cost}`（改矢量 coin）；"购买成功!"/"代币不足!"短反馈。
-- **错位风险点**：⚠ 商品数量 ×120 步长需保证末行不越过面板底 -350；⚠ `createPopupOverlay` 压栈/挂载顺序（§2.4）；⚠ 购买成功后 `dismissMenuPopup(popup); showShop()` 重建，需确保旧弹窗先出栈销毁。
+- **错位风险点**：⚠ 商品数量 ×120 步长需保证末行不越过面板底 -350；⚠ `createPopupOverlay` 压栈/挂载顺序（§2.4）；⚠ 购买成功后 `dismissMenuPopup(popup); showShop()` 重建，需确保旧弹窗先出栈销毁。**→ 上述三项已由 §6 的"按类别分页 + 固定 4 槽位 + 页码存实例字段 + replacePopup 重建"彻底解决；商店实现以 §6 为准，本节仅保留为改造前的现状对照。**
 
 ### 4.9 成就面板 AchievementPanel（浮层）
 
@@ -846,9 +847,306 @@ grep -n "const boardSize = 600" assets/scripts/cocos/AchievementPanel.ts      # 
 
 ---
 
-## 6. 验收清单
+## 6. 商店列表展示方案（P0 修复）
 
-### 6.1 编译与静态检查
+> 本章专治用户截图的"商品溢出面板、显示不全、错乱、✕关闭压住商品"。
+> §5 管弹窗**生命周期**（怎么活、怎么死、怎么原子重建），本章管商店**内容层**（12 件商品怎么摆、怎么翻、怎么重绘）。两者叠加才完整：**任何重建都必须走 §5.2.3 的 `ui.replacePopup(...)`，不得另起炉灶。**
+> 约定同 §5：720×1280，原点屏幕中心，y 向上；面板内元素坐标以**面板中心**为原点。
+> 真源：`shopConfig.ts`（SHOP_ITEMS 12 项）、`DesignTokens.ts`（令牌）、`IconDrawer.ts`（27 图标）、`uiPrimitives.ts`（原语签名）。
+> 现状病根（用户已核实，作为设计输入）：12 项以 `y = 200 - i*120` 绘制，i=11 时 y=-1120；面板仅 580×700（可视 y∈[-350,350]），i=5..11 全溢出且无裁剪；关闭按钮 y=-300 与第 5 项（y=-280，占 -325~-235）重叠。
+
+### 6.1 方案选型：明确推荐"分页"
+
+#### 6.1.1 两种方案在 Cocos 程序化 UI 下的成本/风险对比
+
+| 维度 | 滚动条（拖拽列表） | 分页（推荐） |
+|---|---|---|
+| 视口裁剪 | 无 ScrollView/prefab，无 Mask 组件可用；需手写 cull（只渲染可见项）。§5.5 已记录成就列表因手写 cull 的 `margin` 口径不一致，导致"最后一项被底边截断"——**同类 bug 会在商店复现** | 每页只 build 4 个槽位，天然不溢出，**零裁剪代码、零越界风险** |
+| 触摸事件 | 需在列表节点上手写 TOUCH_START/MOVE/END 跟踪 `getUILocation().y` 偏移，还要处理惯性/边界回弹；而 `createPopupOverlay` 已在 popup 根节点吞掉 TOUCH_START/MOVE/END 并 `propagationStopped=true`（`ModalHost.ts:242-244`），拖拽手势会被吞或与"点面板外关闭"判定互相误触发 | 只有"上一页/下一页/关闭/购买"点击，全部复用现有 `createButton` 的成熟 TOUCH_END 回调与按压回弹（`uiPrimitives.ts:298-326`）；**不引入任何新触摸节点** |
+| 与项目历史崩溃的关系 | 项目多次因"触摸节点无 UITransform / 销毁时序"崩溃（§2.3 第4步、§5.2）。滚动需新建拖拽节点 → 每建一个就多一个 `UITransform` + `off` 监听的合规检查点，且 `replacePopup` 整树重建时拖拽中指状态必须清零，否则悬空引用 | 无新增触摸节点、无拖拽状态；重建前后状态只有一个数字 `shopPage`，易保证合规 |
+| 购买后重建保持 | 需保存浮点滚动偏移，重建后重设 content 位置并重新触发 cull；偏移与 cull 口径稍有不一致就会"重建后错位/空白" | 只需保存页索引（0..3），重建时按索引 slice 即可，**天然稳定** |
+| 与商品数据的契合 | 12 项混合 4 类，滚动是扁平长列表，类别信息只能靠行内角标弱提示 | `type` 天然分 4 组（消耗4/永久3/礼包2/特殊3）→ **恰好 4 页**，每页一个明确类别标题，信息架构更清楚 |
+| 实现/回归成本 | 高（裁剪 + 手势 + 边界 + 惯性 + 重建偏移 5 处新逻辑） | 低（约 1 处状态 + 3 个按钮回调，复用全部现有原语） |
+
+#### 6.1.2 结论
+
+**选分页，且按 `SHOP_ITEMS.type` 分成 4 页。** 理由三句话：① 12 项刚好按类别分成 4/3/2/3 四组，分页后每页最多 4 行，从根上消灭溢出与裁剪需求；② 项目无 ScrollView、无 Mask，且历史多次因触摸节点/销毁时序崩溃，分页不新增任何拖拽手势节点，风险远低于滚动；③ 用户明说"滚动条或下一页更好"，分页在 Cocos 程序化 UI 下是**成本更低、回归更稳、信息更清晰**的那一个，并天然满足"购买后整树重建仍保持位置"。
+
+### 6.2 分页数据模型
+
+#### 6.2.1 分组与页序（4 页，12 项全覆盖）
+
+在 `ModalHost.ts` 模块级派生页定义（**不改 shopConfig.ts**，它保持纯数据）：
+
+```
+const SHOP_PAGE_DEFS = [
+  { title: '消耗道具', icon: 'refresh',  color: C.semantic.info,     types: ['extraUndo','extraTime','comboProtect'] },
+  { title: '永久升级', icon: 'infinity', color: C.semantic.special,  types: ['permanent'] },
+  { title: '礼包',     icon: 'gift',     color: C.brand.accentDark,  types: ['bundle'] },
+  { title: '特殊道具', icon: 'diamond',  color: C.brand.coral,       types: ['special'] },
+] as const;
+// 每页 items = SHOP_ITEMS.filter(i => def.types.includes(i.type))；页内顺序沿用 SHOP_ITEMS 原顺序。
+```
+
+| 页索引 | 类别标题 | type | 项数 | 商品 id（页内顺序） | 组图标 / 组色 |
+|---|---|---|---|---|---|
+| 0 | 消耗道具 | extraUndo / extraTime / comboProtect | 4 | extra_undo, extra_time, combo_shield, combo_boost | `refresh` / `C.semantic.info` |
+| 1 | 永久升级 | permanent | 3 | permanent_undo, permanent_time, permanent_combo | `infinity` / `C.semantic.special` |
+| 2 | 礼包 | bundle | 2 | starter_bundle, mastery_bundle | `gift` / `C.brand.accentDark` |
+| 3 | 特殊道具 | special | 3 | scoring_boost, level_skip, reward_multiplier | `diamond` / `C.brand.coral` |
+
+- 总页数：`SHOP_PAGE_DEFS.length = 4`。
+- 每页条数：2~4，**统一预留 4 个槽位**（不足的槽位不 build，留白），保证页码导航/关闭按钮位置恒定不跳动。
+- 全覆盖断言：`SHOP_PAGE_DEFS.flatMap(d => d.items).length === SHOP_ITEMS.length`（=12），且 id 集合相等（见 §6.7.2）。
+
+#### 6.2.2 页码存储位置（关键 · 最易错）
+
+**必须存 `ModalHost` 实例字段，绝不存 popup 局部变量或节点。**
+
+```
+class ModalHost {
+  private shopPage = 0;   // ← 唯一真源，会话级；buildShopPopup / 回调都读它
+  ...
+}
+```
+
+原因链：
+- `replacePopup(() => this.buildShopPopup())`（`ModalHost.ts:81`、`§5.2.3`）每次都 `new` 一棵新 popup 子树；任何 `const page = ...` / `let page = ...` 写在 `buildShopPopup` 里都会随旧节点 retire 一起丢失，购买后必然弹回第 0 页。
+- `ModalHost` 由 `GameApp` 长生命周期持有，实例字段跨 `replacePopup` 存活；`shopPage` 只是一个 0..3 的整数，无悬空引用风险。
+- 翻页与购买**统一改同一字段、走同一重建路径**：
+
+```
+// 翻页
+const gotoPage = (next: number) => {
+  if (next < 0 || next >= SHOP_PAGE_DEFS.length || next === this.shopPage) return;
+  this.shopPage = next;                                   // ① 先改实例字段
+  this.app.ui.replacePopup(() => this.buildShopPopup());  // ② 整棵重建，build 内读 this.shopPage
+};
+
+// 购买成功（沿用 §5.2.3，勿改回 dismiss+showShop）
+this.app.ui.replacePopup(() => this.buildShopPopup());    // this.shopPage 不变 → 页码保持
+```
+
+- `buildShopPopup()` **禁止**出现 `const page` / `let page` / 从节点读页码；开头只允许 `const def = SHOP_PAGE_DEFS[this.shopPage]`。
+- 重置时机：默认**不重置**（会话内保持上次浏览页，体验更好）。若某业务要求"每次打开从第 0 页开始"，只在 `showShop()` 入口显式 `this.shopPage = 0`，**不要**在关闭回调里重置（关闭后实例字段仍有效）。
+
+#### 6.2.3 页边界与禁用态
+
+- 上一页：`gotoPage(this.shopPage - 1)`；`shopPage === 0` 时按钮置禁用（底 `C.surface.sunken`、文字 `C.text.muted`），点击 no-op 或飘字"已是第一页"。
+- 下一页：`gotoPage(this.shopPage + 1)`；`shopPage === 3` 时禁用。
+- 页码指示：`第 ${this.shopPage + 1} / ${SHOP_PAGE_DEFS.length} 页`，`Tokens.fontSize.base`(22) / `C.text.secondary`。
+
+### 6.3 面板尺寸与逐行坐标
+
+#### 6.3.1 面板尺寸
+
+`this.createPopupOverlay(this.app.menuView, '商店', 640, 920)` → 挂 `PopupLayer`（§5.2.4），可视 y∈[-460,460]，x∈[-320,320]。
+放大面板（原 580×700）是为容纳"4 行 + 导航 + 关闭"且不重叠；`createPopupOverlay` 的"点面板外关闭"判定用传入的 `width/2,height/2`（`ModalHost.ts:247`），会随 640×920 自动同步——**禁止再硬编码 `boardSize/2=300`**。
+
+#### 6.3.2 可用区推导链（自顶向下，单位 px）
+
+```
+面板顶 +460
+  → 标题 y=420（height/2-40，字号36，与 `createPopupOverlay` 一致）
+  → 代币余额 y=368（coin 图标 + 数值，30pt）
+  → 分隔线 y=338（560×2）
+  → 分类标签 y=306（组图标 24 + 标题 22pt / base）
+  → 列表槽位区：行0=232 / 行1=114 / 行2=-4 / 行3=-122（步长118，行高100）
+       行3 底边 = -122-50 = -172
+  → 页码导航 y=-232（上一页/下一页 180×52，页码指示居中）
+       导航顶边 = -232+26 = -206  → 与行3底 -172 留 34px 间隙 ✓
+  → 关闭按钮 y=-360（200×52）
+       关闭顶边 = -360+26 = -334 < 导航底边 -258 ✓
+       关闭底边 = -360-26 = -386 > 面板底 -460（余量74）✓
+面板底 -460
+```
+
+#### 6.3.3 每页商品逐行 y 坐标（固定 4 槽位）
+
+| 槽位 | 中心 y | 行底（roundRect 相对行节点） | 占用 y 区间 | 令牌 |
+|---|---|---|---|---|
+| 0 | **232** | `roundRect(-280,-50,560,100,14)` | [182, 282] | 行底 `withAlpha(C.surface.card,220)` + 描边 `withAlpha(C.brand.primary,40)` |
+| 1 | **114** | 同上 | [64, 164] | 同上 |
+| 2 | **-4** | 同上 | [-54, 46] | 同上 |
+| 3 | **-122** | 同上 | [-172, -72] | 同上 |
+
+- 行步长 = 118，行高 = 100，**行间距 = 18**。
+- 实现：建一个 `ListRoot` 节点（UITransform 560×720，`setParent(popup)`，`setPosition(0,0,0)`——仅作容器不做布局偏移）；4 行节点 `RowK` 作为其子节点 `setPosition(0, slotY, 0)`，slotY 直接用上表面板坐标；**翻页不手动删子节点**，整棵 `replacePopup` 重建（§6.2.2）。
+- 页内第 k 件商品 → 槽位 k（k=0..items.length-1）；items.length<4 时高位槽位不 build，留白。
+
+### 6.4 分类标签、页码导航、关闭按钮
+
+#### 6.4.1 分类标签（分组标题）
+
+每页顶部一行，中心 (0, 306)：
+- 组图标：独立子节点 `Graphics`，`drawIcon(gfx, def.icon, -70, 306, 24)`，色 `def.color`（图标右缘 -58，距 4 字标题左缘约 -44 留 14px）。
+- 标题：`createLabel(popup, 'CategoryTitle', def.title, Tokens.fontSize.base /*22*/, def.color)`，`node.setPosition(0, 306, 0)`（图标与文字整体居中，图标可放文字左侧 x≈-70，按文字宽微调）。
+- 可选：右侧显示该页数量 `(${pageItems.length})`，`Tokens.fontSize.sm`(18) / `C.text.muted` @ x≈+180。
+- 4 页的 `def.icon`/`def.color` 见 §6.2.1 表；类别色同时驱动该页商品图标着色（§6.5.1）。
+
+#### 6.4.2 页码导航（y=-232）
+
+| 元素 | x | y | 尺寸 | 令牌 / 图标 |
+|---|---|---|---|---|
+| 上一页 `PrevPage` | -200 | -232 | 180×52 | `createButton`；常态底 `C.text.secondary` / 文字 `C.text.onBrand` "上一页"；禁用底 `C.surface.sunken` / 文字 `C.text.muted`。回调 `() => gotoPage(this.shopPage-1)` |
+| 页码指示 `PageIndicator` | 0 | -232 | 宽 200 | `createLabel(..., Tokens.fontSize.base /*22*/, C.text.secondary)`，文本 `第 n / 4 页` |
+| 下一页 `NextPage` | +200 | -232 | 180×52 | `createButton`；常态底 `C.brand.primary` / 文字 `C.text.onBrand` "下一页"；禁用态同上。回调 `() => gotoPage(this.shopPage+1)` |
+
+- 图标说明：`IconDrawer` 现有 27 图标**无左右箭头、无 close**（见 `ALL_ICON_NAMES`），故导航与关闭一律用**纯中文文字**（"上一页/下一页/关闭"），不用 emoji、也不强行套用不相干图标；待后续补 `arrowLeft/arrowRight/close` 图标再替换（§1.6 的 ✕ 矢量化目标届时统一处理）。
+- 布局校验：上一页占 x∈[-290,-110]，页码指示约 [-100,100]，下一页占 [110,290]，互不重叠且都在面板半宽 320 内 ✓。
+
+#### 6.4.3 关闭按钮（新位置，不与列表冲突）
+
+| 元素 | x | y | 尺寸 | 令牌 |
+|---|---|---|---|---|
+| 关闭 `Close` | 0 | **-360** | 200×52 | `createButton(popup,'Close','关闭',200,52,()=>this.dismissMenuPopup(popup))`；底 `withAlpha(C.text.secondary,255)` / 文字 `C.text.primary`；用 `getComponent(Graphics)` 重画 `roundRect(-100,-26,200,52,Tokens.radius.full)`（现存写法可保留，注意与 createButton 共用同一 Graphics，属覆盖重画非重复 addComponent） |
+
+- 与列表底（-172）、导航底（-258）均留 ≥76px 间隙，彻底解决"✕关闭压住永久记忆"。
+- 沿用 §5.2.4：关闭走 `dismissMenuPopup` → `ui.popPopup` → 内部 `retirePopup` 统一 off + 延迟销毁；调用方不再手写 `clearTouchListenersRecursive`。
+
+### 6.5 商品行重绘规范
+
+#### 6.5.1 id → IconName 映射（12 项，全部用矢量图标替代 emoji）
+
+映射原则：优先取**语义**而非 emoji 字面；`IconDrawer` 无 `shield/rocket/star` 图标时取最接近的现有图标（见 §6.1.1 对"读全文件"的要求）。
+
+| id | 名称 | 原 emoji | → IconName | 理由 |
+|---|---|---|---|---|
+| `extra_undo` | 时光倒流 | ⏪ | `refresh` | 回转/撤销语义 |
+| `extra_time` | 时间宝石 | 💎 | `timer` | "+30 秒"时间语义优先于宝石字面（`diamond` 留给稀有项） |
+| `combo_shield` | 连击护盾 | 🛡️ | `lock` | 库无 shield；"保留 70% 连击"=锁定，取 `lock` |
+| `combo_boost` | 连击狂热 | 🔥 | `bolt` | 2x 加成/狂热 = 闪电 |
+| `permanent_undo` | 永久记忆 | 🧠 | `book` | 永久记录 = 记忆手册 |
+| `permanent_time` | 时间扭曲 | ⏳ | `infinity` | 永久 +15 秒，∞ 表永久 |
+| `permanent_combo` | 连击大师 | ⚡ | `trophy` | 大师/精通 = 奖杯 |
+| `starter_bundle` | 新手礼包 | 🎁 | `gift` | 礼包 |
+| `mastery_bundle` | 精通礼包 | 🏆 | `sparkle` | 进阶礼包（`gift/trophy` 已用于更贴切项） |
+| `scoring_boost` | 双倍积分 | ✨ | `diamond` | 稀有加倍 |
+| `level_skip` | 跳关卡 | 🚀 | `play` | 直接进入下一关（库无 rocket） |
+| `reward_multiplier` | 赏金猎人 | 💰 | `coin` | 金币 x3 |
+
+建议集中成映射表 `const SHOP_ICON: Record<string, IconName> = {...}`；显示层**只读 `SHOP_ICON[item.id]`，不再读 `item.icon`（那是 emoji 字段）**。
+
+#### 6.5.2 行内元素、字号/颜色令牌、已拥有态
+
+行内所有元素都 `setParent(RowK)`，坐标相对**行中心**（`RowK` 自身 `setPosition(0, slotY, 0)`，slotY 取 §6.3.3 的面板坐标）。层级如下，每个 `new Node` 都带 `UITransform` + `layer=UI_2D_LAYER`：
+
+```
+popup
+└─ ListRoot (UITransform 560×720, setPosition(0,0,0))
+   └─ RowK    (UITransform 560×100, setPosition(0, slotY, 0))
+      ├─ Bg   createGraphics(RowK,...)   → roundRect(-280,-50,560,100,14)
+      ├─ Icon createGraphics(RowK,'Icon') → drawIcon(gfx, SHOP_ICON[id], -240, 0, 48)
+      ├─ Name createLabel(RowK,...)      → setPosition(-40, 22, 0)
+      ├─ Desc createLabel(RowK,...)      → setPosition(-40, -22, 0)
+      └─ Buy  createIconTextButton(RowK,...) → setPosition(205, 0, 0)
+```
+
+下表坐标均相对 `RowK` 中心：
+
+| 元素 | 相对 x | 相对 y | 尺寸 | 令牌 / 图标 |
+|---|---|---|---|---|
+| 行底 | 0 | 0 | 560×100 圆角14 | `createGraphics(RowK,\`Bg_${id}\`)`；`fillColor=withAlpha(C.surface.card,220)`；描边 `withAlpha(C.brand.primary,40)`、lineWidth 1.5 |
+| 商品图标 | -240 | 0 | size 48 | **独立子节点** `Icon` 的 `Graphics`：`createGraphics(RowK,'Icon')` 取 gfx；`fillColor=strokeColor=def.color`（本页组色）；`drawIcon(gfx, SHOP_ICON[id], -240, 0, 48)` |
+| 名称 | -40（node 中心） | +22 | contentSize 320×40，左对齐 | `createLabel(RowK, ...)` 后设 `horizontalAlign=HorizontalTextAlignment.LEFT`；`Tokens.fontSize.md`(26) / `C.text.primary`；文本 `item.displayName`；`recommended` 项右侧可加 `sparkle` 小图标(size20, `C.brand.accent`) |
+| 描述 | -40（node 中心） | -22 | contentSize 320×36，左对齐 | `createLabel(RowK, ...)`，`Tokens.fontSize.sm`(18) / `C.text.secondary`；文本 `item.description` |
+| 价格按钮 | +205 | 0 | 140×48 | `createIconTextButton(RowK,\`Buy_${id}\`,'coin',\`${item.cost}\`,140,48,onBuy)` 后 `node.setPosition(205,0,0)`；按钮底 `C.brand.primary` / 文字 `C.text.onBrand` |
+
+- **左对齐落地写法**（`createLabel` 默认居中，必须改）：`const lbl = createLabel(RowK, 'Name', item.displayName, Tokens.fontSize.md, C.text.primary); lbl.horizontalAlign = HorizontalTextAlignment.LEFT; lbl.node.getComponent(UITransform)!.setContentSize(320,40); lbl.node.setPosition(-40, 22, 0);` → 文字左边缘落在 x=-200，与图标右缘(-216)留 16px；文字右缘 x=120，与价格按钮左缘(135)留 15px ✓。
+- **图标必须画在独立子节点**：`uiPrimitives.ts:279-282` 注释明确——调用方常对按钮父节点 `getComponent(Graphics)` 追加底色会盖住同节点图标；子节点渲染晚于父节点，图标才稳定可见。本方案行底已是独立 `Graphics` 节点，图标另起 `Icon` 子节点最稳。
+- **已拥有态**（仅 `consumable===false` 且 `progress.purchasedItems.includes(item.id)`）：价格按钮改为 `createButton(RowK,\`Owned_${id}\`,'已拥有',140,48,()=>{})`，底 `C.surface.sunken`、文字 `C.text.muted`，点击 no-op（或飘字"已拥有"）；图标 `withAlpha(def.color,140)` 降饱和；行底 `withAlpha(C.surface.sunken,160)`。判定沿用现有 `const owned = !item.consumable && progress.purchasedItems.includes(item.id)`（`ModalHost.ts:48`）。
+- **代币不足**：点击不扣款，`app.showFloatingText('代币不足!', C.semantic.danger, 0)`；余额与购买逻辑沿用 `ModalHost.ts:66-82`，仅把末尾重建改成 `replacePopup`（§6.2.2）。
+- **铁律**：以上每个 `new Node` 都 `setParent` + `layer=UI_2D_LAYER` + `UITransform`（`createGraphics/createLabel/createButton/createIconTextButton` 已内置）；触摸节点均有 UITransform；不重复 `addComponent(Graphics)`（行底/图标分节点）；回调不直接 destroy，统一 `replacePopup`/`dismissMenuPopup`。
+
+### 6.6 逐项坐标总表（可直接照抄）
+
+面板 640×920，以下均为**面板中心原点**坐标；令牌缩写见 §1.2/§1.3。
+
+| 元素 | 节点名 | x | y | w | h | 字号/令牌 | 图标 |
+|---|---|---|---|---|---|---|---|
+| 面板 | Popup / Panel | 0 | 0 | 640 | 920 | `drawWarmPanelBackground(gfx,640,920,Tokens.radius.lg)` | — |
+| 标题 | PopupTitle | 0 | **420** | — | — | 36 / `C.text.primary`（`createPopupOverlay` 内 `height/2-40`） | — |
+| 代币余额 | Coins | 0 | **368** | — | — | `createLabel(popup,'Coins',\`${progress.coins}\`,30,C.brand.accentDark)` @ x=+30 | `coin` 图标 `drawIcon(gfx,'coin',-50,368,32)` 独立子节点 / 同色 |
+| 分隔线 | Divider | 0 | **338** | 560 | 2 | `withAlpha(C.brand.primary,30)` | — |
+| 分类标签 | CategoryTitle | 0 | **306** | — | — | 22 / `def.color` | `def.icon` size24 @ x≈-70 |
+| 列表槽位0 | RowSlot0 | 0 | **232** | 560 | 100 | 见 §6.5.2 | `SHOP_ICON[id]` size48 @ x=-240 |
+| 列表槽位1 | RowSlot1 | 0 | **114** | 560 | 100 | 同上 | 同上 |
+| 列表槽位2 | RowSlot2 | 0 | **-4** | 560 | 100 | 同上 | 同上 |
+| 列表槽位3 | RowSlot3 | 0 | **-122** | 560 | 100 | 同上 | 同上 |
+| ├ 行内名称 | Name | -40 | 行y+22 | 320 | 40 | 26(`md`) / `C.text.primary`，LEFT | — |
+| ├ 行内描述 | Desc | -40 | 行y-22 | 320 | 36 | 18(`sm`) / `C.text.secondary`，LEFT | — |
+| └ 价格按钮 | Buy / Owned | +205 | 行y | 140 | 48 | 按钮 `C.brand.primary`+`C.text.onBrand`；已拥有 `C.surface.sunken`+`C.text.muted` | `coin`（仅未拥有） |
+| 上一页 | PrevPage | -200 | **-232** | 180 | 52 | 次色 / `C.text.onBrand`；禁用 `C.text.muted` | 无（纯文字） |
+| 页码指示 | PageIndicator | 0 | **-232** | 200 | — | 22(`base`) / `C.text.secondary` | 无 |
+| 下一页 | NextPage | +200 | **-232** | 180 | 52 | 主色 `C.brand.primary` / `C.text.onBrand`；禁用灰 | 无（纯文字） |
+| 关闭 | Close | 0 | **-360** | 200 | 52 | `withAlpha(C.text.secondary,255)` / `C.text.primary` | 无（纯文字） |
+
+### 6.7 回归验证清单
+
+#### 6.7.1 编辑器逐项验证（改完后人工过一遍）
+
+1. **12 项全部可达**：从第 0 页逐页点"下一页"翻到第 3 页，记录每页商品 id；4 页合集应恰好等于 `SHOP_ITEMS` 的 12 个 id，无重复无遗漏；第 3 页"下一页"禁用，第 0 页"上一页"禁用。
+2. **无溢出**：每页最底行（行3，底边 -172）完整显示，面板底 -460 到它之间有明显空白；灰色遮罩上不再出现任何半透明商品行。
+3. **关闭按钮不压商品**：关闭按钮顶边 -334 < 最底行底边 -172、且 < 导航底边 -258；截图位置不再出现"✕关闭"叠在商品上。
+4. **购买后页码保持**：翻到第 3 页买一件"赏金猎人"，购买成功后仍显示"第 4 / 4 页"，余额减少，飘字"购买成功!"，且**无双遮罩/无第二个关闭按钮**（§5.2 验收）。
+5. **已拥有态**：第 1 页（永久升级）买"永久记忆"后重建，该项价格按钮变灰"已拥有"且不可再扣款；再回第 1 页仍为已拥有。
+6. **代币不足**：把余额调到不足后点购买，飘红字"代币不足!"，余额不变、不重建。
+7. **切视图无残留**：商店打开 → 直接点关卡卡进 `play` → 返回 `menu`；无残留遮罩、无商品行、无"关闭"按钮。
+8. **关闭/遮罩点击**：点"关闭"与点面板外（|x|>320 或 |y|>460）均能关闭，且不误触发下层关卡卡（§5.2.4 吞触摸仍生效）。
+9. **无 emoji 残留**：12 行商品图标均为矢量图标，不再出现 ⏪💎🛡️🔥🧠⏳⚡🎁🏆✨🚀💰 等 emoji 渲染差异。
+
+#### 6.7.2 静态 grep / 计算断言（可入 CI / review）
+
+```
+# A. 旧溢出代码必须清零
+grep -n "200 - i \* 120" assets/scripts/cocos/views/ModalHost.ts              # 期望 0
+grep -n "SHOP_ITEMS.forEach" assets/scripts/cocos/views/ModalHost.ts          # 期望 0（改为按页 slice）
+
+# B. 页码存实例字段，不存 popup 局部
+grep -n "private shopPage" assets/scripts/cocos/views/ModalHost.ts            # 期望 1（类体）
+grep -nE "const page|let page" assets/scripts/cocos/views/ModalHost.ts        # 期望 0（buildShopPopup 内无局部页码）
+
+# C. 翻页/购买统一走 replacePopup，不得手动 push/showShop/destroy
+grep -nE "dismissMenuPopup\(popup\); *this\.showShop\(\)" ModalHost.ts        # 期望 0
+grep -nc "replacePopup(() => this.buildShopPopup())" ModalHost.ts            # 期望 ≥2（购买 + 翻页各一处）
+
+# D. 显示层不读 emoji 字段
+grep -n "item\.icon" assets/scripts/cocos/views/ModalHost.ts                 # 期望 0（用 SHOP_ICON[item.id]）
+grep -n "drawIcon(.*item.icon" assets/scripts/cocos/views/ModalHost.ts       # 期望 0
+
+# E. 图标名必须存在于 IconDrawer（12 个映射逐一校验，期望全部命中）
+node -e "const {ALL_ICON_NAMES}=require('./assets/scripts/design/IconDrawer.ts'); \
+  const used=['refresh','timer','lock','bolt','book','infinity','trophy','gift','sparkle','diamond','play','coin']; \
+  console.log(used.filter(n=>!ALL_ICON_NAMES.includes(n)))"                    # 期望 []
+
+# F. 坐标不越界 / 不重叠（数值断言，写死在 review 清单）
+PANEL_H=920; PANEL_W=640; ROW_H=100; NAV_Y=-232; NAV_H=52; CLOSE_Y=-360; CLOSE_H=52; TITLE_Y=420
+ROW_Y=[232,114,-4,-122]
+  # 行3底 -172 > 导航顶 -206            → 34px 间隙，不重叠
+  # 导航底 -258 > 关闭顶 -334           → 76px 间隙，不重叠
+  # 关闭底 -386 > 面板底 -460           → 74px 余量，不出面板
+  # 标题顶 420+18=438 < 面板顶 460      → 不出面板
+  # 行底半宽 280 < 面板半宽 320         → 不出面板
+  # 所有 ROW_Y 落在中国区 [面板底+ROW_H/2, 面板顶-ROW_H/2] = [-410,410] ✓
+
+# G. 铁律复核
+grep -n "addComponent(Graphics)" 商店相关节点                                # 同节点不得重复
+grep -n "on(Node.EventType.TOUCH" 商店相关节点                               # 对应节点必须有 UITransform
+```
+
+#### 6.7.3 项目铁律复核（商店改造后逐条确认）
+
+- [ ] 每个 `new Node` 都有 `setParent` + `layer=UI_2D_LAYER` + `UITransform`（原语已内置；自建 `ListRoot`/`Icon` 子节点需自查）。
+- [ ] 同节点未重复 `addComponent(Graphics)`：行底、`Icon`、`Divider` 各独立节点。
+- [ ] 注册 `TOUCH_*` 的按钮节点都有 `UITransform`（`createButton/createIconTextButton` 自带）。
+- [ ] 销毁前 off 监听集中在 §5.2.2 的 `retirePopup()`，调用方不再手写；回调里不直接 `destroy`，只调 `replacePopup`/`dismissMenuPopup`。
+- [ ] 面板 640×920 的遮罩点击判定用 `width/2,height/2`（`createPopupOverlay` 已自动同步），无 `boardSize/2=300` 硬编码回潮。
+
+---
+
+## 7. 验收清单
+
+### 7.1 编译与静态检查
 - [ ] `npm run typecheck`（`tsc -p tsconfig.check.json`）零错误；`npm test` 全绿。
 - [ ] 全仓搜索 `new Color(`，视图层（views/、GameApp.ts、AchievementPanel.ts）应为 0 处（令牌文件/原语/测试除外）。
 - [ ] 搜索 `addComponent(Graphics)`，确认无同节点重复调用；每个 `new Node` 后都有 `setParent` + `UITransform`。
@@ -856,19 +1154,19 @@ grep -n "const boardSize = 600" assets/scripts/cocos/AchievementPanel.ts      # 
 - [ ] `UIManager.show()` 内无 `scale` tween；`activateNow()` 含 `setScale(1,1,1)`/`setPosition(0,0,0)`；过场期不再静默 `return`。
 - [ ] **弹窗专项静态断言全部通过（见 §5.6.2 的 grep 清单）**：无裸 `destroy()`、无 `scheduleOnce destroy`、无 `achievementPanel.toggle()`、无 `showMenu` 里 build 成就面板、无弹窗挂视图节点。
 
-### 6.2 逐页视觉（设计分辨率 720×1280，FIXED_WIDTH）
+### 7.2 逐页视觉（设计分辨率 720×1280，FIXED_WIDTH）
 - [ ] 13 个页面逐页对照 §4 的锚点 Y/尺寸，无元素重叠、无越界（x∈[-360,360]，y∈[-640,640]）。
 - [ ] 标题栏/面板背景/按钮圆角与令牌一致，字号来自 `Tokens.fontSize`。
 - [ ] 图标全部矢量，无 emoji 渲染差异（星级 ★☆ 与教程强调符号除外）。
 - [ ] 深墨绿结算页与近白菜单页对比符合"成就时刻"层次规则。
 
-### 6.3 交互
+### 7.3 交互
 - [ ] 主菜单 4 功能入口、3 模式入口、关卡卡、翻页均可点击且反馈正确。
 - [ ] 游戏页工具切换、撤销、完成修复、暂停/继续、倒计时、续命按钮正常。
 - [ ] 结算页 6 类按钮（广告/分享/对比/下一关/主页/再来一次）功能正确，前后对比能露出 ScratchBoard。
 - [ ] 各弹窗关闭按钮、遮罩点击关闭、吞触摸（点击弹窗不会触发下层关卡卡）正常。
 
-### 6.4 无叠加穿透（核心回归）
+### 7.4 无叠加穿透（核心回归）
 - [ ] 快速连续点击"下一关/返回主页/关卡卡"，页面不出现两个全屏视图同时可见。
 - [ ] 从菜单打开商店 → 直接 `showPlay()` → 返回菜单，商店弹窗不残留。
 - [ ] 成就面板打开时点击面板外，只关闭成就面板，不触发下层卡片。
@@ -878,6 +1176,6 @@ grep -n "const boardSize = 600" assets/scripts/cocos/AchievementPanel.ts      # 
 - [ ] 所有视图 show 前后 `ui.getCurrentName()` 与实际 active 视图一致；`ui.hasPopup()` 与实际弹窗一致。
 - [ ] **弹窗层的 10 项专项回归逐项通过（见 §5.6.1）**：商店连购无叠加、成就反复开关无残留、切视图后无浮层、Toast 不随面板销毁。
 
-### 6.5 真机/性能
+### 7.5 真机/性能
 - [ ] 微信小游戏真机：无 Graphics 层级错乱、无 Label 被 UITransform 裁切（大字号节点 contentSize 足够）。
 - [ ] 对象池（飘字/Toast）与特效节点在视图切换后无 stale 引用、无内存泄漏（反复进出 10 次不增长）。
