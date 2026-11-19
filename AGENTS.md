@@ -146,3 +146,7 @@ platform/   ← PlatformBridge 接口 + WeChatBridge / OpenDataContext 实现
 - 类型级：`npm run typecheck`
 - 领域级：`npm test`（301 例，覆盖 domain/core/布局数学）
 - 布局级：`scripts/render-*-preview.mjs` 生成 SVG 渲染真实布局常量 + 越界断言，目检确认
+
+## 规格文档
+
+当前规划见 `specs/001-gameplay-theme-optimization/plan.md`，相关产物：`specs/001-gameplay-theme-optimization/tasks.md`、`specs/001-gameplay-theme-optimization/spec.md`。
