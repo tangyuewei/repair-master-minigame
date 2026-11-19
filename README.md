@@ -3,8 +3,8 @@
 > Cocos Creator 3.8 LTS + TypeScript 微信小游戏 — 一款治愈系修复模拟游戏
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-195%20passing-green.svg)](tests/)
-[![Version](https://img.shields.io/badge/version-1.1.0-orange.svg)](#版本历史)
+[![Tests](https://img.shields.io/badge/tests-301%20passing-green.svg)](tests/)
+[![Version](https://img.shields.io/badge/version-1.2.0-orange.svg)](#版本历史)
 
 ---
 
@@ -119,7 +119,7 @@ repair-master-minigame/
 │   │   └── main.scene              # 主场景
 │   ├── scripts/
 │   │   ├── cocos/                  # Cocos 组件层
-│   │   │   ├── GameApp.ts          # 主控制器（程序化构建全部 UI）
+│   │   │   ├── GameApp.ts          # 主控制器（视图编排 + 状态机，~770 行）
 │   │   │   ├── RepairGameRoot.ts   # 游戏根节点 / 生命周期管理
 │   │   │   ├── GameFlowController.ts # 关卡流程状态机
 │   │   │   ├── ScratchBoard.ts     # 刮除面板组件
@@ -132,6 +132,22 @@ repair-master-minigame/
 │   │   │   ├── StoryBubble.ts      # 叙事气泡 UI
 │   │   │   ├── ZoneOverlayRenderer.ts # 区域叠加渲染
 │   │   │   ├── StainGenerator.ts   # 污渍生成器
+│   │   │   ├── design/             # 设计系统（视觉真源）
+│   │   │   │   ├── DesignTokens.ts    # 设计令牌（色彩/字号/间距/圆角/动效）
+│   │   │   │   └── IconDrawer.ts      # 矢量图标库（27 图标，零 cc 依赖）
+│   │   │   ├── views/              # 七大视图类（程序化 UI）
+│   │   │   │   ├── MenuView.ts        # 首页（标题/旅程卡/模式卡/功能按钮）
+│   │   │   │   ├── PlayView.ts        # 游戏页（状态栏/工具栏/操作区）
+│   │   │   │   ├── ModalHost.ts       # 弹窗宿主（商店/每日挑战/无尽/确认）
+│   │   │   │   ├── ResultView.ts      # 结算页
+│   │   │   │   ├── PauseView.ts       # 暂停页
+│   │   │   │   ├── CollectionView.ts  # 图鉴页
+│   │   │   │   └── SettingsView.ts    # 设置页
+│   │   │   ├── ui/                 # 通用 UI 组件
+│   │   │   │   ├── uiPrimitives.ts    # 基础绘制原语（createLabel/createButton 等）
+│   │   │   │   ├── ScrollList.ts      # 通用滚动列表（拖拽/裁剪/滚动条）
+│   │   │   │   ├── scrollMath.ts      # 滚动纯数值层（可独立测试）
+│   │   │   │   └── layoutMath.ts      # 布局契约纯函数（行布局/间距断言）
 │   │   │   ├── effects/            # 视觉特效系统（纯 TS，零 Cocos 依赖）
 │   │   │   │   ├── ParticleSystem.ts  # 通用粒子引擎
 │   │   │   │   ├── ScratchEffects.ts  # 刮除粒子（关卡级主题色）
@@ -144,16 +160,25 @@ repair-master-minigame/
 │   │   │       ├── sceneConfigs.ts     # 21 关场景配置（含 stainPalette）
 │   │   │       ├── decorationDrawers.ts # 装饰元素绘制库
 │   │   │       └── BrightnessController.ts # 表面亮度控制
+│   │   ├── core/                   # 跨领域基础设施（纯逻辑可测）
+│   │   │   ├── EventBus.ts         # 事件总线（配合 events.ts 事件目录）
+│   │   │   ├── events.ts           # 事件名唯一真源（禁止裸字符串）
+│   │   │   ├── UIManager.ts        # 视图/弹窗显隐管理
+│   │   │   ├── ObjectPool.ts       # 对象池（高频特效节点）
+│   │   │   ├── Boot.ts             # 启动引导
+│   │   │   ├── DeviceTier.ts       # 设备分级
+│   │   │   └── RemoteConfig.ts     # 远程配置
 │   │   ├── config/                 # 游戏配置
 │   │   │   ├── levels.ts           # 21 关配置（含隐藏关卡）
 │   │   │   ├── tools.ts            # 4 种工具配置
 │   │   │   ├── achievements.ts     # 成就配置
+│   │   │   ├── storyBeats.ts       # 叙事节拍配置（故事真源，勿建 JSON 双轨）
 │   │   │   └── monetization.ts     # 广告配置（默认关闭）
 │   │   ├── domain/                 # 纯逻辑层（无 Cocos 依赖，可独立测试）
 │   │   │   ├── types.ts            # 共享类型定义
 │   │   │   ├── levelRunner.ts      # 关卡运行器
 │   │   │   ├── scratchCoverage.ts   # 刮除覆盖率计算（96×96 网格）
-│   │   │   ├── scoring.ts          # 星级评分算法（V1）
+│   │   │   ├── scoring.ts          # 星级评分唯一真源（scoreLevel + explainScore）
 │   │   │   ├── scoringV2.ts        # 星级评分算法（V2）
 │   │   │   ├── progress.ts         # 进度模型
 │   │   │   ├── zoneCoverage.ts     # 区域判定引擎
@@ -170,9 +195,10 @@ repair-master-minigame/
 │   │   │   └── shopConfig.ts       # 商店配置
 │   │   ├── platform/               # 平台桥接
 │   │   │   ├── PlatformBridge.ts   # 存储/分享/震动接口
-│   │   │   └── WeChatBridge.ts     # 微信小游戏实现
+│   │   │   ├── WeChatBridge.ts     # 微信小游戏实现
+│   │   │   └── OpenDataContext.ts  # 开放数据域（好友排行）
 │   │   ├── services/               # 服务层
-│   │   │   ├── ProgressStore.ts    # 进度存储（V2 迁移）
+│   │   │   ├── ProgressStore.ts    # 进度存储（V2 迁移 + 防抖写入）
 │   │   │   └── Analytics.ts        # 数据分析（6 项核心事件）
 │   │   └── monetization/           # 商业化（默认关闭）
 │   │       └── AdService.ts        # 广告服务
@@ -184,46 +210,43 @@ repair-master-minigame/
 │       └── textures/               # 图标 / 主题纹理
 ├── build-templates/
 │   └── wechatgame/                 # 微信小游戏构建模板
-├── tests/                          # 27 个测试文件，195 个测试用例
-│   ├── domain.test.ts
-│   ├── integration.test.ts
-│   ├── zoneCoverage.test.ts
-│   ├── scoring.test.ts
-│   ├── scoringV2.test.ts
-│   ├── unlock.test.ts
-│   ├── multiStage.test.ts
-│   ├── levelConfig.test.ts
-│   ├── narrative.test.ts
-│   ├── narrativeIntegration.test.ts
-│   ├── companion.test.ts
-│   ├── dailyBoard.test.ts
-│   ├── gameFlowController.test.ts
-│   ├── progressStoreMigration.test.ts
-│   ├── analytics.test.ts
-│   ├── sceneRenderer.test.ts
-│   ├── particleSystem.test.ts
-│   ├── scratchEffects.test.ts
-│   ├── comboEffects.test.ts
-│   ├── celebrationEffects.test.ts
-│   ├── sparkleEffects.test.ts
-│   ├── particleReduction.test.ts
-│   ├── canvasTexture.test.ts
-│   ├── errorFeedback.test.ts
-│   ├── forbiddenMask.test.ts
-│   ├── zoneOverlay.test.ts
-│   └── stainGeneratorForbidden.test.ts
+├── scripts/                        # 工具脚本
+│   ├── e2e-smoke.mjs               # E2E 冒烟
+│   ├── render-menu-preview.mjs     # 菜单 SVG 预览（布局目检）
+│   ├── render-popup-layout-preview.mjs # 弹窗布局 SVG 预览
+│   └── render-ui-redesign-preview.mjs  # UI 重设计 SVG 预览
+├── tests/                          # 40 个测试文件，301 个测试用例
+│   ├── domain.test.ts / integration.test.ts
+│   ├── scoring.test.ts / explainScore.test.ts / unlock.test.ts
+│   ├── zoneCoverage.test.ts / forbiddenMask.test.ts / zoneOverlay.test.ts
+│   ├── multiStage.test.ts / levelConfig.test.ts
+│   ├── narrative.test.ts / narrativeIntegration.test.ts / storyBeats.test.ts
+│   ├── companion.test.ts / dailyBoard.test.ts / gameFlowController.test.ts
+│   ├── progressStoreMigration.test.ts / progressStoreDebounce.test.ts
+│   ├── analytics.test.ts / boot.test.ts / deviceTier.test.ts
+│   ├── eventBus.test.ts / uiManager.test.ts / objectPool.test.ts / remoteConfig.test.ts
+│   ├── sceneRenderer.test.ts / stainGeneratorForbidden.test.ts
+│   ├── particleSystem.test.ts / particleReduction.test.ts
+│   ├── scratchEffects.test.ts / comboEffects.test.ts
+│   ├── celebrationEffects.test.ts / sparkleEffects.test.ts
+│   ├── canvasTexture.test.ts / iconDrawer.test.ts
+│   ├── scrollMath.test.ts / layoutOverflow.test.ts / popupLayout.test.ts
+│   ├── shopConfig.test.ts / errorFeedback.test.ts
+│   └── helpers/                    # cc-shim 等测试辅助
 ├── outputs/                        # 上架 / 调试素材
 │   ├── screenshots/                # 发布 / 备案截图
 │   ├── ai-themes/                  # AI 主题资源
 │   ├── release-info.html           # 发布信息
 │   ├── record-filing.html          # 备案信息
 │   └── minigame-avatar.svg         # 小游戏头像
+├── DESIGN.md                       # 设计契约（色板/字号/间距/组件规格）
 └── docs/                           # 文档
     ├── wechat-launch-checklist.md  # 微信上线核对清单
     ├── scene-setup.md              # Cocos 场景设置指南
     ├── asset-pipeline.md           # 资源流水线说明
     ├── release-pack.md             # 上架打包说明
     ├── test-report.md              # 测试报告
+    ├── ui-page-spec.md             # 页面布局规格
     └── plans/                      # 规划文档
 ```
 
@@ -241,10 +264,12 @@ repair-master-minigame/
 
 ```bash
 npm test              # 运行全部测试
+npm run typecheck     # TypeScript 类型检查（tsconfig.check.json）
+npm run check         # typecheck + test 一键验证
 npm test -- --verbose # 详细输出
 ```
 
-**195 个测试全部通过**，覆盖：域逻辑、覆盖率计算、星级评分（V1/V2）、进度解锁、多阶段运行器、区域判定、叙事引擎、伙伴系统、成就、每日挑战、进度持久化等。
+**301 个测试全部通过**（40 个测试文件），覆盖：域逻辑、覆盖率计算、星级评分（含 explainScore 评语）、进度解锁、多阶段运行器、区域判定、叙事引擎、伙伴系统、成就、每日挑战、进度持久化、事件总线、UI 管理、对象池、滚动/布局数学契约（scrollMath/layoutMath）、图标绘制等。
 
 ---
 
@@ -302,10 +327,17 @@ npm test -- --verbose # 详细输出
 ```
 domain/        ← 纯 TypeScript，零 Cocos 依赖，可直接测试
     ↓
-cocos/         ← Cocos 组件层，负责渲染和输入处理
+cocos/         ← Cocos 组件层（views/ 视图类 + ui/ 通用组件 + design/ 设计系统）
     ↓
 platform/      ← 平台桥接，隔离微信/浏览器差异
 ```
+
+### 设计系统与布局契约
+
+- **设计令牌**：`design/DesignTokens.ts` 是色彩/字号/间距/圆角的运行时真源，与 `DESIGN.md` 同步维护；新增视觉代码必须走令牌，禁止硬编码 `new Color(...)`
+- **矢量图标**：`design/IconDrawer.ts` 提供 27 个图标（24×24 基准网格），零 cc 依赖可独立测试
+- **布局契约**：`ui/layoutMath.ts` 将弹窗/卡片行布局抽为纯函数（`labelHeight = fontSize + 10`、MIN_GAP = 8px 净距），`tests/popupLayout.test.ts` 锁定行间不重叠
+- **滚动组件**：`ui/ScrollList.ts` + `ui/scrollMath.ts`（纯数值层），严格整项裁剪避免半截项溢出面板
 
 ### 刮除渲染方案
 
@@ -332,6 +364,17 @@ platform/      ← 平台桥接，隔离微信/浏览器差异
 ---
 
 ## 📝 版本历史
+
+- **v1.2.0** (2026-11-19) — 架构重构与 UI 布局体系
+  - 视图拆分：GameApp 3100+ 行 → 770 行编排 + 7 个视图类（views/）
+  - 基础设施层：core/（EventBus·UIManager·ObjectPool·Boot·DeviceTier·RemoteConfig）
+  - 设计系统：DesignTokens 令牌真源 + IconDrawer 矢量图标库（27 图标）
+  - UI 组件层：uiPrimitives + ScrollList 通用滚动 + scrollMath/layoutMath 纯函数布局契约
+  - 全仓布局审计修复：4 CRITICAL + 11 HIGH 字体/元素重叠（每日挑战、游戏页工具栏、隐藏卡、成就面板等 17+ 处）
+  - 弹窗统一 640×920，成就滚动严格整项裁剪，商店图标 Tab 分类
+  - 首页功能按钮语义色重设计（accent 参数）
+  - 测试 195 → 301（40 个测试文件，新增 popupLayout/scrollMath/layoutOverflow/iconDrawer/eventBus/uiManager/objectPool 等）
+  - 验证流程升级：npm run check（typecheck + test）+ SVG 预览脚本布局目检
 
 - **v1.1.0** (2026-08-01) — 系统扩展与体验重构
   - 叙事系统：NarrativeEngine + StoryBubble（Lv1-5 故事 JSON）
