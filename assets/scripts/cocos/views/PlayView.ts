@@ -50,6 +50,9 @@ export class PlayView {
     bus.on('scratch:ability', (p) => this.showAbilityEffect(p.abilityType, p.label, p.x, p.y), this);
     bus.on('scratch:pulse-charge', (p) => this.updatePulseChargeIndicator(p.charge), this);
     bus.on('scratch:screen-shake', (p) => this.shakeNode(this.app.playView, p.intensity, p.duration), this);
+    // P1：分层显影（修复考古）— 阶段跃迁反馈 + 记忆碎片叙事触发
+    bus.on('reveal:stage', (p) => this.onRevealStage(p.stage), this);
+    bus.on('reveal:fragment', (p) => this.onRevealFragment(p.threshold), this);
   }
 
   /** P0-5：漂浮文字对象池（复用节点，消除连击特效的创建/销毁抖动） */
@@ -914,15 +917,11 @@ export class PlayView {
     if (shouldFlashStage) {
       this.flashStageLabel(level);
     }
-  
-    // 叙事系统：覆盖率触发
-    const chapter = levelConfigs[this.app.currentLevelIndex]?.chapter ?? 1;
-    const pct = Math.round(coverage * 100);
-    if (pct === 30 || pct === 60) {
-      this.triggerNarrative({ type: 'coverage_reach', levelId: chapter, percent: pct });
-    }
 
-    // === 手动完成机制：100% 时显示”完成修复!”按钮，而非自动完成 ===
+    // 叙事触发已迁移至 reveal:fragment 事件（阈值跨越检测，修复 pct===30/60
+    // 精确匹配在快速刮除跳过整数百分点时台词永远不触发的 bug）
+
+    // === 手动完成机制：达到 targetCoverage 时显示"完成修复!"按钮，而非自动完成 ===
     const COVERAGE_EPSILON = 0.005;
     if (coverage >= level.targetCoverage - COVERAGE_EPSILON && this.app.state !== GameState.Result && !this.app._finishing) {
       // 检查是否已显示手动完成按钮
@@ -944,6 +943,32 @@ export class PlayView {
         this.app.context.analytics.track('story_beat_viewed', { beatId: beat.id });
       }, i * 5);
     });
+  }
+
+  /**
+   * 分层显影阶段跃迁反馈。
+   * 阶段 1（8% 首显）：提示「底下有图案」把玩家好奇心拉起来——这是首关钩子的关键时刻；
+   * 阶段 2/3（30%/60%）：叙事气泡由 reveal:fragment → triggerNarrative 负责，此处不重复弹窗。
+   */
+  onRevealStage(stage: number): void {
+    const level = levelConfigs[this.app.currentLevelIndex];
+    if (stage === 1 && level.revealArt) {
+      this.showMilestoneToast('✨ 咦？底下好像有图案…');
+    }
+    this.app.context.analytics.track('reveal_stage', {
+      stage,
+      level_id: level.id,
+    });
+  }
+
+  /**
+   * 记忆碎片/首显阈值跨越 → 驱动叙事台词。
+   * 由 reveal:fragment 事件驱动（阈值跨越检测），替代旧 pct===30/60 精确匹配。
+   */
+  onRevealFragment(threshold: number): void {
+    const chapter = levelConfigs[this.app.currentLevelIndex]?.chapter ?? 1;
+    const pct = Math.round(threshold * 100);
+    this.triggerNarrative({ type: 'coverage_reach', levelId: chapter, percent: pct });
   }
 
   saveSeenBeats(): void {

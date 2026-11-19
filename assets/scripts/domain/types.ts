@@ -70,6 +70,9 @@ export interface UnlockRequirement {
   readonly minTotalStars?: number;
 }
 
+/** 显影图案 id — 关卡刮开污渍后露出的「揭底」内容（修复考古机制） */
+export type RevealArtId = 'kitten';
+
 export interface LevelConfig {
   readonly id: string;
   readonly chapter: number;
@@ -98,6 +101,8 @@ export interface LevelConfig {
   readonly newMechanic?: string;
   /** 解锁要求 — 为空则按章节默认规则解锁（向后兼容） */
   readonly unlockRequirement?: UnlockRequirement;
+  /** 分层显影图案 — 设置后 CleanLayer 下埋显影内容，刮开逐步显影（不设则无显影层） */
+  readonly revealArt?: RevealArtId;
 }
 
 /** 工具特殊能力类型 */
@@ -246,6 +251,8 @@ export type AnalyticsEventName =
   | 'card_unlocked'
   // 撤销
   | 'undo_used'
+  // 分层显影（修复考古）
+  | 'reveal_stage'
   // 启动降级（阶段失败不白屏，记录后继续）
   | 'boot_error';
 

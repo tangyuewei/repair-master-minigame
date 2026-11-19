@@ -25,6 +25,8 @@ import { getSceneConfig, type SceneConfig } from './scene/sceneConfigs.ts';
 import { SparkleEffects } from './effects/SparkleEffects.ts';
 import { BrightnessController } from './scene/BrightnessController.ts';
 import { ZoneOverlayRenderer } from './ZoneOverlayRenderer.ts';
+import { RevealProgress, revealStageAlpha, type RevealStage } from '../domain/reveal.ts';
+import { drawRevealArt } from './scene/RevealDrawer.ts';
 
 const { ccclass } = _decorator;
 
@@ -151,6 +153,9 @@ export class ScratchBoard extends Component {
   private sparkleEffects: SparkleEffects | null = null;
   private brightnessController: BrightnessController = new BrightnessController();
 
+  // ---- 分层显影（修复考古）----
+  private revealProgress: RevealProgress = new RevealProgress();
+
   // ---- 禁区掩码（预计算） ----
   // forbiddenMask[cellY * VISUAL_GRID + cellX] = 1 表示该格在禁区内
   private forbiddenMask!: Uint8Array;
@@ -189,6 +194,7 @@ export class ScratchBoard extends Component {
     this.pulseAccumulatedCombo = 0;
     this.themeSpriteFrame = themeSpriteFrame ?? null;
     this.achievementTracker = achievementTracker ?? null;
+    this.revealProgress.reset();
 
     // 初始化场景渲染器
     try {
@@ -364,6 +370,8 @@ export class ScratchBoard extends Component {
       // 使用 SceneRenderer 绘制干净场景
       this.cleanLayerGfx = cleanNode.addComponent(Graphics);
       this.sceneRenderer.renderCleanLayer(this.sceneConfig, this.cleanLayerGfx, this.boardSize, this.brightnessController.getBrightness());
+      // 分层显影：干净表面下埋显影图案（初始阶段 0 淡显，随覆盖率逐步清晰）
+      this.drawRevealOnCleanLayer(this.cleanLayerGfx, this.revealProgress.getStage());
     } else {
       // 降级：纯色（向后兼容）
       const colors = THEME_DIRTY_COLORS;
@@ -1013,7 +1021,7 @@ export class ScratchBoard extends Component {
         this.saveUndoSnapshot(affectedCells);
         this.eraseCells(affectedCells);
       }
-      this.bus?.emit('scratch:coverage', { coverage: this.coverage.coverageRatio });
+      this.emitCoverageUpdate();
       this.bus?.emit('scratch:tool', { toolType: this.currentTool.type, isCorrect: true });
       return;
     }
@@ -1102,7 +1110,7 @@ export class ScratchBoard extends Component {
     // 注意：刮到已清理区域（changedCells === 0）不重置连击
     // 这是正常操作，不是错误 — 只有 mistakes 才会重置连击
 
-    this.bus?.emit('scratch:coverage', { coverage: this.coverage.coverageRatio });
+    this.emitCoverageUpdate();
 
     // 更新亮度（覆盖率阈值：30%/70%）
     this.checkBrightnessUpdate(this.coverage.coverageRatio);
@@ -1121,7 +1129,7 @@ export class ScratchBoard extends Component {
       // 擦除脉冲范围内的格子
       this.eraseCells(pulseCells);
       // 更新覆盖率
-      this.bus?.emit('scratch:coverage', { coverage: this.coverage.coverageRatio });
+      this.emitCoverageUpdate();
       // 脉冲视觉反馈：更强的屏幕震动
       {
         this.bus?.emit('scratch:screen-shake', { intensity: 3, duration: 0.12 });
@@ -1310,6 +1318,7 @@ export class ScratchBoard extends Component {
     this.lastScratchTimestamp = 0;
     this.undoStack = [];
     this.lastCursorPos = null;
+    this.revealProgress.reset();
 
     // 重建污渍网格
     this.visualGrid = new Uint8Array(VISUAL_GRID * VISUAL_GRID);
@@ -1340,8 +1349,8 @@ export class ScratchBoard extends Component {
     // 重绘污渍层
     this.renderDirtToCanvas();
 
-    // 同步回调通知（让GameApp更新撤销按钮UI）
-    this.bus?.emit('scratch:coverage', { coverage: snapshot.coverage });
+    // 同步回调通知（让GameApp更新撤销按钮UI）+ 显影进度随覆盖率回退降阶
+    this.emitCoverageUpdate(snapshot.coverage);
 
     // 撤销时重新检查亮度
     this.checkBrightnessUpdate(snapshot.coverage);
@@ -1353,14 +1362,78 @@ export class ScratchBoard extends Component {
 
   /**
    * 检查并更新亮度（覆盖率阈值：30%/70%）
+   * 注意：不把 cleanLayerGfx 交给 BrightnessController 重绘——那条路径会把显影层抹掉；
+   * 亮度变化时由 redrawCleanWithReveal() 统一重绘（干净表面 + 显影图案）。
    */
   private checkBrightnessUpdate(coverage: number): void {
-    this.brightnessController.checkBrightnessUpdate(
+    const changed = this.brightnessController.checkBrightnessUpdate(
       coverage,
       this.sceneRenderer,
       this.sceneConfig,
-      this.cleanLayerGfx,
+      null,
     );
+    if (changed) {
+      this.redrawCleanWithReveal();
+    }
+  }
+
+  // ============ 分层显影（修复考古） ============
+
+  /** 在干净表面 Graphics 上叠加显影图案 */
+  private drawRevealOnCleanLayer(gfx: Graphics, stage: RevealStage): void {
+    if (!this.level.revealArt) return;
+    drawRevealArt(
+      gfx,
+      this.boardSize,
+      this.level.revealArt,
+      revealStageAlpha(stage),
+      this.brightnessController.getBrightness(),
+    );
+    gfx.markForUpdateRenderData();
+  }
+
+  /** 全量重绘干净表面层（场景 + 显影图案），用于显影阶段跃迁 / 亮度变化 */
+  private redrawCleanWithReveal(): void {
+    if (!this.sceneRenderer || !this.sceneConfig || !this.cleanLayerGfx) return;
+    this.cleanLayerGfx.clear();
+    this.sceneRenderer.renderCleanLayer(
+      this.sceneConfig,
+      this.cleanLayerGfx,
+      this.boardSize,
+      this.brightnessController.getBrightness(),
+    );
+    this.drawRevealOnCleanLayer(this.cleanLayerGfx, this.revealProgress.getStage());
+    this.cleanLayerGfx.markForUpdateRenderData();
+  }
+
+  /**
+   * 统一的覆盖率广播出口：发 scratch:coverage + 推进显影进度。
+   * 所有覆盖率变化（刮除/脉冲波/撤销）都走这里，保证显影与叙事触发不漏。
+   */
+  private emitCoverageUpdate(coverageOverride?: number): void {
+    const coverage = coverageOverride ?? this.coverage.coverageRatio;
+    this.bus?.emit('scratch:coverage', { coverage });
+    this.checkRevealUpdate(coverage);
+  }
+
+  /** 推进显影进度：阶段跃迁时重绘显影层并广播事件，碎片阈值广播 reveal:fragment */
+  private checkRevealUpdate(coverage: number): void {
+    const result = this.revealProgress.update(coverage);
+
+    if (result.stageChanged) {
+      this.redrawCleanWithReveal();
+      this.bus?.emit('reveal:stage', { stage: result.stage, coverage });
+
+      // 首显（阶段 0→1）：在小猫脸部位置放闪亮粒子，把视线拉向「底下有图案」
+      if (result.stage === 1 && this.level.revealArt && this.sparkleEffects) {
+        const s = this.boardSize / 600;
+        this.sparkleEffects.emitSparkles({ x: 0, y: 42 * s });
+      }
+    }
+
+    for (const threshold of result.crossed) {
+      this.bus?.emit('reveal:fragment', { threshold, coverage });
+    }
   }
 
   /**

@@ -69,6 +69,8 @@ function stage(stageId: string, name: string, tools: readonly ('scraper' | 'brus
  */
 const chapter1Levels: readonly LevelConfig[] = [
   // Lv1: 厨房油污大战 — 简单单阶段，无区域限制
+  // 修复考古最小切片：显影内容=小猫涂鸦（兑现 storyBeats「瓷砖底下藏着我画的小猫」承诺），
+  // 完成门槛 90%（尾段 10% 最枯燥，砍掉。[PLACEHOLDER] 验证路径：对比 100% 版本的完成率）
   {
     id: 'level.01',
     chapter: 1,
@@ -80,10 +82,11 @@ const chapter1Levels: readonly LevelConfig[] = [
     maskAsset: 'textures/levels/level.01/mask',
     afterAsset: 'textures/levels/level.01/after',
     shareCardAsset: 'textures/share/level.01',
-    targetCoverage: 1.0,
+    targetCoverage: 0.9,
     timeLimitSeconds: 90,
     allowedTools: ['scraper', 'brush'],
     maxMistakesForFiveStars: 10,
+    revealArt: 'kitten',
     themeRule: themeRules.wall,
     newMechanic: 'basic_scratch',
     reward: { stars: 5, toolSkins: [], albumEntries: ['album.level.01'], sceneUnlocks: [] },

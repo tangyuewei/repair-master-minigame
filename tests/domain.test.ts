@@ -22,7 +22,11 @@ test('level configuration ships 21 levels (including secret level 21) with requi
     assert.ok(level.maskAsset.includes(level.id));
     assert.ok(level.afterAsset.includes(level.id));
     assert.ok(level.shareCardAsset.includes(level.id));
-    assert.equal(level.targetCoverage, 1.0);
+    // 完成门槛 ∈ [0.9, 1.0]：允许砍掉尾段 10% 最枯燥部分（Lv1 修复考古最小切片 = 0.9）
+    assert.ok(
+      level.targetCoverage >= 0.9 && level.targetCoverage <= 1.0,
+      `关卡 ${level.id} targetCoverage 应在 [0.9, 1.0]，实际 ${level.targetCoverage}`,
+    );
     // 每个关卡都有独特的场景化名称
     assert.ok(level.scenarioName && level.scenarioName.length > 0, `关卡 ${level.id} 应有场景化名称`);
   }

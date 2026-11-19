@@ -22,6 +22,11 @@ export interface GameEvents {
   /** 请求屏幕震动 */
   'scratch:screen-shake': { readonly intensity: number; readonly duration: number };
 
+  /** 分层显影阶段跃迁（0→3，撤销回退也会触发降阶） */
+  'reveal:stage': { readonly stage: number; readonly coverage: number };
+  /** 显影阈值向上跨越（8% 首显 / 30%·60% 记忆碎片，跳点刮除也能可靠触发） */
+  'reveal:fragment': { readonly threshold: number; readonly coverage: number };
+
   /** 关卡结束（已算完星级与奖励） */
   'level:finish': {
     readonly levelId: string;
@@ -41,5 +46,7 @@ export const GameEvent = {
   ScratchAbility: 'scratch:ability',
   ScratchPulseCharge: 'scratch:pulse-charge',
   ScratchScreenShake: 'scratch:screen-shake',
+  RevealStage: 'reveal:stage',
+  RevealFragment: 'reveal:fragment',
   LevelFinish: 'level:finish',
 } as const;
