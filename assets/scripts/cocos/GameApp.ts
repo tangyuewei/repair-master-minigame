@@ -187,6 +187,11 @@ export class GameApp extends Component {
     this.collectionView = new Node('CollectionView');
     this.settingsView = new Node('SettingsView');
 
+    // 成就面板单例上移到初始化区（不再由 buildMenuUI 创建），保证 MenuView 入口按钮
+    // 引用非 null；Toast 父节点固定为 playView（游戏中解锁可见，不随面板销毁）。
+    this.achievementPanel = new AchievementPanel(this.achievementSystem, this);
+    this.achievementPanel.setToastParent(this.playView);
+
     // P0-4：注册到 UIManager（显隐/过场/弹窗栈统一管理）
     this.ui.registerView('loading', this.loadingView);
     this.ui.registerView('menu', this.menuView);

@@ -3,7 +3,7 @@ import {
   HorizontalTextAlignment, VerticalTextAlignment, tween, Vec3, EventTouch,
 } from 'cc';
 import {
-  DESIGN_WIDTH, DESIGN_HEIGHT, BOARD_SIZE, UI_2D_LAYER, C, DT,
+  DESIGN_WIDTH, DESIGN_HEIGHT, UI_2D_LAYER, C, DT,
   CHAPTER_NAMES, THEME_LABELS, THEME_COLORS, THEME_CARD_GRADIENTS, TOOL_ICONS,
   DAILY_SIGN_KEY, DAILY_REWARDS, type DailySignData,
   createGraphics, createLabel, createIconTextButton, createButton, createIconButton,
@@ -22,7 +22,6 @@ import type {
 } from '../../domain/types.ts';
 import type { GameApp } from '../GameApp.ts';
 import { getTodayStr, isDailyChallengeCompleted } from '../../domain/dailyChallenge.ts';
-import { AchievementPanel } from '../AchievementPanel.ts';
 
 
 /**
@@ -125,7 +124,7 @@ export class MenuView {
     const funcBtns: { icon: IconName; text: string; onClick: () => void }[] = [
       { icon: 'settings', text: '设置', onClick: () => this.app.showSettings() },
       { icon: 'gift', text: '签到', onClick: () => this.app.showDailySignIn() },
-      { icon: 'trophy', text: '成就', onClick: () => this.app.achievementPanel?.toggle() },
+      { icon: 'trophy', text: '成就', onClick: () => this.app.achievementPanel?.show() },
       { icon: 'book', text: '图鉴', onClick: () => this.app.showCollection() },
     ];
     funcBtns.forEach((btn, i) => {
@@ -323,11 +322,8 @@ export class MenuView {
       });
     }
 
-    // === 成就面板（最后构建，确保渲染在所有关卡卡片之上）===
-    if (!this.app.achievementPanel) {
-      this.app.achievementPanel = new AchievementPanel(this.app.achievementSystem);
-    }
-    this.app.achievementPanel.build(this.app.menuView, DESIGN_WIDTH, DESIGN_HEIGHT, BOARD_SIZE);
+    // 成就面板不再在 showMenu 链路里 build：由 AchievementPanel.show() 按需新建
+    // rootNode 挂 PopupLayer 并 pushPopup（见 §5.3.4）。此处只保留入口按钮。
   }
 
   /**

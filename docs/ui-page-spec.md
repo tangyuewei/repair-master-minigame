@@ -4,6 +4,7 @@
 > 适用范围：7 个全屏视图 + 6 个弹窗/浮层，共 13 个页面。
 > 真源优先级：`DesignTokens.ts`（运行时唯一真源）> `uiPrimitives.ts`（原语）> `IconDrawer.ts`（图标）> `DESIGN.md`（对照说明）> 本文。
 > 本文是对现状的规范化重构蓝图；文中"⚠ 现状"标注来自对现有代码的逐行审读，是必须修正的错乱根因。
+> **本次修订（P0 弹窗修复）**：新增 §5「弹窗与浮层统一架构（P0 修复）」，专治用户截图中的"弹窗叠加 / 透出 / 截断"。§5 是对 §2.4、§4.8–4.14 的细化与修订（含对已修一轮代码的现状纠正），**不推翻 §2 的全屏视图编排**；原「验收清单」顺延为 §6。
 
 ---
 
@@ -170,6 +171,8 @@ showXxx():
    现状 `showDailySignIn` 签到后 `clearTouchListenersRecursive(popup); scheduleOnce(() => popup.destroy()); this.showDailySignIn();` —— 旧弹窗销毁与新弹窗构建同帧发生，易出现双遮罩闪烁，改为 `popPopup` 后重建。
 5. **遮罩吞触摸**：每个全屏弹窗根节点必须 `addComponent(UITransform).setContentSize(720,1280)`，并监听 TOUCH_START/MOVE/END 置 `e.propagationStopped = true`；点击遮罩区域（面板外）关闭。
 6. **成就面板 Toast 例外**：解锁通知 Toast 挂 `playView`（游戏中可见），由 `setToastParent(playView)` 设置，不进弹窗栈；销毁时先 `tween.stop()` 再 `destroy()`，并在 `showPlay()` 里重置引用。
+
+> **本节只定义"归属与谁压栈"**。弹窗的**生命周期时序**（尤其 `destroy()` 延迟到帧末导致的同帧双遮罩叠加）是另一层病根，详见 §5.2 的 `retirePopup()` 机制。仅做归属迁移而不改时序，截图1 的叠加仍会复现。
 
 ### 2.5 过场动画规范（禁止 scale 过场）
 
@@ -471,7 +474,7 @@ showXxx():
   - ⚠ 遮罩点击判断用 `e.getUILocation()` 与 `boardSize/2=300` 比较（面板 600×600 居中，合理），但须确认与设计分辨率坐标一致。
   - ⚠ `showUnlockToast` 的 `def.icon` 是 emoji，建议映射矢量图标；Toast 文字 `${def.icon} ${def.title}`。
   - ⚠ 面板用 `addComponent(Graphics)` 多处硬编码色，统一令牌。
-  - ⚠ `build()` 每次 `buildMenuUI` 重建，需保证单例引用与 Toast 父节点生命周期正确（§2.7-7）。
+  - ⚠ `build()` 每次 `buildMenuUI` 重建、字段自管、不进弹窗栈——这是截图2 的主因。**P0 改造见 §5.3（迁移到 push/pop 栈）与 §5.5（列表截断修复）**，本节视觉尺寸仅作为改造时的布局输入。
 
 ### 4.10 每日签到 showDailySignIn（弹窗）
 
@@ -541,28 +544,331 @@ showXxx():
 
 ---
 
-## 5. 验收清单
+## 5. 弹窗与浮层统一架构（P0 修复）
 
-### 5.1 编译与静态检查
+> 本章专治用户截图中的"弹窗叠加 / 透出 / 截断"，是**弹窗/浮层层**的契约；§2 解决的是**全屏视图层**。81f2194 已修好视图 scale 过场，但弹窗层三套生命周期并存，故实测仍错乱。
+> 约定：720×1280 设计分辨率，原点在屏幕中心，y 向上；`UI_2D_LAYER = 1<<25`；所有尺寸为设计像素。
+
+### 5.1 弹窗分类与唯一入口
+
+#### 5.1.1 三层模型（一个节点只能属于一层）
+
+| 层 | 语义 | 父节点 | 生命周期 | 成员 |
+|---|---|---|---|---|
+| L1 全屏视图 | 互斥，同一时刻仅一个 active | `GameRoot`（见 §2.1） | `ui.show/activateNow/hideAll` | loading/menu/play/pause/result/collection/settings（pause/result 例外见 §2.2） |
+| L2 叠加弹窗 | 全屏遮罩吞触摸，同屏最多一个（产品语义） | **`PopupLayer`**（GameRoot 子节点，在 7 视图之后创建，见 `GameApp.ts:369-377`） | `ui.pushPopup/popPopup/clearPopups` | 商店、每日挑战、无尽、签到、解锁信息、成就、重置确认（7 个） |
+| L3 瞬时浮层 | 不进栈、不吞全屏、tween 结束即销毁 | 对应视图根节点**最后**（必要时 `setSiblingIndex(children.length-1)`） | `tween.stop(); off(); destroy()` | 解锁 Toast、飘字、倒计时、连击特效 |
+
+- **禁止**弹窗挂到 `menuView/playView/settingsView`（截图2 的根因之一）；**禁止** Toast 进弹窗栈；**禁止**把弹窗节点存成 `GameApp` 字段来显隐。
+
+#### 5.1.2 唯一入口 API（UIManager 对外只暴露这些）
+
+```
+app.ui.pushPopup(node, replaceTop = true): void      // 打开：完整构建 → active=true → 压栈
+app.ui.popPopup(node?): void                          // 关闭：立即隐藏 + off + 出栈 + 帧末销毁
+app.ui.replacePopup(build: () => Node): Node          // 新增：同帧"先关后开"原子替换
+app.ui.clearPopups(): void                            // 视图切换：全部立即隐藏 + 出栈
+app.ui.hasPopup(): boolean / topPopup(): Node | null  // 状态查询（回归断言用）
+```
+
+**禁止清单（可直接 grep）**：
+- `app.lockInfoPopup` / `xxxPopup` 类字段持有弹窗节点
+- `scheduleOnce(() => xxx.destroy())` 作为弹窗关闭手段
+- `achievementPanel.toggle()` 直接改 `active`
+- `showMenu()` / `buildMenuUI()` 里 `achievementPanel.build(...)`
+- 弹窗 `setParent(this.app.menuView | playView | settingsView)`
+
+#### 5.1.3 七个弹窗归属与责任方（精确）
+
+| 弹窗 | 当前父节点（代码现状） | 目标父节点 | 打开方 / 压栈 | 关闭方 / 出栈 | 81f2194 后状态 |
+|---|---|---|---|---|---|
+| 商店 `showShop` | `createPopupOverlay(menuView,…)` 传参，**实际已挂 popupLayer** | `PopupLayer` | `ModalHost.showShop` → `pushPopup` | `dismissPopup`；购买刷新→`replacePopup` | 归属已改，**时序未修** |
+| 每日挑战 `showDailyChallenge` | 同上（实际已挂 popupLayer） | `PopupLayer` | `ModalHost.showDailyChallenge` → `pushPopup` | `dismissPopup` | 归属已改，**时序未修** |
+| 无尽 `showEndlessMode` | 同上（实际已挂 popupLayer） | `PopupLayer` | `ModalHost.showEndlessMode` → `pushPopup` | `dismissPopup` | 归属已改，**时序未修** |
+| 签到 `showDailySignIn` | **已挂 popupLayer**（ModalHost.ts:321） | `PopupLayer` | `ModalHost.showDailySignIn` → `pushPopup` | `dismissPopup`；签到成功→`replacePopup` | 归属已改，**时序未修** |
+| 解锁信息 `showLockInfoPopup` | **已挂 popupLayer**（ModalHost.ts:250） | `PopupLayer` | `ModalHost.showLockInfoPopup` → `pushPopup` | `dismissPopup` | 归属已改，**时序未修** |
+| 成就 `AchievementPanel` | `menuView` + 字段自管（`toggle()`） | `PopupLayer` | `AchievementPanel.show()` → `pushPopup` | `AchievementPanel.hide()` → `popPopup` | **完全未迁移（截图2 主因）** |
+| 重置确认 `confirmResetProgress` | `settingsView` + `scheduleOnce destroy` | `PopupLayer` | `SettingsView.confirmResetProgress` → `pushPopup` | `dismissPopup`（确认后先出栈再 `showMenu`） | **完全未迁移** |
+
+> 结论：81f2194 只把前 5 个弹窗的**父节点**挪到了 PopupLayer，**没有改 UIManager 的销毁时序**；后 2 个连父节点都没挪。所以必须同时做 §5.2（时序）和 §5.3/§5.4（迁移）。
+
+### 5.2 destroy 延迟问题的架构级对策（最关键）
+
+#### 5.2.1 截图1 的精确复现链
+
+1. `UIManager.popPopup` 现状（`UIManager.ts:172-174`）是 `target.destroy()`。Cocos 3.8 的 `destroy()` 只打 `ToDestroy` 标记，**真正从场景移除在帧末**；这期间 `node.isValid` 仍为 `true`、节点照常渲染。
+2. 商店购买回调（`ModalHost.ts:80-81`）：`dismissMenuPopup(popup); this.showShop();` —— 旧弹窗已出栈但仍在渲染，新弹窗同帧压栈。
+3. 于是**两个全屏 Mask 同帧叠加**：灰底叠加变深；旧弹窗正在被拆解的残缺绘制（白圆环 + 8 根放射线）与"✕ 关闭"透在新面板上，看起来像"同一份列表的不同位置"（用户放大核实的现象）。
+4. `pushPopup(replaceTop=true)`（`UIManager.ts:151-156`）和 `clearPopups()`（`191-196`）同理，都是裸 `destroy()`。
+
+**这是生命周期错，不是绘制错。** 现状关闭路径里的 `clearTouchListenersRecursive(popup)` 只 `off` 监听，**不隐藏节点**，救不了场。
+
+#### 5.2.2 核心机制：`retirePopup()` —— 立即隐藏 → 再延迟销毁
+
+在 `UIManager` 内新增**唯一销毁出口**，所有出栈路径必须经它：
+
+```
+private readonly retiring = new WeakSet<Node>();
+
+/** 唯一弹窗销毁出口：当帧立即不可见 + 不可交互，再让引擎帧末回收。 */
+private retirePopup(node: Node | undefined | null): void {
+  if (!node || !node.isValid) return;
+  if (this.retiring.has(node)) return;        // 幂等：挡住"关闭 + clearPopups"双重 retire
+  this.retiring.add(node);
+  node.active = false;                         // ① 当帧立即停止渲染（destroy 做不到，这步是关键）
+  clearTouchListenersRecursive(node);          // ② 递归 off TOUCH_START/MOVE/END/CANCEL，解引用 dispatcher
+  tween(node).stop();                          // ③ 停节点自身 tween（按钮按压回弹等）
+  node.destroy();                              // ④ 仍走引擎延迟回收，但此刻已无视觉/交互副作用
+}
+```
+
+铁律要点：
+- ①② 必须在 ④ **之前同步执行**，顺序不可颠倒。
+- **关闭回调不要依赖 destroy 的时序**：点了关闭就当作已关闭（当帧 `active=false`），不要 `scheduleOnce` 后再判断 `isValid`，更不要在回调里"等一帧"再重建。
+- `isValid` 只能用于"是否可安全调用引擎 API"，**不得用于判断弹窗是否可见**（帧末前它恒为 true）。
+
+#### 5.2.3 UIManager 三个方法的目标伪代码语义
+
+```
+pushPopup(popup, replaceTop = true):
+  assert popup.parent === popupLayer              // 必须已完整挂载（见 §5.2.4）
+  assert popup.active === true                    // 禁止半构建节点入栈
+  if replaceTop and stack.length > 0:
+    retirePopup(stack.pop())                      // ← 立即隐藏旧栈顶，不再裸 destroy
+  stack.push(popup)
+
+popPopup(popup?):
+  target = popup ? removeFromStack(popup) : stack.pop()
+  if not target and popup: target = popup          // 兼容"传入节点已不在栈中"的重复关闭
+  retirePopup(target)                              // ← 统一出口（WeakSet 幂等）
+
+clearPopups():
+  while stack.length > 0:
+    retirePopup(stack.pop())                      // ← 全部立即隐藏，当帧绝无残留遮罩
+
+topPopup():
+  while stack 非空 and 栈顶已 retire: 弹出它        // 防止已 retire 节点被当栈顶返回
+  return stack 末元素 or null
+```
+
+新增 `replacePopup(build)` —— 专治"先关后开"同帧双遮罩（商店购买、签到成功）：
+
+```
+replacePopup(build: () => Node): Node:
+  const next = build()          // 先在新节点上完成完整构建（挂 popupLayer/UITransform/遮罩/面板/监听），此时先不 push
+  this.clearPopups()            // 同步 retire 全部旧弹窗：当帧立即隐藏
+  next.active = true
+  this.pushPopup(next, false)   // 栈已空，无需再 replace
+  return next
+```
+
+为什么"先 build 再 clear"：中间无帧渲染，不出现空窗；且新节点构建不依赖旧节点的 `isValid`。
+
+调用方改造示例（购买回调）：
+```
+// ❌ 现状（ModalHost.ts:80-81）
+this.dismissMenuPopup(popup); this.showShop();
+// ✅ 目标：showShop 拆成 buildShopPopup(): Node + 统一 push，回调改：
+this.app.ui.replacePopup(() => this.buildShopPopup());
+```
+
+#### 5.2.4 容器与关闭的配套契约
+
+- `createPopupOverlay` 现状顺序（`ModalHost.ts:214-218`）为 `setParent(popupLayer)` → `pushPopup` → `addComponent(UITransform)`。**改为**：
+  ```
+  new Node('Popup') → setParent(popupLayer) → layer=UI_2D_LAYER
+  → addComponent(UITransform).setContentSize(720,1280)   // 根节点全屏，遮罩/面板都做子节点
+  → 构建遮罩/面板/标题/关闭 → active=true
+  → 由调用方 pushPopup                                   // 完整构建后才入栈
+  ```
+  禁止半构建节点入栈，否则 `topPopup()`/`clearPopups()` 会拿到无 UITransform 的节点。现状"遮罩 Graphics 用全屏 rect、popup contentSize 却是 580×700"的口径不一（§4.14），借此次统一为根节点 720×1280、面板独立子节点。
+- 所有关闭路径收敛到统一 Helper，**调用方不再自己写 off**（集中在 `retirePopup`，避免遗漏/重复）：
+  ```
+  dismissPopup(node): void { this.app.ui.popPopup(node) }
+  ```
+- 遮罩点击关闭：用 `e.getUILocation()` 与**面板 contentSize 半宽高**比较（不要硬编码 `boardSize/2=300`），面板外 → `dismissPopup`。
+- 铁律：同节点不可重复 `addComponent(Graphics)`。遮罩、面板背景、标题各自独立子节点（`createGraphics(popup,'Mask')`/`'Panel'` 现状正确；`showLockInfoPopup`/`showDailySignIn` 在 popup 上 `addComponent(Graphics)` 画遮罩、面板另建节点，也合法，保持）。
+
+### 5.3 AchievementPanel 改造方案
+
+#### 5.3.1 决策：改成"每次打开新建 rootNode + pushPopup，关闭 popPopup 销毁"（推荐）
+
+理由：① 天然无状态残留（0/16 → 解锁后的列表、滚动位置、拖拽状态全部重新初始化）；② 与其余 6 个弹窗同构，能被 `clearPopups()` 一并清理；③ 不再与 `showMenu()` 的 `safeDestroyAllChildren(menuView)` 抢生命周期（现状 `build()` 每次 new 节点挂 menuView，从不自行销毁）。
+
+#### 5.3.2 字段与职责拆分
+
+```
+长生命周期字段（保留）: system, toastParent, TOAST_DURATION
+会话级字段（每次 show 重建，close 置 null）:
+  rootNode, panelNode, listContent, isDragging, scrollMinY, scrollMaxY,
+  dragStartScreenY, contentStartY
+```
+
+- **移除公开方法 `toggle(visible?)`**（铁律：不留兼容壳）。`MenuView.ts:128` 改为 `onClick: () => this.app.achievementPanel?.show()`。
+- `system.onUnlock(cb)` **只在 constructor 注册一次**；回调 `showUnlockToast` 不得引用 `rootNode`（迁移后它是会话级），生命周期才安全。
+
+#### 5.3.3 目标接口伪代码
+
+```
+/** 构建一帧新的成就弹窗子树，返回已挂 PopupLayer 的 root（不 push） */
+private buildPopup(parent, screenW, screenH, board): Node {
+  const root = new Node('AchievementRoot')
+  root.setParent(parent)                 // parent = app.popupLayer
+  root.layer = UI_2D_LAYER
+  root.addComponent(UITransform).setContentSize(screenW, screenH)
+  root.setPosition(0,0,0)
+  // 遮罩用 C.overlay.modal，TOUCH_START/MOVE/END 均 e.propagationStopped=true
+  // 点击面板外 → this.hide()（面板半宽高由 5.5 的视口推导，不用 300 硬编码）
+  // 面板/头部/标题/关闭按钮/列表容器全部作为 root 子节点构建（尺寸沿用 §4.9）
+  this.rootNode = root
+  this.panelNode = ...
+  this.listContent = ...
+  this.setupDragScroll()
+  this.renderList()
+  return root
+}
+
+show(): void {
+  if (this.app.ui.hasPopup()) return       // 防连点 / 防嵌套
+  const root = this.buildPopup(this.app.popupLayer, DESIGN_WIDTH, DESIGN_HEIGHT, BOARD_SIZE)
+  root.active = true
+  this.app.ui.pushPopup(root, true)        // 若仍有旧栈则 retire（当帧隐藏）
+}
+
+hide(): void {
+  if (!this.rootNode) return
+  this.app.ui.popPopup(this.rootNode)      // 内部 retire：active=false + off + destroy
+  this.rootNode = null
+  this.panelNode = null
+  this.listContent = null
+  this.isDragging = false
+}
+```
+
+- 遮罩点击、右上角 `CloseBtn` 的回调一律 `() => this.hide()`（现状是 `toggle(false)`，只隐藏不销毁 → 状态残留）。
+- `showUnlockToast` 的父节点强制取 `this.toastParent`（由 `setToastParent(playView)` 显式设置，`PlayView.ts:151` 已有调用）；**删掉** `?? (this.rootNode ? this.rootNode.parent : null)` 回退——迁移后 rootNode 是会话级，回退会把 Toast 挂到已 retire 的节点上。Toast 销毁仍需 `tween.stop()` 后再 `destroy()`。
+
+#### 5.3.4 build() 调用时机（关键改动）
+
+- **从 `MenuView.showMenu()` 链路彻底移除**：删除 `buildMenuUI()` 末尾 `MenuView.ts:326-330`（`if (!this.app.achievementPanel) new AchievementPanel(...)` + `achievementPanel.build(menuView, ...)`）。
+- `buildMenuUI()` 只保留入口按钮 `onClick: () => this.app.achievementPanel?.show()`（`MenuView.ts:128`）。
+- 单例构造上移到 `GameApp` 初始化区（与 `achievementSystem` 同处），或首次 `show()` 时懒创建；**绝不放 `buildMenuUI()`**。
+- 只在 `show()` 内 `buildPopup(...)`；关闭即销毁，下次打开全新建。`safeDestroyAllChildren(menuView)` 不再间接决定成就面板的生死。
+
+### 5.4 逐弹窗迁移清单
+
+| # | 弹窗 | 当前机制（代码现状） | 目标机制 | 改动文件 | 风险点 |
+|---|---|---|---|---|---|
+| 1 | 商店 | 已挂 popupLayer + `pushPopup`；购买用 `dismissMenuPopup + showShop` 同帧重建 | `showShop` 拆出 `buildShopPopup(): Node`；购买改 `ui.replacePopup(() => buildShopPopup())`；关闭走 `dismissPopup` | `UIManager.ts`（retire/replace）、`views/ModalHost.ts:36-108,211-243` | 旧节点帧末前 `isValid=true`，替换判定必须靠 `active=false`，不能靠 `isValid`；商品行 ×120 步长勿越面板底 |
+| 2 | 每日挑战 | `createPopupOverlay` 已挂 popupLayer + `pushPopup`；`dismissMenuPopup` 后 `showPlay()` 双清理 | 保持 `pushPopup`；关闭统一 `dismissPopup`；`replacePopup` 幂等兜双重清理 | `views/ModalHost.ts:110-165`、`UIManager.ts` | 面板高 500（±250），关闭按钮 y=-180 距底 70；`showPlay` 内 `clearPopups()` 与 dismiss 重复，retire 必须幂等 |
+| 3 | 无尽模式 | 同每日挑战 | 同每日挑战 | `views/ModalHost.ts:167-208` | 与每日挑战共用 `createPopupOverlay`，改容器须两页同回归；关闭按钮 y=-140 勿与多行描述重叠 |
+| 4 | 每日签到 | 已挂 popupLayer + `pushPopup`；签到回调 `clearTouchListenersRecursive + popPopup + showDailySignIn` 同帧双遮罩 | 签到成功改 `ui.replacePopup(() => buildSignInPopup())`；关闭走 `dismissPopup`；去掉调用方自写 off | `views/ModalHost.ts:311-477`、`UIManager.ts` | `canSign` 两分支下签到/关闭按钮 Y 必须互斥（现状 -145 / -200 分支保留并测试）；遮罩点击判定用 panelW/panelH 半宽高 |
+| 5 | 解锁信息 | 已挂 popupLayer + `pushPopup`；关闭回调自写 off + `popPopup` | 关闭统一 `dismissPopup`；去掉自写 off | `views/ModalHost.ts:248-309` | 多行条件 `startY = 10 + (lines.length-1)*19`，确认最多行数不超面板 ±140 |
+| 6 | 成就面板 | 字段自管 `rootNode` + `toggle()`，挂 menuView，从不在自己生命周期销毁；`build()` 在 `showMenu` 每次调用 | 按 §5.3：`show()/hide()` 走 `pushPopup/popPopup`，每次新建 rootNode，关闭即销毁；`buildMenuUI` 移除 build | `cocos/AchievementPanel.ts`、`views/MenuView.ts:128,326-330`、`GameApp.ts:143`（构造上移）、`views/PlayView.ts:151`（Toast 父节点保留） | 入口连点（`hasPopup` 防重）；`showUnlockToast` 父节点回退失效；`onUnlock` 不得重复注册；滚动/拖拽会话状态必须随 root 重建 |
+| 7 | 重置确认 | 挂 `settingsView` + `scheduleOnce(overlay.destroy())`，完全绕栈 | 按 §5.1.2 挂 popupLayer + `pushPopup`；确认后先 `dismissPopup` 再 `showMenu()` | `views/SettingsView.ts:165-216` | 确认按钮里 `showMenu()` 会再 `clearPopups()`，retire 幂等兜底；面板独立子节点承载 Graphics（铁律，现状已遵守） |
+
+### 5.5 成就列表截断修复
+
+#### 5.5.1 病根
+
+- `cullListItems`（`AchievementPanel.ts:206-221`）用 `boardSize=600` 固定算 `visibleTop=+300 / visibleBottom=-300`，再加 `margin=50` → 实际保留到 `y=-350`，比面板底 `-300` 多 50px；没有 Mask，这些项就"半个身子"露在面板外的深遮罩上 → 截图2"最后一项连击新手被底边硬截断，显示一半"。
+- 三处 `const boardSize = 600`（`build`/`cullListItems`/`renderList`）是硬编码；滚动边界用 `visibleBottom = -boardSize/2 + 40 = -260`，与 cull 的 `-300±50` **口径不一致**。
+- `renderList` 的 `startY = 170`，首项顶 `210` 与头部（中心 245，占 190–300）重叠约 20px。
+
+#### 5.5.2 对齐方案：单一视口真源
+
+```
+// 从 uiPrimitives 导入 BOARD_SIZE，删除三处 magic number
+private readonly BOARD = BOARD_SIZE;          // 600
+private readonly HEADER_H = 110;
+private readonly LIST_PAD_TOP = 12;
+private readonly LIST_PAD_BOTTOM = 16;
+
+/** 列表可视区（面板坐标系，y 向上）—— cull 与滚动边界共用同一真源 */
+private getListViewport(): { top: number; bottom: number } {
+  return {
+    top:    this.BOARD / 2 - this.HEADER_H - this.LIST_PAD_TOP,  // 178
+    bottom: -this.BOARD / 2 + this.LIST_PAD_BOTTOM,             // -284
+  };
+}
+```
+
+- `renderList`：`startY = viewport.top - itemHeight/2`（=138，首项顶恰落在 `viewport.top`，不再压头部）；`visibleSpan = viewport.top - viewport.bottom`；`totalListSpan = itemCount*itemHeight + (itemCount-1)*gap`；`scrollMaxY = max(0, totalListSpan - visibleSpan)`。
+- `cullListItems(contentY)`：可见区改用 `getListViewport()`；**`margin = 0`（最多 1px 容差）**；判定改为"整项落在视口内才显示"：
+  ```
+  child.active = (itemTop <= viewport.top + 1) && (itemBottom >= viewport.bottom - 1)
+  ```
+  任何项都不会越过面板边界；滚到底时最后一项底 = `viewport.bottom = -284`，距面板底 `-300` 还有 16px 安全余量 → **最后一项完整显示且不出面板**。
+- 若产品要求"边缘半项"的平滑裁切（整项显隐不够顺滑），在 `listContent` 外包一层 `Mask`（`type = RECT`，`UITransform` 尺寸 = 视口宽高），cull 退化为粗筛；**禁止用负 margin 换半项显示**——那正是当前截断成因。
+- 备注：截图2 中 16 项统一灰锁图标在 0/16 解锁时是合理的，本次不改；`def.icon` emoji 按 §1.6 映射矢量图标属于后续令牌化，不属 P0。
+
+### 5.6 回归验证清单
+
+#### 5.6.1 编辑器逐项验证（不再叠加 / 不再透出 / 切视图无残留）
+
+1. 商店连续购买 3 次：无深灰遮罩叠加、无白圆环+放射线残留、无第二个"✕ 关闭"。
+2. 商店打开 → 直接点关卡卡进 `play` → 返回 `menu`：无残留遮罩，列表不重复。
+3. 成就打开/关闭反复 10 次：无半透明面板叠加，列表项数恒定 16，滚动位置每次从顶部开始。
+4. 成就打开 → 点面板外 → 只关成就，**不下发**下层关卡卡点击；右上角 ✕ 同样生效。
+5. 成就滚到底：最后一项"连击新手"完整显示，底部与面板底边有可见间距（约 16px），不越界、不被截断。
+6. 游戏中解锁成就：Toast 出现在 `playView` 顶部；此刻打开成就面板，Toast 不跑进面板/不随面板销毁。
+7. 解锁信息开→关→再开、签到点击刷新：全程无双遮罩闪烁。
+8. 重置确认：取消 → 面板消失；确认 → 回菜单后无 `ConfirmOverlay` 残留。
+9. 依次 `menu→play→collection→settings→menu` 并在每页尝试开弹窗：始终 `ui.hasPopup()===false` 且无可见浮层。
+10. 连点成就入口 5 次：只打开一个成就面板（`hasPopup()` 防重生效）。
+
+#### 5.6.2 静态 grep 断言（可作为 CI / review 检查）
+
+```
+# 1. UIManager 内不得再有裸 destroy（必须统一 retirePopup）
+grep -n "target.destroy\|\.destroy()" assets/scripts/core/UIManager.ts        # 期望：仅 retirePopup 一处
+# 2. 弹窗关闭不得再靠 scheduleOnce destroy
+grep -rn "scheduleOnce(.*destroy" assets/scripts/cocos                        # 期望：0
+# 3. 成就面板不得字段自管 toggle / 在菜单里 build
+grep -rn "achievementPanel?.toggle\|achievementPanel.toggle" assets/scripts   # 期望：0
+grep -rn "achievementPanel.build\|AchievementPanel.*build" assets/scripts/cocos/views/MenuView.ts  # 期望：0
+# 4. 弹窗不得挂到视图节点
+grep -rn "setParent(this.app.menuView)\|setParent(this.app.settingsView)" assets/scripts/cocos/views/ModalHost.ts assets/scripts/cocos/views/SettingsView.ts  # 期望：0
+# 5. AchievementRoot 只在 buildPopup 里 new 一次
+grep -rn "new Node('AchievementRoot')" assets/scripts                          # 期望：1
+# 6. 所有关闭路径都走 ui.popPopup / dismissPopup
+grep -rn "clearTouchListenersRecursive(popup)" assets/scripts/cocos/views     # 期望：0（集中到 retirePopup）
+# 7. 视口真源：不得再有硬编码 boardSize=600 参与 cull
+grep -n "const boardSize = 600" assets/scripts/cocos/AchievementPanel.ts      # 期望：0
+```
+
+#### 5.6.3 项目铁律复核（改造后逐条确认）
+
+- 同节点未重复 `addComponent(Graphics)`（遮罩/面板/标题各独立子节点）。
+- 每个 `new Node` 都有 `setParent` + `UITransform` + `layer = UI_2D_LAYER`。
+- 注册 `TOUCH_*` 的节点都有 `UITransform`。
+- 销毁前先 `off` 监听——现统一在 `retirePopup()` 内完成，调用方不再手写一个漏网的。
+
+---
+
+## 6. 验收清单
+
+### 6.1 编译与静态检查
 - [ ] `npm run typecheck`（`tsc -p tsconfig.check.json`）零错误；`npm test` 全绿。
 - [ ] 全仓搜索 `new Color(`，视图层（views/、GameApp.ts、AchievementPanel.ts）应为 0 处（令牌文件/原语/测试除外）。
 - [ ] 搜索 `addComponent(Graphics)`，确认无同节点重复调用；每个 `new Node` 后都有 `setParent` + `UITransform`。
 - [ ] 搜索 `on(Node.EventType.TOUCH_*`，确认对应节点有 `UITransform`，销毁路径有 `clearTouchListenersRecursive` 或成对 `off`。
 - [ ] `UIManager.show()` 内无 `scale` tween；`activateNow()` 含 `setScale(1,1,1)`/`setPosition(0,0,0)`；过场期不再静默 `return`。
+- [ ] **弹窗专项静态断言全部通过（见 §5.6.2 的 grep 清单）**：无裸 `destroy()`、无 `scheduleOnce destroy`、无 `achievementPanel.toggle()`、无 `showMenu` 里 build 成就面板、无弹窗挂视图节点。
 
-### 5.2 逐页视觉（设计分辨率 720×1280，FIXED_WIDTH）
+### 6.2 逐页视觉（设计分辨率 720×1280，FIXED_WIDTH）
 - [ ] 13 个页面逐页对照 §4 的锚点 Y/尺寸，无元素重叠、无越界（x∈[-360,360]，y∈[-640,640]）。
 - [ ] 标题栏/面板背景/按钮圆角与令牌一致，字号来自 `Tokens.fontSize`。
 - [ ] 图标全部矢量，无 emoji 渲染差异（星级 ★☆ 与教程强调符号除外）。
 - [ ] 深墨绿结算页与近白菜单页对比符合"成就时刻"层次规则。
 
-### 5.3 交互
+### 6.3 交互
 - [ ] 主菜单 4 功能入口、3 模式入口、关卡卡、翻页均可点击且反馈正确。
 - [ ] 游戏页工具切换、撤销、完成修复、暂停/继续、倒计时、续命按钮正常。
 - [ ] 结算页 6 类按钮（广告/分享/对比/下一关/主页/再来一次）功能正确，前后对比能露出 ScratchBoard。
 - [ ] 各弹窗关闭按钮、遮罩点击关闭、吞触摸（点击弹窗不会触发下层关卡卡）正常。
 
-### 5.4 无叠加穿透（核心回归）
+### 6.4 无叠加穿透（核心回归）
 - [ ] 快速连续点击"下一关/返回主页/关卡卡"，页面不出现两个全屏视图同时可见。
 - [ ] 从菜单打开商店 → 直接 `showPlay()` → 返回菜单，商店弹窗不残留。
 - [ ] 成就面板打开时点击面板外，只关闭成就面板，不触发下层卡片。
@@ -570,7 +876,8 @@ showXxx():
 - [ ] 结算页被打断（广告刷新、快速重开）后，resultView position 复位 (0,0,0)，无空白/偏移。
 - [ ] 翻页动画期间切换视图，无错位卡片残留、无 `_sort` 访问 null camera 崩溃。
 - [ ] 所有视图 show 前后 `ui.getCurrentName()` 与实际 active 视图一致；`ui.hasPopup()` 与实际弹窗一致。
+- [ ] **弹窗层的 10 项专项回归逐项通过（见 §5.6.1）**：商店连购无叠加、成就反复开关无残留、切视图后无浮层、Toast 不随面板销毁。
 
-### 5.5 真机/性能
+### 6.5 真机/性能
 - [ ] 微信小游戏真机：无 Graphics 层级错乱、无 Label 被 UITransform 裁切（大字号节点 contentSize 足够）。
 - [ ] 对象池（飘字/Toast）与特效节点在视图切换后无 stale 引用、无内存泄漏（反复进出 10 次不增长）。

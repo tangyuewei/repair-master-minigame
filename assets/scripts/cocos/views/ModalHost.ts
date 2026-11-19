@@ -8,7 +8,7 @@ import {
   DAILY_SIGN_KEY, DAILY_REWARDS, type DailySignData,
   createGraphics, createLabel, createIconTextButton, createButton, createIconButton,
   createSignInIconButton, createMenuFuncButton, drawStar, drawTitleBarGradient,
-  drawPageBackground, drawWarmPanelBackground, clearTouchListenersRecursive,
+  drawPageBackground, drawWarmPanelBackground,
   safeDestroyAllChildren, splitUnlockText, gfxGlow,
 } from '../ui/uiPrimitives.ts';
 import { Tokens, withAlpha, lerpColor } from '../design/DesignTokens.ts';
@@ -33,7 +33,8 @@ import { generateEndlessLevel, pickRandomLevel, calcEndlessScore, createEndlessR
 export class ModalHost {
   constructor(readonly app: GameApp) {}
 
-  showShop(): void {
+  /** 构建商店弹窗（完整构建但不压栈，供 showShop / replacePopup 复用） */
+  buildShopPopup(): Node {
     const progress = this.app.context.loadProgress();
     const popup = this.createPopupOverlay(this.app.menuView, '商店', 580, 700);
 
@@ -76,9 +77,8 @@ export class ModalHost {
         this.app.context.saveProgress(updated);
         this.app.audio.playEffect('sfx-reward', 0.5);
         this.app.showFloatingText(`购买成功!`, C.brand.primary, 0);
-        // 刷新商店
-        this.dismissMenuPopup(popup);
-        this.showShop();
+        // 同帧原子替换：先构建新商店，再 retire 旧弹窗，避免双遮罩叠加
+        this.app.ui.replacePopup(() => this.buildShopPopup());
       });
       buyBtn.setPosition(180, y, 0);
       const buyGfx = buyBtn.getComponent(Graphics);
@@ -105,6 +105,11 @@ export class ModalHost {
     }
     const closeLbl = closeBtn.getChildByName('Label')?.getComponent(Label);
     if (closeLbl) closeLbl.color = new Color(60, 50, 35);
+    return popup;
+  }
+
+  showShop(): void {
+    this.app.ui.pushPopup(this.buildShopPopup());
   }
 
   showDailyChallenge(): void {
@@ -162,6 +167,7 @@ export class ModalHost {
     }
     const closeLbl = closeBtn.getChildByName('Label')?.getComponent(Label);
     if (closeLbl) closeLbl.color = new Color(60, 50, 35);
+    this.app.ui.pushPopup(popup);
   }
 
   showEndlessMode(): void {
@@ -205,27 +211,26 @@ export class ModalHost {
     }
     const closeLbl = closeBtn.getChildByName('Label')?.getComponent(Label);
     if (closeLbl) closeLbl.color = new Color(60, 50, 35);
+    this.app.ui.pushPopup(popup);
   }
 
-  /** 通用弹窗背景容器（统一暖色调） */
+  /** 通用弹窗背景容器：完整构建后由调用方 pushPopup（禁止半构建节点入栈） */
   createPopupOverlay(parent: Node, title: string, width: number, height: number): Node {
-    // 单一入口：所有弹窗统一挂 GameRoot 下的 PopupLayer，先挂载再压栈（顺序不可颠倒）。
-    // parent 形参保留以兼容既有调用签名，实际父节点固定为 popupLayer。
+    // parent 形参保留以兼容既有调用签名；所有弹窗固定挂 GameRoot 下的 PopupLayer。
     const popup = new Node('Popup');
     popup.setParent(this.app.popupLayer);
-    this.app.ui.pushPopup(popup);
     popup.layer = UI_2D_LAYER;
-    const popupUT = popup.addComponent(UITransform);
-    popupUT.setContentSize(width, height);
+    // 根节点统一全屏 720x1280：遮罩与面板都做独立子节点，避免 contentSize 与遮罩口径不一。
+    popup.addComponent(UITransform).setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
     popup.setPosition(0, 0, 0);
 
-    // 半透明遮罩（暖色调）
+    // 遮罩独立子节点（同节点不可重复 addComponent(Graphics)）
     const mask = createGraphics(popup, 'Mask');
     mask.fillColor = new Color(40, 35, 25, 200);
     mask.rect(-DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2, DESIGN_WIDTH, DESIGN_HEIGHT);
     mask.fill();
 
-    // 面板背景（统一暖米色渐变）
+    // 面板背景独立子节点（统一暖米色渐变）
     const panel = createGraphics(popup, 'Panel');
     drawWarmPanelBackground(panel, width, height, 20);
 
@@ -233,12 +238,23 @@ export class ModalHost {
     const titleLabel = createLabel(popup, 'PopupTitle', title, 36, new Color(80, 65, 40));
     titleLabel.node.setPosition(0, height / 2 - 40, 0);
 
+    // 吞触摸 + 点击面板外关闭：用面板半宽高判断，不硬编码 boardSize。
+    popup.on(Node.EventType.TOUCH_START, (e: EventTouch) => { e.propagationStopped = true; });
+    popup.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => { e.propagationStopped = true; });
+    popup.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
+      e.propagationStopped = true;
+      const p = e.getUILocation();
+      if (p.x < -width / 2 || p.x > width / 2 || p.y < -height / 2 || p.y > height / 2) {
+        this.dismissMenuPopup(popup);
+      }
+    });
+
+    popup.active = true; // 完整构建后才可见，由调用方 pushPopup
     return popup;
   }
 
-  /** 关闭菜单弹框：先递归 off 触摸监听，再走弹窗栈出栈销毁 */
+  /** 关闭弹窗：统一收敛到 UIManager 弹窗栈（retirePopup 内部集中 off，调用方不再手写） */
   dismissMenuPopup(popup: Node): void {
-    if (popup && popup.isValid) clearTouchListenersRecursive(popup);
     this.app.ui.popPopup(popup);
   }
 
@@ -252,7 +268,6 @@ export class ModalHost {
     const popupUT = popup.addComponent(UITransform);
     popupUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
     popup.setPosition(0, 0, 0);
-    this.app.ui.pushPopup(popup);
 
     const overlay = popup.addComponent(Graphics);
     overlay.fillColor = new Color(0, 0, 0, 160);
@@ -296,8 +311,7 @@ export class ModalHost {
 
     // 关闭按钮
     const closeBtn = createButton(popup, 'CloseBtn', '知道了', 160, 44, () => {
-      clearTouchListenersRecursive(popup);
-      this.app.ui.popPopup(popup);
+      this.dismissMenuPopup(popup);
     });
     closeBtn.setPosition(0, -panelH / 2 + 35, 0);
     const closeGfx = closeBtn.getComponent(Graphics);
@@ -306,9 +320,24 @@ export class ModalHost {
       closeGfx.roundRect(-80, -22, 160, 44, 22);
       closeGfx.fill();
     }
+
+    // 吞触摸 + 点击面板外关闭
+    popup.on(Node.EventType.TOUCH_START, (e: EventTouch) => { e.propagationStopped = true; });
+    popup.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => { e.propagationStopped = true; });
+    popup.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
+      e.propagationStopped = true;
+      const p = e.getUILocation();
+      if (p.x < -panelW / 2 || p.x > panelW / 2 || p.y < -panelH / 2 || p.y > panelH / 2) {
+        this.dismissMenuPopup(popup);
+      }
+    });
+
+    popup.active = true;
+    this.app.ui.pushPopup(popup); // 完整构建后才入栈
   }
 
-  showDailySignIn(): void {
+  /** 构建签到弹窗（完整构建但不压栈，供 showDailySignIn / replacePopup 复用） */
+  buildSignInPopup(): Node {
     const data = this.loadDailyData();
     const today = new Date().toISOString().split('T')[0];
     const canSign = data.lastSignDate !== today;
@@ -319,7 +348,6 @@ export class ModalHost {
     popupUT.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
     popup.setPosition(0, 0, 0);
     popup.setParent(this.app.popupLayer);
-    this.app.ui.pushPopup(popup);
 
     // 半透明遮罩（暖色调）
     const overlay = popup.addComponent(Graphics);
@@ -437,10 +465,8 @@ export class ModalHost {
         data.streak = Math.min(data.streak + 1, 7);
         data.totalRewards.push(DAILY_REWARDS[data.streak - 1]);
         this.saveDailyData(data);
-        // 先出栈销毁旧弹窗，再重建，避免同帧双遮罩闪烁
-        clearTouchListenersRecursive(popup);
-        this.app.ui.popPopup(popup);
-        this.showDailySignIn();
+        // 同帧原子替换：先构建新签到弹窗，再 retire 旧弹窗，避免双遮罩闪烁
+        this.app.ui.replacePopup(() => this.buildSignInPopup());
       });
     }
 
@@ -461,19 +487,25 @@ export class ModalHost {
       closeBtn.setPosition(0, -panelH / 2 + 110, 0);
     }
 
-    closeBtn.on(Node.EventType.TOUCH_END, () => {
-      clearTouchListenersRecursive(popup);
-      this.app.ui.popPopup(popup);
-    });
+    closeBtn.on(Node.EventType.TOUCH_END, () => this.dismissMenuPopup(popup));
 
-    // 遮罩点击关闭
+    // 吞触摸 + 点击面板外关闭（面板半宽高判断，不硬编码）
+    popup.on(Node.EventType.TOUCH_START, (e: EventTouch) => { e.propagationStopped = true; });
+    popup.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => { e.propagationStopped = true; });
     popup.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
+      e.propagationStopped = true;
       const uiPos = e.getUILocation();
       if (uiPos.x < -panelW / 2 || uiPos.x > panelW / 2 || uiPos.y < -panelH / 2 || uiPos.y > panelH / 2) {
-        clearTouchListenersRecursive(popup);
-        this.app.ui.popPopup(popup);
+        this.dismissMenuPopup(popup);
       }
     });
+
+    popup.active = true;
+    return popup;
+  }
+
+  showDailySignIn(): void {
+    this.app.ui.pushPopup(this.buildSignInPopup());
   }
 
   loadDailyData(): DailySignData {

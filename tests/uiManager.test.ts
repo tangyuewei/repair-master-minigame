@@ -112,3 +112,78 @@ test('show: 同名且已激活时忽略，防止无谓重建', () => {
 
   assert.equal((nodes.menu as any).__tweens.length, tweensBefore, '同名已激活不重复起 tween');
 });
+
+/**
+ * 弹窗层回归测试 —— 锁定"弹窗叠加穿透"修复契约（§5.2）：
+ *   1. retirePopup 必须先 active=false 再 off/stop/destroy（destroy 延迟到帧末，节点仍渲染）
+ *   2. replacePopup 先 build 新节点再同步 retire 旧弹窗，中间无空窗/双遮罩
+ *   3. clearPopups 当帧立即隐藏全部弹窗且幂等
+ */
+
+test('retirePopup: active=false 先于 off/destroy，且重复关闭幂等', () => {
+  const ui = new UIManager(0.3);
+  const popup = new Node('Popup') as any;
+  const seq: string[] = [];
+  popup.off = () => seq.push(`off:${popup.active}`);
+  const origDestroy = popup.destroy.bind(popup);
+  popup.destroy = () => { seq.push(`destroy:${popup.active}`); origDestroy(); };
+
+  ui.pushPopup(popup);
+  ui.popPopup(popup);
+
+  assert.equal(popup.active, false, '当帧立即隐藏（destroy 做不到）');
+  assert.equal(popup.isValid, false, '仍走引擎帧末 destroy');
+  const offs = seq.filter(s => s.startsWith('off:'));
+  assert.ok(offs.length >= 4, `递归 off 四种触摸事件（实际 ${offs.length} 次）`);
+  for (const s of seq) assert.ok(s.endsWith(':false'), `${s} 发生时节点已不可见`);
+  assert.ok(seq[seq.length - 1].startsWith('destroy:'), 'destroy 是最后一步');
+
+  const destroyCount = seq.filter(s => s.startsWith('destroy:')).length;
+  ui.popPopup(popup); // 重复关闭（节点已不在栈中）
+  assert.equal(seq.filter(s => s.startsWith('destroy:')).length, destroyCount, 'WeakSet 幂等：不重复 retire');
+  assert.equal(ui.hasPopup(), false, '栈已清空');
+});
+
+test('replacePopup: 先完整 build 新节点，再同步 retire 旧弹窗并压栈', () => {
+  const ui = new UIManager(0.3);
+  const oldPopup = new Node('OldPopup') as any;
+  let oldOffCount = 0;
+  oldPopup.off = () => { oldOffCount++; };
+  ui.pushPopup(oldPopup);
+
+  let buildSawOld = false;
+  const next = ui.replacePopup(() => {
+    buildSawOld = ui.hasPopup(); // build 阶段旧弹窗仍在栈（先 build 后 clear）
+    const n = new Node('NextPopup');
+    n.active = false; // 模拟调用方构建时保持非激活，replacePopup 内部负责激活
+    return n;
+  });
+
+  assert.equal(buildSawOld, true, 'build 时旧弹窗尚未 retire（先 build 后 clear）');
+  assert.equal(oldPopup.active, false, '旧弹窗当帧隐藏');
+  assert.equal(oldPopup.isValid, false, '旧弹窗已 destroy');
+  assert.ok(oldOffCount >= 4, '旧弹窗触摸监听被递归 off');
+  assert.equal(next.active, true, 'replacePopup 激活新节点');
+  assert.equal(ui.topPopup(), next, '新节点成为栈顶');
+  assert.equal(ui.hasPopup(), true, '栈内仅新弹窗');
+});
+
+test('clearPopups: 全部立即隐藏、出栈，hasPopup=false 且幂等', () => {
+  const ui = new UIManager(0.3);
+  const a = new Node('A');
+  const b = new Node('B');
+  ui.pushPopup(a, false);
+  ui.pushPopup(b, false);
+  assert.equal(ui.hasPopup(), true);
+
+  ui.clearPopups();
+
+  for (const n of [a, b]) {
+    assert.equal(n.active, false, `${n.name} 当帧隐藏`);
+    assert.equal(n.isValid, false, `${n.name} 已 destroy`);
+  }
+  assert.equal(ui.topPopup(), null, '栈顶清空');
+  assert.equal(ui.hasPopup(), false, '无残留弹窗');
+  ui.clearPopups(); // 二次清空幂等
+  assert.equal(ui.hasPopup(), false);
+});

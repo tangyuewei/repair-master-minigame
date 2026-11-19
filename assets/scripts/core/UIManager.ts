@@ -1,4 +1,5 @@
 import { Node, tween, Vec3 } from 'cc';
+import { clearTouchListenersRecursive } from '../cocos/ui/uiPrimitives.ts';
 
 /**
  * UIManager — 视图与弹窗的统一管理器（P0-4）。
@@ -12,6 +13,8 @@ export class UIManager {
   private readonly views = new Map<string, Node>();
   private currentName: string | null = null;
   private readonly popupStack: Node[] = [];
+  /** 唯一销毁出口的幂等标记：挡住"关闭 + clearPopups"对同一节点的双重 retire */
+  private readonly retiring = new WeakSet<Node>();
   private transitioning = false;
   /** 当前正在进行过场的目标视图，用于被新切换打断时强制收尾复位 */
   private transitionTarget: Node | null = null;
@@ -145,11 +148,29 @@ export class UIManager {
   // ── 弹窗栈 ────────────────────────────────────────────────────
 
   /**
+   * 唯一弹窗销毁出口：当帧立即不可见 + 不可交互，再让引擎帧末回收。
+   * Cocos 的 destroy() 只打 ToDestroy 标记，节点仍渲染到帧末；若关闭后同帧重建
+   * 新弹窗，两个全屏 Mask 会叠加穿透。故先同步 active=false / off / stop，再 destroy。
+   */
+  private retirePopup(node: Node | undefined | null): void {
+    if (!node || !node.isValid) return;
+    if (this.retiring.has(node)) return; // 幂等：挡住"关闭 + clearPopups"双重 retire
+    this.retiring.add(node);
+    node.active = false;                         // ① 当帧立即停止渲染
+    clearTouchListenersRecursive(node);          // ② 递归 off 触摸监听，解引用 dispatcher
+    tween(node).stop();                          // ③ 停节点自身 tween（按钮回弹等）
+    node.destroy();                              // ④ 走引擎延迟回收，此刻已无副作用
+  }
+
+  /**
    * 压入弹窗。若已有同类弹窗（栈非空）则先关掉栈顶，保持"同屏单弹窗"的产品语义。
    * 需要叠层弹窗时可多次 push（栈深 > 1）。
    */
   pushPopup(popup: Node, replaceTop: boolean = true): void {
+    if (this.retiring.has(popup)) return;        // 已 retire 的节点禁止重新入栈
     if (replaceTop && this.popupStack.length > 0) {
+      const top = this.popupStack[this.popupStack.length - 1];
+      if (top === popup) return;                 // 防止把当前栈顶节点"自我替换"后入栈
       this.popPopup();
     }
     this.popupStack.push(popup);
@@ -164,21 +185,35 @@ export class UIManager {
         target = this.popupStack[idx];
         this.popupStack.splice(idx, 1);
       } else {
-        target = popup;
+        target = popup; // 兼容"传入节点已不在栈中"的重复关闭
       }
     } else {
       target = this.popupStack.pop();
     }
-    if (target && target.isValid) {
-      target.destroy();
-    }
+    this.retirePopup(target);
   }
 
+  /**
+   * 同帧"先关后开"原子替换：先完整构建新节点，再同步 retire 全部旧弹窗，最后压栈新节点。
+   * 中间无帧渲染，不出现空窗或双遮罩叠加。
+   */
+  replacePopup(build: () => Node): Node {
+    const next = build();                        // 新节点完整构建（挂 popupLayer/遮罩/面板/监听）
+    this.clearPopups();                          // 同步 retire 全部旧弹窗：当帧立即隐藏
+    next.active = true;
+    this.pushPopup(next, false);                 // 栈已空，无需再 replace
+    return next;
+  }
+
+  /** 返回栈顶弹窗，跳过已 retire 的节点（以防万一）。 */
   topPopup(): Node | null {
     while (this.popupStack.length > 0) {
       const top = this.popupStack[this.popupStack.length - 1];
-      if (top.isValid) return top;
-      this.popupStack.pop();
+      if (this.retiring.has(top) || !top.isValid) {
+        this.popupStack.pop();
+        continue;
+      }
+      return top;
     }
     return null;
   }
@@ -187,11 +222,10 @@ export class UIManager {
     return this.topPopup() !== null;
   }
 
-  /** 清空并销毁全部弹窗。 */
+  /** 清空并销毁全部弹窗（全部立即隐藏，当帧绝无残留遮罩）。 */
   clearPopups(): void {
     while (this.popupStack.length > 0) {
-      const p = this.popupStack.pop();
-      if (p && p.isValid) p.destroy();
+      this.retirePopup(this.popupStack.pop());
     }
   }
 }

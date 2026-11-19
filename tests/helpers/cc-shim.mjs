@@ -1,5 +1,7 @@
-// 最小 cc 运行时 shim，仅供 Node 单测 UIManager 使用。
-// 不追求引擎真实行为，只实现 UIManager 依赖的接口：Node.active/setScale/setPosition、tween、Vec3。
+// 最小 cc 运行时 shim，仅供 Node 单测使用。
+// 实现 UIManager 及其依赖（uiPrimitives/DesignTokens）顶层加载所需的接口。
+// 不追求引擎真实行为，只保证：Node.active/setScale/setPosition/children、
+// tween、Vec3、Color 等符号可用，且模块顶层无副作用崩溃。
 
 export class Vec3 {
   constructor(x = 0, y = 0, z = 0) {
@@ -9,13 +11,41 @@ export class Vec3 {
   }
 }
 
+// DesignTokens 顶层大量 new Color(r,g,b,a)，需支持分量读写与派生。
+export class Color {
+  constructor(r = 255, g = 255, b = 255, a = 255) {
+    this.r = r;
+    this.g = g;
+    this.b = b;
+    this.a = a;
+  }
+}
+
+// uiPrimitives / 视图模块顶层仅引用这些符号的类型或枚举值，桩化即可。
+export class UITransform {
+  setContentSize(w, h) { this.contentSize = { width: w, height: h }; return this; }
+}
+export class Graphics {}
+export class Label {}
+export const Overflow = { NONE: 0, CLIP: 1, SHRINK: 2, RESIZE_HEIGHT: 3 };
+export const HorizontalTextAlignment = { LEFT: 0, CENTER: 1, RIGHT: 2 };
+export const VerticalTextAlignment = { TOP: 0, CENTER: 1, BOTTOM: 2 };
+
 export class Node {
+  static EventType = {
+    TOUCH_START: 'touchstart',
+    TOUCH_MOVE: 'touchmove',
+    TOUCH_END: 'touchend',
+    TOUCH_CANCEL: 'touchcancel',
+  };
   constructor(name = 'Node') {
     this.name = name;
     this.active = true;
     this.isValid = true;
     this._scale = new Vec3(1, 1, 1);
     this._position = new Vec3(0, 0, 0);
+    this.children = [];
+    this.parent = null;
     // 记录 tween 应用，供测试断言
     this.__tweens = [];
   }
@@ -27,7 +57,9 @@ export class Node {
   }
   getScale() { return this._scale; }
   getPosition() { return this._position; }
+  setParent(p) { this.parent = p; if (p && !p.children.includes(this)) p.children.push(this); }
   destroy() { this.isValid = false; }
+  destroyAllChildren() { this.children.length = 0; }
   getComponent() { return null; }
   addComponent() { return {}; }
   on() {}
