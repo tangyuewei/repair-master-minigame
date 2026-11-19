@@ -12,6 +12,7 @@ import {
   safeDestroyAllChildren, splitUnlockText, gfxGlow,
 } from '../ui/uiPrimitives.ts';
 import { Tokens, withAlpha, lerpColor } from '../design/DesignTokens.ts';
+import { REWARD_SLOTS, BTN_SLOTS } from '../ui/layoutMath.ts';
 import { drawIcon, type IconName } from '../design/IconDrawer.ts';
 import { levelConfigs } from '../../config/levels.ts';
 import { toolConfigs } from '../../config/tools.ts';
@@ -23,6 +24,13 @@ import type {
 import type { GameApp } from '../GameApp.ts';
 import { calcLevelCoins, addCoins } from '../../domain/coinSystem.ts';
 
+/**
+ * 统一落位（§7.3.4）：只 setPosition，绝不读写共享游标。
+ * 固定槽位常量见 ui/layoutMath.ts（单一真源），缺席元素只跳过、不重排其他元素。
+ */
+function place(node: Node, x: number, y: number): void {
+  node.setPosition(x, y, 0);
+}
 
 /**
  * ResultView — 从 GameApp 拆分的视图控制器（P0-3 架构拆分）。
@@ -301,9 +309,7 @@ export class ResultView {
       valLabel.horizontalAlign = HorizontalTextAlignment.RIGHT;
     });
 
-    // 动态 Y 光标：从统计区下方开始，每添加一个元素就下移
-    let rewardY = -190;
-
+    // 固定槽位落位（§7.3）：奖励占用常量槽，缺席只跳过、绝不重排其他元素
     if (result.completed) {
       const progress = this.app.context.loadProgress();
       const { progress: newProgress, unlocks } = applyLevelResult(progress, level, result, toolConfigs, levelConfigs);
@@ -325,47 +331,44 @@ export class ResultView {
       };
       this.app.context.saveProgress(progressWithCompanion);
 
-      // 显示代币奖励
+      // 显示代币奖励 — R0 固定槽位 -194
       if (coinReward > 0) {
         const coinLabel = createLabel(
           this.app.resultView, 'CoinReward',
           `金币 +${coinReward}`,
           Tokens.fontSize.lg, C.brand.accent,
+          { width: 400, height: 36, overflow: Overflow.SHRINK },
         );
-        coinLabel.node.setPosition(0, rewardY, 0);
-        rewardY -= 40;
+        place(coinLabel.node, 0, REWARD_SLOTS.coin);
       }
 
+      // P2：图鉴解锁 + 工具皮肤合并为一行 — R1 固定槽位 -236
+      const unlockParts: string[] = [];
       if (unlocks.newAlbumEntries.length > 0) {
-        const unlockLabel = createLabel(
-          this.app.resultView,
-          'Unlock',
-          `解锁图鉴: ${level.scenarioName ?? level.title}`,
-          Tokens.fontSize.md,
-          C.brand.primaryLight,
-        );
-        unlockLabel.node.setPosition(0, rewardY, 0);
-        rewardY -= 40;
+        unlockParts.push(`解锁图鉴「${level.scenarioName ?? level.title}」`);
         unlocks.newAlbumEntries.forEach((entry) => {
           this.app.context.analytics.track('collection_unlock', { type: 'album', id: entry });
         });
       }
-
       if (unlocks.newToolSkins.length > 0) {
-        const skinLabel = createLabel(
-          this.app.resultView,
-          'SkinUnlock',
-          `解锁工具皮肤!`,
-          Tokens.fontSize.md,
-          C.semantic.info,
-        );
-        skinLabel.node.setPosition(0, rewardY, 0);
-        rewardY -= 40;
+        unlockParts.push('工具皮肤');
         unlocks.newToolSkins.forEach((skin) => {
           this.app.context.analytics.track('collection_unlock', { type: 'toolSkin', id: skin });
         });
       }
+      if (unlockParts.length > 0) {
+        const unlockLabel = createLabel(
+          this.app.resultView,
+          'Unlock',
+          unlockParts.join(' · '),
+          Tokens.fontSize.md,
+          C.brand.primaryLight,
+          { width: 400, height: 30, overflow: Overflow.SHRINK },
+        );
+        place(unlockLabel.node, 0, REWARD_SLOTS.unlock);
+      }
 
+      // newScenes 仍只上报 analytics，不占布局（保持原有语义）
       if (unlocks.newScenes.length > 0) {
         unlocks.newScenes.forEach((scene) => {
           this.app.context.analytics.track('collection_unlock', { type: 'scene', id: scene });
@@ -395,9 +398,7 @@ export class ResultView {
     const canDoubleStars = result.completed && result.stars >= 1 && !this.app.doubledStars &&
       this.app.context.ads.canShowRewardedVideo('doubleStars');
 
-    // 按钮区域从奖励区下方开始，确保不重叠
-    let btnY = rewardY - 30;
-
+    // 按钮区：固定槽位，缺席元素只留空槽，绝不重排其他元素
     if (canDoubleStars) {
       const adBtn = createIconTextButton(
         this.app.resultView,
@@ -408,49 +409,49 @@ export class ResultView {
         64,
         () => this.watchAdForDoubleStars(),
       );
-      adBtn.setPosition(0, btnY, 0);
+      // B0 固定槽位 -296
+      place(adBtn, 0, BTN_SLOTS.ad);
       const adGfx = adBtn.getComponent(Graphics);
       if (adGfx) {
         adGfx.fillColor = C.brand.accent;
         adGfx.roundRect(-180, -32, 360, 64, Tokens.radius.xl);
         adGfx.fill();
       }
-      btnY -= 80;
     }
 
-    // 分享按钮
+    // 分享按钮 — B1 固定槽位 -368，左侧 x=-150，290×56
     const shareBtn = createIconTextButton(
       this.app.resultView,
       'ShareBtn',
       'share',
       '分享战绩',
-      360,
+      290,
       56,
       () => this.shareResult(),
     );
-    shareBtn.setPosition(0, btnY, 0);
+    place(shareBtn, -150, BTN_SLOTS.dual);
     const shareGfx = shareBtn.getComponent(Graphics);
     if (shareGfx) {
       shareGfx.fillColor = C.semantic.info;
-      shareGfx.roundRect(-180, -28, 360, 56, Tokens.radius.xl);
+      shareGfx.roundRect(-145, -28, 290, 56, Tokens.radius.xl);
       shareGfx.fill();
     }
-    btnY -= 80;
 
     // 修复前后对比按钮（图标用独立子节点承载，便于后续切换文字时保持图标同步）
+    // B1 固定槽位 -368，右侧 x=+150，290×56
     const compareBtn = createButton(
       this.app.resultView,
       'CompareBtn',
       '查看修复前',
-      360,
+      290,
       56,
       () => this.toggleBeforeAfter(compareBtn),
     );
-    compareBtn.setPosition(0, btnY, 0);
+    place(compareBtn, 150, BTN_SLOTS.dual);
     const compareGfx = compareBtn.getComponent(Graphics);
     if (compareGfx) {
       compareGfx.fillColor = C.semantic.special;
-      compareGfx.roundRect(-180, -28, 360, 56, Tokens.radius.xl);
+      compareGfx.roundRect(-145, -28, 290, 56, Tokens.radius.xl);
       compareGfx.fill();
     }
     // 眼睛图标（文字左移让位）
@@ -466,11 +467,12 @@ export class ResultView {
     drawIcon(compareIconGfx, 'eye', 0, 0, 24);
     const compareLabel = compareBtn.getComponentInChildren(Label);
     if (compareLabel) {
-      compareLabel.node.setPosition(20, 0, 0);
+      // createButton 子 Label 默认 400 宽，并排时必须收紧至 220×56 并右移，给眼睛图标让位
+      compareLabel.node.getComponent(UITransform)!.setContentSize(220, 56);
+      compareLabel.node.setPosition(12, 0, 0);
     }
-    btnY -= 80;
 
-    // 下一关/重试按钮 & 返回主页 — 并排显示
+    // 下一关/重试按钮 & 返回主页 — B2 固定槽位 -440，并排 x=∓140
     const nextBtn = createIconTextButton(
       this.app.resultView,
       'NextBtn',
@@ -485,7 +487,7 @@ export class ResultView {
         this.app.showPlay();
       },
     );
-    nextBtn.setPosition(-140, btnY, 0);
+    place(nextBtn, -140, BTN_SLOTS.nav);
     const nextGfx = nextBtn.getComponent(Graphics);
     if (nextGfx) {
       nextGfx.fillColor = C.brand.primary;
@@ -503,16 +505,15 @@ export class ResultView {
       64,
       () => this.app.showMenu(),
     );
-    menuBtn.setPosition(140, btnY, 0);
+    place(menuBtn, 140, BTN_SLOTS.nav);
     const menuGfx = menuBtn.getComponent(Graphics);
     if (menuGfx) {
       menuGfx.fillColor = withAlpha(C.text.onDark, 55);
       menuGfx.roundRect(-120, -32, 240, 64, Tokens.radius.xl);
       menuGfx.fill();
     }
-    btnY -= 80;
 
-    // “再来一次”按钮 — 通关时显示，位处最醒目位置
+    // “再来一次”按钮 — 通关时显示，B3 固定槽位 -512
     if (result.completed) {
       const retryBtn = createIconTextButton(
         this.app.resultView,
@@ -526,7 +527,7 @@ export class ResultView {
           this.app.showPlay();
         },
       );
-      retryBtn.setPosition(0, btnY, 0);
+      place(retryBtn, 0, BTN_SLOTS.retry);
       const retryGfx = retryBtn.getComponent(Graphics);
       if (retryGfx) {
         retryGfx.fillColor = C.brand.coral;

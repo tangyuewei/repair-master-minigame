@@ -60,8 +60,24 @@ export class Node {
   setParent(p) { this.parent = p; if (p && !p.children.includes(this)) p.children.push(this); }
   destroy() { this.isValid = false; }
   destroyAllChildren() { this.children.length = 0; }
-  getComponent() { return null; }
-  addComponent() { return {}; }
+  // 按构造器返回真实桩组件：createLabel 等原语会调用 setContentSize / 写 Label 字段，
+  // 仍返回 {} 会让这些调用点在测试里抛 TypeError。同时记录组件供 getComponent 查询。
+  addComponent(ctor) {
+    let comp;
+    if (ctor === UITransform) comp = new UITransform();
+    else if (ctor === Label) comp = new Label();
+    else if (ctor === Graphics) comp = new Graphics();
+    else comp = {};
+    // Cocos 组件持有宿主节点（createLabel 返回 Label，调用方经 label.node 定位）
+    comp.node = this;
+    if (!this._components) this._components = [];
+    this._components.push(comp);
+    return comp;
+  }
+  getComponent(ctor) {
+    if (!this._components) return null;
+    return this._components.find((c) => c instanceof ctor) ?? null;
+  }
   on() {}
   off() {}
 }

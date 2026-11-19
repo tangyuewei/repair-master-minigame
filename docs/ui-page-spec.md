@@ -4,8 +4,9 @@
 > 适用范围：7 个全屏视图 + 6 个弹窗/浮层，共 13 个页面。
 > 真源优先级：`DesignTokens.ts`（运行时唯一真源）> `uiPrimitives.ts`（原语）> `IconDrawer.ts`（图标）> `DESIGN.md`（对照说明）> 本文。
 > 本文是对现状的规范化重构蓝图；文中"⚠ 现状"标注来自对现有代码的逐行审读，是必须修正的错乱根因。
-> **本次修订（P0 弹窗修复）**：新增 §5「弹窗与浮层统一架构（P0 修复）」，专治用户截图中的"弹窗叠加 / 透出 / 截断"。§5 是对 §2.4、§4.8–4.14 的细化与修订（含对已修一轮代码的现状纠正），**不推翻 §2 的全屏视图编排**；原「验收清单」的编号见下行（本次已再顺延为 §7）。
-> **本次再修订（P0 商店列表）**：新增 §6「商店列表展示方案（P0 修复）」，以"按类别分页"替换溢出列表，专治用户截图中的"商品溢出面板 / 显示不全 / 错乱 / 关闭按钮压住商品"。原「验收清单」再顺延为 **§7**。§6 是 §4.8 的升级版，商店实现**以 §6 为准**。
+> **本次修订（P0 弹窗修复）**：新增 §5「弹窗与浮层统一架构（P0 修复）」，专治用户截图中的"弹窗叠加 / 透出 / 截断"。§5 是对 §2.4、§4.8–4.14 的细化与修订（含对已修一轮代码的现状纠正），**不推翻 §2 的全屏视图编排**；原「验收清单」的编号见下行（本次已再顺延为 §7，现为 §8）。
+> **本次再修订（P0 商店列表）**：新增 §6「商店列表展示方案（P0 修复）」，以"按类别分页"替换溢出列表，专治用户截图中的"商品溢出面板 / 显示不全 / 错乱 / 关闭按钮压住商品"。原「验收清单」再顺延为 **§7**（现为 §8）。§6 是 §4.8 的升级版，商店实现**以 §6 为准**。
+> **本次三修订（P0 布局溢出统一防护）**：新增 §7「布局溢出统一防护（P0 修复）」，把结算页按钮链溢出（真 BUG）与 createLabel 无兜底、解锁文案/遗留卡片/解锁弹窗行数溢出（潜在风险）一次性收口为"固定槽位 + 边界不变式 + 文本宽度约束"。原「验收清单」顺延为 **§8**。§7 的数值覆盖 §4.5 表中"动态光标"描述，商店/成就/图鉴/菜单旅程等已修页面以各自章节为准、不再改动。
 
 ---
 
@@ -1144,29 +1145,412 @@ grep -n "on(Node.EventType.TOUCH" 商店相关节点                            
 
 ---
 
-## 7. 验收清单
+## 7. 布局溢出统一防护（P0 修复）
 
-### 7.1 编译与静态检查
+> 本章对前几轮"视图编排 / 弹窗 / 绘制 / 商店分页"之后的**同类残余问题**统一收口：凡是"动态元素线性铺开、无下限钳制"的布局，一律改为**固定槽位 + 边界不变式 + 文本宽度约束**。
+> 不推翻 §2–§6；本章数值**优先覆盖** §4.5 表中"奖励区 -190 起 / 按钮区 rewardY-30"的描述。商店/成就/图鉴/菜单旅程等已修页面见 §7.1.3，不再改动。
+
+### 7.1 防护总则
+
+#### 7.1.1 边界不变式（invariant）
+
+坐标系：720×1280，中心原点，x∈[-360,360]，y 向上∈[-640,640]（见 §4 开头）。
+
+设容器面板 P 中心 `(ox,oy)`、尺寸 `(pw,ph)`，记：
+
+```
+PL = ox - pw/2    PR = ox + pw/2    PB = oy - ph/2    PT = oy + ph/2
+```
+
+任一可见子元素 e，UITransform 内容尺寸 `(w,h)`、局部中心 `(cx,cy)`，其包围盒为
+`[cx-w/2, cx+w/2] × [cy-h/2, cy+h/2]`。必须满足以下四条不变式：
+
+| 编号 | 不变式 | 约束 | 常量 |
+|---|---|---|---|
+| I1 | 面板内 | `cx-w/2 ≥ PL+M` 且 `cx+w/2 ≤ PR-M` 且 `cy-h/2 ≥ PB+M` 且 `cy+h/2 ≤ PT-M` | `M = Tokens.space.s4 = 16`，记 `LAYOUT_MARGIN` |
+| I2 | 画布内 | 元素不得越过 `[-360,360]×[-640,640]`；面板小于画布时 **I1 已蕴含 I2，面板即裁剪边界**，不得依赖画布兜底 | 画布底 -640 |
+| I3 | 不重叠 | 同层相邻元素中心距 `d ≥ (h₁+h₂)/2 + MIN_GAP` | `MIN_GAP = Tokens.space.s2 = 8` |
+| I4 | 文本有界 | 任何 Label 必须同时具备 (a) 明确 `contentSize`、(b) 明确 `overflow` 策略；禁止"400×单行 + NONE"裸奔 | 见 §7.2 |
+
+> 关键认知：**I1/I3 靠"位置与槽位"保证，I4 靠"字形约束"保证，两者不可互相替代。** `Overflow.SHRINK` 只缩放字形、不改节点位置，节点若被放在面板外，SHRINK 完全无效——这正是结算页按钮链（位置问题）不能被 createLabel 改造（文本问题）治好的原因。
+
+#### 7.1.2 文本纪律（全局）
+
+1. 默认：`createLabel` 默认 `Overflow.SHRINK`（§7.2），保证文字逃不出自身 `contentSize`。
+2. 长文本：`字数 × 字号 > 框宽` 时必须显式传 `width`，或拆分/截断；SHRINK 只缩字形，**不把节点拉回面板**。
+3. 多行文本：必须显式 `Overflow.CLAMP` + 足够 `height`；现有 4 处 CLAMP 保持不动。
+4. 反向禁令：不得因为"加了 SHRINK"就省略 I1 的坐标计算。
+
+#### 7.1.3 已确认安全页面（对齐边界即可，本次不动）
+
+| 页面 | 现有防溢出机制 | 边界真源 | 本章动作 |
+|---|---|---|---|
+| 商店 4 页分页 | 12 项分 4 页，固定 4 槽位 | §6.3 面板 + 页码 | 无 |
+| 成就面板 | scroll + cull | §5.5 单一视口真源 | 无 |
+| 图鉴 | 6 项/页分页 | §4.6 | 无 |
+| 菜单旅程 | 5 项/页分页 | §4.2 | 无 |
+| 工具栏 / 签到 / 每日挑战 / 无尽 | 4 按钮 / 7 格 / 固定行 | §4.3 / §4.10–4.12 | 无 |
+| 结算统计 5 行 | 固定行，步长 -55 | §4.5 | 无（仅复用其底边 -165） |
+| 叙事气泡 | `Overflow.CLAMP`（PlayView.ts:256） | §4.3 | 无 |
+
+### 7.2 createLabel 全局改造决策（最关键）
+
+#### 7.2.1 现状
+
+`uiPrimitives.ts:222-237`：
+
+```ts
+ut.setContentSize(400, fontSize + 10);   // 固定 400×单行
+label.overflow = Overflow.NONE;          // 不裁剪 / 不换行 / 不缩放
+```
+
+`Overflow.NONE` 下文本按自然宽度绘制，**超过 400px 即向外扩张**，无视 UITransform 边界。全仓 `.overflow =` 赋值共 **12 处**：`createLabel` 内 1 处默认 NONE + 11 处显式 SHRINK/CLAMP（清单见 §7.2.3）；其余**几十个** `createLabel()` 调用点无任何兜底。这是全局架构隐患（P1 根因）。
+
+#### 7.2.2 三方案评估
+
+| 方案 | 做法 | 好处 | 风险 |
+|---|---|---|---|
+| A | 全局默认改为 `SHRINK` | 一处改动，几十个裸调用点全部获得兜底，长文本自动缩放不溢出 | SHRINK 会把字号压小；对**期望换行/多行**的文本，若框高只有 `fontSize+10`（单行高），会被压成一行且字号骤降（"压扁"）；且不改变节点位置 |
+| B | 仅新增可选参数，默认仍 `NONE` | 不动存量行为，调用点自主声明 | 没改到的调用点仍是 P1；要靠"记得改"来保证，漏一处就是一个溢出 BUG |
+| C | **A+B 结合** | 默认 SHRINK 兜底 + 可选参数让长文本/多行文本显式声明，11 处存量声明行为不变 | 唯一代价：默认行为变化，需在回归中确认没有站点依赖 NONE 的"自然撑开" |
+
+**结论：采用 C。** 理由：本项目裸调用点数量远大于可枚举范围，只有"改默认值"才能一次性根治；同时必须给 CLAMP 多行站点和长文本站点一个显式出口，否则 A 的"压扁"风险无法规避。
+
+#### 7.2.3 目标函数签名与默认值
+
+```ts
+export interface LabelLayoutOptions {
+  overflow?: Overflow;                              // 默认 Overflow.SHRINK
+  width?: number;                                   // 默认 400
+  height?: number;                                  // 默认 fontSize + 10
+  hAlign?: HorizontalTextAlignment;                 // 默认 CENTER
+  vAlign?: VerticalTextAlignment;                   // 默认 CENTER
+}
+
+export function createLabel(
+  parent: Node,
+  name: string,
+  text: string,
+  fontSize: number,
+  color: Color,
+  options?: LabelLayoutOptions,                     // 新增第 6 个可选参数
+): Label {
+  const {
+    overflow = Overflow.SHRINK,
+    width = 400,
+    height = fontSize + 10,
+    hAlign = HorizontalTextAlignment.CENTER,
+    vAlign = VerticalTextAlignment.CENTER,
+  } = options ?? {};
+  // …原逻辑：setParent / layer / UITransform / Label / string / fontSize / color
+  ut.setContentSize(width, height);                 // 用 options 值
+  label.overflow = overflow;                        // 默认 SHRINK，不再 NONE
+  label.horizontalAlign = hAlign;
+  label.verticalAlign = vAlign;
+  return label;
+}
+```
+
+- **兼容性**：现有全部 5 参调用合法；现有 11 处 `label.overflow = ...` 后置赋值仍**后写覆盖**、行为不变。
+- **迁移（可选，非本次强制）**：11 处逐步改传 `{ overflow: ... }`，值保持不变。清单：
+
+| 文件:行号 | 当前 | 迁移后 |
+|---|---|---|
+| PlayView.ts:256 / 459 / 464 | `CLAMP` | `{ overflow: Overflow.CLAMP }`（多行，保持） |
+| PlayView.ts:346 / 549 / 578 | `SHRINK` | `{ overflow: Overflow.SHRINK }` |
+| ResultView.ts:144 | `SHRINK` | `{ overflow: Overflow.SHRINK }` |
+| MenuView.ts:101 / 116 / 400 / 410 | `SHRINK` | `{ overflow: Overflow.SHRINK }` |
+
+- **长文本站点**必须同时传 `width`（如 P2 传 400×36、P3 传 268×32、P4 传 `panelW-2M`×34）。
+- 副作用说明：`createIconTextButton` 在 `uiPrimitives.ts:277` 会把子 Label 宽度改成 `max(textWidth,40)`；改为 SHRINK 后若 `textWidth` 估算偏小，文字会**缩小而非溢出**，是正向收益。
+
+### 7.3 结算页按钮链重构（真 BUG）
+
+#### 7.3.1 病根复算
+
+`ResultView.ts:304-536` 用共享游标线性铺开：
+
+```
+rewardY = -190;  每 1 个奖励 -40（金币/图鉴/皮肤，最多 3）
+btnY    = rewardY - 30;
+广告(可选) / 分享 / 对比 / 下一关|返回 / 再来一次(可选)：每步 -80
+```
+
+最坏正常路径（首次通关 + 金币 + 图鉴解锁 + 皮肤解锁 + 广告可做）：
+
+| 元素 | 中心 y | 高度 | 底边 |
+|---|---|---|---|
+| rewardY 末值 | -310 | — | — |
+| btnY 初值 | -340 | — | — |
+| 广告 | -340 | 64 | -372 |
+| 分享 | -420 | 56 | -448 |
+| 对比 | -500 | 56 | -528 |
+| 下一关 / 返回主页 | -580 | 64 | -612 |
+| 再来一次 | -660 | 64 | **-692** |
+
+对照：面板 `roundRect(-320,-560,640,1080)` → 可视 y∈[-560,520]，**-692 超面板底 132px**；画布底 -640，**超画布底 52px**。与商店溢出完全同类：动态元素线性铺开、无下限钳制。
+
+#### 7.3.2 方案决策：固定槽位表（自底向上）+ 行合并
+
+- ❌ **单纯钳制下限**：只能保证不越界，仍会与奖励/统计重叠，且相邻间距不可控。
+- ❌ **单纯压缩间距**：5 行按钮 + 3 行奖励约需 532px，而统计区底(-165) 到面板底+margin(-544) 仅 379px，**物理上放不下**。
+- ✅ **采用固定槽位表**：取消 `rewardY`/`btnY` 游标；奖励压到 2 行（图鉴+皮肤合并为一行，见 §7.4.1），按钮压到 4 行（分享+对比并排）；所有槽位是常量，**某元素缺席只跳过该槽，绝不重排其他元素**。
+
+#### 7.3.3 关键边界常量与固定槽位表
+
+| 常量 | 值 | 来源 |
+|---|---|---|
+| `LAYOUT_MARGIN (M)` | 16 | `Tokens.space.s4` |
+| `MIN_GAP` | 8 | `Tokens.space.s2` |
+| 面板 | 640×1080，`PB=-560 / PT=520 / PL=-320 / PR=320` | `ResultView.ts:204-218` |
+| `STATS_BOTTOM` | **-165** | 第 5 行 y=-140，Label 盒 200×50 → 底 -165（比背景底 -162 更严） |
+
+| 槽位 | 元素 | 固定中心 y | 尺寸(宽×高) | 中心 x | 存在条件 |
+|---|---|---|---|---|---|
+| R0 | 金币奖励 | **-194** | Label 400×36 | 0 | `coinReward > 0` |
+| R1 | 解锁汇总（图鉴+皮肤合并） | **-236** | Label 400×30 | 0 | 有任一解锁 |
+| B0 | 看广告·双倍星星 | **-296** | 360×64 | 0 | `canDoubleStars` |
+| B1 | 分享 \| 查看修复前（并排） | **-368** | 290×56 ×2 | ∓150 | 恒存在 |
+| B2 | 下一关/重试 \| 返回主页（并排） | **-440** | 240×64 ×2 | ∓140 | 恒存在 |
+| B3 | 再来一次 | **-512** | 360×64 | 0 | `result.completed` |
+
+> 并排按钮的行内 Label 必须收紧宽度以守 I1：`createButton` 创建的对比按钮子 Label 在 `uiPrimitives.ts:310` 默认 400px，需显式 `setContentSize(220, 56)` 并置于 x=+12（眼睛图标在 x=-92）；`createIconTextButton` 的行内 Label 已由 `uiPrimitives.ts:277` 按 `textWidth` 收紧，无需再改。
+
+#### 7.3.4 坐标算法（可直接照抄的伪代码）
+
+```ts
+const LAYOUT_MARGIN = Tokens.space.s4;          // 16
+const PANEL_BOTTOM  = -560;
+const STATS_BOTTOM  = -140 - 25;                // -165（统计 Label 盒底）
+const REWARD_SLOTS  = { coin: -194, unlock: -236 } as const;
+const BTN_SLOTS     = { ad: -296, dual: -368, nav: -440, retry: -512 } as const;
+
+// 开发期断言（见 §7.5.1）：
+// BTN_SLOTS.retry - 64/2 >= PANEL_BOTTOM + LAYOUT_MARGIN   → -544 >= -544 ✓
+// BTN_SLOTS.ad    + 64/2 <= STATS_BOTTOM - LAYOUT_MARGIN   → -264 <= -181 ✓
+
+// 统一落位函数：只 setPosition，不读写任何共享游标
+function place(node: Node, x: number, y: number): void {
+  node.setPosition(x, y, 0);
+}
+
+// 奖励（最多 2 行）
+if (coinReward > 0) place(coinLabel, 0, REWARD_SLOTS.coin);
+if (hasAnyUnlock)   place(unlockLabel, 0, REWARD_SLOTS.unlock);   // 合并行，见 §7.4.1
+
+// 按钮（缺席留空槽，不重排）
+if (canDoubleStars) place(adBtn, 0, BTN_SLOTS.ad);
+place(shareBtn,   -150, BTN_SLOTS.dual);
+place(compareBtn,  150, BTN_SLOTS.dual);
+place(nextBtn,     -140, BTN_SLOTS.nav);
+place(menuBtn,      140, BTN_SLOTS.nav);
+if (result.completed) place(retryBtn, 0, BTN_SLOTS.retry);
+```
+
+#### 7.3.5 最坏路径验算（全部奖励 + 全部按钮）
+
+| 元素 | 中心 y | 顶边 | 底边 |
+|---|---|---|---|
+| R0 金币 | -194 | -176 | -212 |
+| R1 解锁汇总 | -236 | -221 | -251 |
+| B0 广告 | -296 | -264 | -328 |
+| B1 分享/对比 | -368 | -340 | -396 |
+| B2 下一关/返回 | -440 | -408 | -472 |
+| B3 再来一次 | -512 | -480 | **-544** |
+
+- **底边 -544** = 面板底 -560 + M16 ✓（旧值 -692，改善 **148px**）；离画布底 -640 仍有 96px。
+- **顶边 -264** ≤ 统计区底 -165 - M16 = -181 ✓（余量 99px，中间由 R0/R1 填充）。
+- 相邻间距：R0↔R1 = `-212-(-221)=9`；R1↔B0 = `-251-(-264)=13`；B0↔B1 = `-328-(-340)=12`；B1↔B2 = `-396-(-408)=12`；B2↔B3 = `-472-(-480)=8`。**全部 ≥ MIN_GAP 8** ✓。
+- x 边界：并排各 290×56 外缘 ±(150+145)=±295 ≤ 320-16=304 ✓；240×64 外缘 ±(140+120)=±260 ✓。
+- 缺席组合（无广告 / 失败无奖励无再来一次）只会产生空槽，上述不变式仍成立。
+
+### 7.4 P2 / P3 / P4 逐项对策
+
+| 编号 | 文件:行号 | 现状 | 改法 | 改后断言 |
+|---|---|---|---|---|
+| P2 | ResultView.ts:339-352、354-367 | `解锁图鉴: ${scenarioName}` 用默认 400×NONE（最长约 14 字 364px 勉强够，关卡名再长即压相邻）；皮肤另占一行 | 两行合并为 1 行，落在 `REWARD_SLOTS.unlock=-236`；文案 `解锁图鉴「${scenario}」 · 工具皮肤`（按实际解锁拼接）；显式 `{ width:400, height:30, overflow:Overflow.SHRINK }` | 奖励 Label 数 ≤2；R1 底 -251 |
+| P3 | MenuView.ts:604-606（主题名）；GameApp.ts:703（委托入口） | `createLevelCard` 未解锁/已解锁卡的 `themeLabel` 用默认 400 宽 + NONE，而 `cardW=300`，左右各溢出 50px | 改为 `createLabel(card,'Theme', text, 24, color, { width: cardW - 2*Tokens.space.s4 /*=268*/, height:32, overflow:Overflow.SHRINK })`；y 保持 `-halfH+42` | `themeLabel.UITransform.width ≤ 268` |
+| P4 | ModalHost.ts:446-455；uiPrimitives.ts:424-445 | `lineGap=38`、`startY=10+(n-1)*19` 自顶向下；n=4 末行底 -66 距关闭钮顶 -83 仅 17px，n≥5 重叠 | 改自底向上 + 降字号 + 限 4 行（下方代码） | 末行底 -71 ≥ 关闭钮顶 -83 + 12；首行顶 65 ≤ 标题底 77 - 12 |
+
+#### 7.4.1 P2 具体替换（ResultView.ts:339-367）
+
+```ts
+// 合并图鉴 + 皮肤为一行，固定槽位，不再累加 rewardY
+const unlockParts: string[] = [];
+if (unlocks.newAlbumEntries.length > 0) {
+  unlockParts.push(`解锁图鉴「${level.scenarioName ?? level.title}」`);
+  unlocks.newAlbumEntries.forEach((e) => this.app.context.analytics.track('collection_unlock', { type: 'album', id: e }));
+}
+if (unlocks.newToolSkins.length > 0) {
+  unlockParts.push('工具皮肤');
+  unlocks.newToolSkins.forEach((s) => this.app.context.analytics.track('collection_unlock', { type: 'toolSkin', id: s }));
+}
+if (unlockParts.length > 0) {
+  const unlockLabel = createLabel(
+    this.app.resultView, 'Unlock', unlockParts.join(' · '),
+    Tokens.fontSize.md, C.brand.primaryLight,
+    { width: 400, height: 30, overflow: Overflow.SHRINK },   // P2 关键：显式宽度 + SHRINK
+  );
+  unlockLabel.node.setPosition(0, REWARD_SLOTS.unlock, 0);   // -236，不再用 rewardY
+}
+// newScenes 仍只上报 analytics，不占布局（保持现状 369-373 行语义）
+```
+
+#### 7.4.2 P3 说明
+
+`createLevelCard` 当前**未被 `buildMenuUI` 调用**，仅 `GameApp.ts:703` 保留委托入口。本次**先硬化该 Label**（即使暂为死代码，也应满足 I4/I1，防止未来复用时复发）。若后续确认 `GameApp.ts:703` 也无外部调用，再连同该方法一起删除——删除不在本 P0 范围。
+
+#### 7.4.3 P4 具体替换（ModalHost.ts:446-455）
+
+现状数值：`panelH=280 → PB=-140`；关闭钮 y=`-140+35=-105`、高 44 → 顶 **-83**；标题 y=`140-40=100`、字号 36 → 底 **77**。
+
+```ts
+const MAX_REQ_LINES = 4;
+const REQ_FONT      = 24;                              // 原 28，降一档换取 4 行 breathing room
+const REQ_LINE_H    = REQ_FONT + 10;                   // 34
+const REQ_LINE_GAP  = 34;                              // 原 38
+const CLOSE_TOP     = -panelH / 2 + 35 + 44 / 2;       // -83
+const CONTENT_BOTTOM = CLOSE_TOP + Tokens.space.s3;    // -71
+const lines = splitUnlockText(reqText, MAX_REQ_LINES); // 见下方签名扩展
+const lastCenterY = CONTENT_BOTTOM + REQ_LINE_H / 2;   // -54
+
+lines.forEach((line, i) => {
+  const y = lastCenterY + (lines.length - 1 - i) * REQ_LINE_GAP;
+  const lineLabel = createLabel(
+    popup, `ReqLine${i}`, line, REQ_FONT, new Color(200, 220, 255),
+    { width: panelW - 2 * Tokens.space.s4, height: REQ_LINE_H, overflow: Overflow.SHRINK },
+  );
+  lineLabel.node.setPosition(0, y, 0);                 // 自底向上，不再 startY - i*gap
+});
+```
+
+行数验算（n=4）：中心 `48 / 14 / -20 / -54`；首行顶 `48+17=65 ≤ 77-12=65` ✓；末行底 `-54-17=-71 ≥ -83+12=-71` ✓。n>4 由 `splitUnlockText` 截断并加省略号。
+
+`splitUnlockText` 签名扩展（`uiPrimitives.ts:424-445`，保持原合并逻辑，仅改末行返回）：
+
+```ts
+export function splitUnlockText(text: string, maxLines: number = 4): string[] {
+  // …原第 425-443 行的拆分/合并逻辑生成 result…
+  const capped = result.slice(0, maxLines);
+  if (result.length > maxLines && capped.length > 0) capped[capped.length - 1] += '…';
+  return capped.length > 0 ? capped : [text];
+}
+```
+
+> 注：`new Color(200,220,255)` 是 §1.6 已登记的遗留硬编码，本次沿用（避免范围蔓延），后续按令牌化专项统一处理。
+
+### 7.5 回归验证清单
+
+#### 7.5.1 静态 grep / 数值断言（可入 CI / review）
+
+```bash
+# 1. createLabel 默认非 NONE（期望：uiPrimitives.ts 中 0 条 Overflow.NONE）
+grep -n "Overflow.NONE" assets/scripts/cocos/ui/uiPrimitives.ts
+# 2. 默认已是 SHRINK（期望：1 条）
+grep -n "overflow = Overflow.SHRINK" assets/scripts/cocos/ui/uiPrimitives.ts
+# 3. 结算页累加游标清零（期望：0 条）
+grep -n "rewardY\|btnY" assets/scripts/cocos/views/ResultView.ts
+# 4. 固定槽位常量已落地（期望：4 条命中）
+grep -n "REWARD_SLOTS\|BTN_SLOTS\|LAYOUT_MARGIN\|STATS_BOTTOM" assets/scripts/cocos/views/ResultView.ts
+# 5. 11 处显式声明仍在（期望：11；4 CLAMP + 7 SHRINK）
+grep -rn "overflow = Overflow\." assets/scripts/cocos/views | wc -l
+# 6. 解锁弹窗限行（期望：ModalHost 1 条 MAX_REQ_LINES + uiPrimitives 1 条 maxLines 默认参数）
+grep -n "MAX_REQ_LINES" assets/scripts/cocos/views/ModalHost.ts
+grep -n "maxLines: number = 4" assets/scripts/cocos/ui/uiPrimitives.ts
+# 7. P3 宽度约束（期望：≥1 条）
+grep -n "cardW - 2 \* Tokens.space.s4\|268" assets/scripts/cocos/views/MenuView.ts
+# 8. 铁律：无同节点重复 addComponent / 触摸节点有 UITransform / 销毁前 off（复核 §1.6、§5.6.3）
+```
+
+数值断言表（写死在 review 清单，任意一条 FAIL 即打回）：
+
+| 断言 | 公式 | 期望 | 结果 |
+|---|---|---|---|
+| A1 结算最坏底边 | `BTN_SLOTS.retry - 64/2` | `-544 ≥ -560+16` | PASS |
+| A2 结算最坏顶边 | `BTN_SLOTS.ad + 64/2` | `-264 ≤ -165-16` | PASS |
+| A3 相邻不重叠 | 各相邻 `(上底 - 下顶)` | `≥ 8`（最小为 B2↔B3 的 8） | PASS |
+| A4 奖励不压统计 | `R0顶 - STATS_BOTTOM` | `-176 - (-165) = -11` → 间距 11 ≥ 8 | PASS |
+| A5 解锁弹窗末行 | `-54 - 17` | `-71 ≥ -83+12` | PASS |
+| A6 解锁弹窗首行 | `48 + 17` | `65 ≤ 77-12` | PASS |
+| A7 P3 卡片文本 | `cardW - 2*M` | `268 < 300` | PASS |
+
+#### 7.5.2 编辑器逐项验证
+
+1. **组合矩阵**：奖励 0/1/2 行 × 广告 有/无 × 完成/失败（远程配置或临时 mock 控制 `canDoubleStars` 与解锁集合），逐组合打开结算页。
+2. 每组合核对 6 点：① 最底按钮不越面板底、② 最顶元素不压统计区、③ 任意相邻按钮不重叠、④ 并排按钮不出面板左右边、⑤ 文字不被截字/缩到不可读、⑥ 入场动画结束后节点 position 复位（见 §4.5 的 `animateResultEntrance` 风险）。
+3. **关键用例**：首次通关 + 金币 + 图鉴解锁 + 皮肤解锁 + 广告可做 → 底边应为 **-544**（现场量 y 坐标），不再是 -692；关闭按钮/返回主页仍可点。
+4. **解锁弹窗**：构造 1/2/3/4/5/6 行解锁文案，确认 4 行时末行不压"知道了"、5+ 行被截为 4 行且末行带 `…`。
+5. **遗留卡片**：临时启用 `createLevelCard`，塞入 16 字超长关卡名，确认主题名不越出卡片 268px 边界。
+6. 回归 §5.6.1 / §6.7.1 的既有检查项，确认弹窗与商店分页未被本轮改动波及。
+
+### 7.6 防复发测试建议
+
+#### 7.6.1 纯数据层（优先，零 `cc` 依赖）
+
+新建 `assets/scripts/cocos/ui/layoutMath.ts`，**禁止 import 'cc'**，只放常量与纯函数并导出：
+
+- 常量：`LAYOUT_MARGIN / MIN_GAP / PANEL_BOTTOM / STATS_BOTTOM / REWARD_SLOTS / BTN_SLOTS`（与 §7.3.3 逐一对应）。
+- `clamp(v, lo, hi): number`
+- `boxOf(cx,cy,w,h): Rect`、`violatesInvariant(box, panel, margin): boolean`
+- `checkButtonDeck(presence: { ad:boolean; retry:boolean }): { ok:boolean; bottom:number; top:number; minEdgeGap:number }`
+- `splitUnlockText(text, maxLines)`（从 `uiPrimitives.ts` 下沉，便于纯测；原语改为 re-export）
+- `estimateTextWidth(text, fontSize): number`（CJK≈1.0×字号、ASCII≈0.55×字号）
+
+用 Node 内建 `node:test` 锁定以下契约：
+
+| 用例 | 断言 | 价值 |
+|---|---|---|
+| 槽位快照 | `BTN_SLOTS` / `REWARD_SLOTS` 深度等于冻结值 | 防止"改一个数字又溢出" |
+| 按钮组合穷举 | 对 2²=4 种 ad/retry × 2²=4 种奖励组合，`checkButtonDeck().ok===true`、`bottom===-544`、`top===-264`、`minEdgeGap≥8` | 锁死 I1/I3 |
+| 边界值 | `violatesInvariant` 对"恰好等于边界"为 false、"越 1px"为 true | 锁死 margin 语义 |
+| 解锁行 | `splitUnlockText(长文本,4).length ≤ 4` 且末行以 `…` 结尾 | 锁死 P4 |
+| 文案宽度 | `estimateTextWidth('解锁图鉴「14字」 · 工具皮肤', 26) ≤ 400` | 锁死 P2 |
+
+> 把坐标/拆分逻辑抽成纯函数是本轮最重要的防复发投资：`ResultView` / `createLabel` 依赖 `cc`，测试成本高；而真正会回归的**数字与规则**都是纯数据，应在纯函数层锁死。
+
+#### 7.6.2 依赖 `cc` 的集成冒烟（仅在必要时做 shim）
+
+仅两个用例值得付 shim 成本：
+
+1. `createLabel(parent,'t','x',26,color)` → 断言 `label.overflow === Overflow.SHRINK` 且 `node.getComponent(UITransform).contentSize.width === 400`。
+2. `buildResultUI` 最坏路径 → 断言所有按钮节点 `position.y - h/2 ≥ -544`。
+
+shim 方案：`tests/shims/cc.ts` 导出最小 `Node / UITransform / Graphics / Label / Color / Size / Vec3 / Overflow`（`Overflow` 用 enum `{NONE,CLAMP,SHRINK,RESIZE}`）、`tween()` 返回 no-op 链、`Node.children`/`setParent`/`addComponent`/`getComponent`/`setPosition` 最小实现；用 `tsconfig.test.json` 的 `compilerOptions.paths` 把 `cc` 映射到该 shim。**不建议**给每个 view 做 DOM 级测试——成本高、收益低，契约锁在纯函数层即可。
+
+#### 7.6.3 项目铁律复核（每次改动后逐条确认）
+
+- [ ] 同节点未重复 `addComponent(Graphics)`：按钮底、`Icon`、`Divider` 各独立节点（见 §1.6、§5.6.3）。
+- [ ] 新建节点均 `setParent` + `layer = UI_2D_LAYER` + `addComponent(UITransform)`。
+- [ ] 注册 `TOUCH_*` 的节点都有 `UITransform`（`createButton/createIconTextButton` 自带；并排按钮的图标若新增子节点也要带）。
+- [ ] 销毁/重建前 `off` 监听集中在 `clearTouchListenersRecursive` / `retirePopup()`，无裸 `destroy()`。
+
+---
+
+## 8. 验收清单
+
+### 8.1 编译与静态检查
 - [ ] `npm run typecheck`（`tsc -p tsconfig.check.json`）零错误；`npm test` 全绿。
 - [ ] 全仓搜索 `new Color(`，视图层（views/、GameApp.ts、AchievementPanel.ts）应为 0 处（令牌文件/原语/测试除外）。
 - [ ] 搜索 `addComponent(Graphics)`，确认无同节点重复调用；每个 `new Node` 后都有 `setParent` + `UITransform`。
 - [ ] 搜索 `on(Node.EventType.TOUCH_*`，确认对应节点有 `UITransform`，销毁路径有 `clearTouchListenersRecursive` 或成对 `off`。
 - [ ] `UIManager.show()` 内无 `scale` tween；`activateNow()` 含 `setScale(1,1,1)`/`setPosition(0,0,0)`；过场期不再静默 `return`。
 - [ ] **弹窗专项静态断言全部通过（见 §5.6.2 的 grep 清单）**：无裸 `destroy()`、无 `scheduleOnce destroy`、无 `achievementPanel.toggle()`、无 `showMenu` 里 build 成就面板、无弹窗挂视图节点。
+- [ ] **布局溢出专项静态断言全部通过（见 §7.5.1 的 A1–A7）**：`Overflow.NONE` 清零、结算页无 `rewardY/btnY`、最坏底边 ≥ -544、解锁弹窗限 4 行。
 
-### 7.2 逐页视觉（设计分辨率 720×1280，FIXED_WIDTH）
+### 8.2 逐页视觉（设计分辨率 720×1280，FIXED_WIDTH）
 - [ ] 13 个页面逐页对照 §4 的锚点 Y/尺寸，无元素重叠、无越界（x∈[-360,360]，y∈[-640,640]）。
 - [ ] 标题栏/面板背景/按钮圆角与令牌一致，字号来自 `Tokens.fontSize`。
 - [ ] 图标全部矢量，无 emoji 渲染差异（星级 ★☆ 与教程强调符号除外）。
 - [ ] 深墨绿结算页与近白菜单页对比符合"成就时刻"层次规则。
 
-### 7.3 交互
+### 8.3 交互（含本轮布局溢出专项）
 - [ ] 主菜单 4 功能入口、3 模式入口、关卡卡、翻页均可点击且反馈正确。
 - [ ] 游戏页工具切换、撤销、完成修复、暂停/继续、倒计时、续命按钮正常。
 - [ ] 结算页 6 类按钮（广告/分享/对比/下一关/主页/再来一次）功能正确，前后对比能露出 ScratchBoard。
 - [ ] 各弹窗关闭按钮、遮罩点击关闭、吞触摸（点击弹窗不会触发下层关卡卡）正常。
+- [ ] **布局溢出专项回归逐项通过（见 §7.5.2）**：结算页奖励×广告组合矩阵无越界/重叠，最坏路径底边 -544，解锁弹窗 5+ 行截断且末行带 `…`，遗留卡片超长文本不越 268px。
 
-### 7.4 无叠加穿透（核心回归）
+### 8.4 无叠加穿透（核心回归）
 - [ ] 快速连续点击"下一关/返回主页/关卡卡"，页面不出现两个全屏视图同时可见。
 - [ ] 从菜单打开商店 → 直接 `showPlay()` → 返回菜单，商店弹窗不残留。
 - [ ] 成就面板打开时点击面板外，只关闭成就面板，不触发下层卡片。
@@ -1176,6 +1560,6 @@ grep -n "on(Node.EventType.TOUCH" 商店相关节点                            
 - [ ] 所有视图 show 前后 `ui.getCurrentName()` 与实际 active 视图一致；`ui.hasPopup()` 与实际弹窗一致。
 - [ ] **弹窗层的 10 项专项回归逐项通过（见 §5.6.1）**：商店连购无叠加、成就反复开关无残留、切视图后无浮层、Toast 不随面板销毁。
 
-### 7.5 真机/性能
+### 8.5 真机/性能
 - [ ] 微信小游戏真机：无 Graphics 层级错乱、无 Label 被 UITransform 裁切（大字号节点 contentSize 足够）。
 - [ ] 对象池（飘字/Toast）与特效节点在视图切换后无 stale 引用、无内存泄漏（反复进出 10 次不增长）。

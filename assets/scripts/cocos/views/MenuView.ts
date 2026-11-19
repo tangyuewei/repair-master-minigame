@@ -601,8 +601,11 @@ export class MenuView {
       const levelNum = createLabel(card, 'Num', `${index + 1}`, 56, new Color(255, 255, 255, 200));
       levelNum.node.setPosition(0, -5, 0);
 
-      // 场景名称 — 编号下方
-      const themeLabel = createLabel(card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 24, new Color(255, 255, 255, 230));
+      // 场景名称 — 编号下方（P3：收紧至卡片内宽 268，超长名 SHRINK 不越卡片）
+      const themeLabel = createLabel(
+        card, 'Theme', level.scenarioName ?? THEME_LABELS[level.theme] ?? level.theme, 24, new Color(255, 255, 255, 230),
+        { width: cardW - 2 * Tokens.space.s4, height: 32, overflow: Overflow.SHRINK },
+      );
       themeLabel.node.setPosition(0, -halfH + 42, 0);
 
       // 星星显示

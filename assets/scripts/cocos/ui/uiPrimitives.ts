@@ -219,19 +219,46 @@ export function createGraphics(parent: Node, name: string): Graphics {
   return node.addComponent(Graphics);
 }
 
-export function createLabel(parent: Node, name: string, text: string, fontSize: number, color: Color): Label {
+/**
+ * Label 的布局约束（§7.2.3）：让所有文本显式具备 contentSize + overflow 策略。
+ * 默认 SHRINK，作为几十个裸 createLabel 调用点的全局兜底；
+ * 长文本/多行文本由调用点显式传 options 覆盖。
+ */
+export interface LabelLayoutOptions {
+  overflow?: Overflow;                              // 默认 Overflow.SHRINK
+  width?: number;                                   // 默认 400
+  height?: number;                                  // 默认 fontSize + 10
+  hAlign?: HorizontalTextAlignment;                 // 默认 CENTER
+  vAlign?: VerticalTextAlignment;                   // 默认 CENTER
+}
+
+export function createLabel(
+  parent: Node,
+  name: string,
+  text: string,
+  fontSize: number,
+  color: Color,
+  options?: LabelLayoutOptions,
+): Label {
+  const {
+    overflow = Overflow.SHRINK,
+    width = 400,
+    height = fontSize + 10,
+    hAlign = HorizontalTextAlignment.CENTER,
+    vAlign = VerticalTextAlignment.CENTER,
+  } = options ?? {};
   const node = new Node(name);
   node.setParent(parent);
   node.layer = UI_2D_LAYER;
   const ut = node.addComponent(UITransform);
-  ut.setContentSize(400, fontSize + 10);
+  ut.setContentSize(width, height);
   const label = node.addComponent(Label);
   label.string = text;
   label.fontSize = fontSize;
   label.color = color;
-  label.overflow = Overflow.NONE;
-  label.horizontalAlign = HorizontalTextAlignment.CENTER;
-  label.verticalAlign = VerticalTextAlignment.CENTER;
+  label.overflow = overflow;
+  label.horizontalAlign = hAlign;
+  label.verticalAlign = vAlign;
   node.setPosition(0, 0, 0);
   return label;
 }
@@ -421,7 +448,7 @@ export function drawStar(gfx: Graphics, cx: number, cy: number, r: number): void
   gfx.fill();
 }
 
-export function splitUnlockText(text: string): string[] {
+export function splitUnlockText(text: string, maxLines: number = 4): string[] {
   // 如果有"，"或"、"，按标点拆分成短句
   const parts = text.split(/[,、，]/);
   if (parts.length <= 1) return [text];
@@ -441,5 +468,8 @@ export function splitUnlockText(text: string): string[] {
   }
   if (current) result.push(current);
 
-  return result.length > 0 ? result : [text];
+  // 限行（P4）：超出 maxLines 时截断，末行加省略号提示还有内容
+  const capped = result.slice(0, maxLines);
+  if (result.length > maxLines && capped.length > 0) capped[capped.length - 1] += '…';
+  return capped.length > 0 ? capped : [text];
 }

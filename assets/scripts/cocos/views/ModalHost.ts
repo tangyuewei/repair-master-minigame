@@ -443,15 +443,25 @@ export class ModalHost {
     const titleLabel = createLabel(popup, 'Title', '未解锁', 36, C.text.onBrand);
     titleLabel.node.setPosition(22, panelH / 2 - 40, 0);
 
-    // 解锁条件 — 分多行显示
+    // 解锁条件 — 自底向上排布，最多 4 行（§7.4.3）：n≥5 不再压到关闭按钮
     const reqText = getUnlockDescription(level);
-    const lines = splitUnlockText(reqText);
-    const lineGap = 38;
-    const startY = 10 + (lines.length - 1) * lineGap / 2;
+    const MAX_REQ_LINES = 4;
+    const REQ_FONT = 24;                              // 原 28，降一档换取 4 行 breathing room
+    const REQ_LINE_H = REQ_FONT + 10;                 // 34
+    const REQ_LINE_GAP = 34;                          // 原 38
+    const CLOSE_TOP = -panelH / 2 + 35 + 44 / 2;      // -83
+    const CONTENT_BOTTOM = CLOSE_TOP + Tokens.space.s3; // -71
+    const lines = splitUnlockText(reqText, MAX_REQ_LINES);
+    const lastCenterY = CONTENT_BOTTOM + REQ_LINE_H / 2; // -54
 
     lines.forEach((line, i) => {
-      const lineLabel = createLabel(popup, `ReqLine${i}`, line, 28, new Color(200, 220, 255));
-      lineLabel.node.setPosition(0, startY - i * lineGap, 0);
+      // 自底向上：末行贴内容底，逐行上移；不再 startY - i*gap
+      const y = lastCenterY + (lines.length - 1 - i) * REQ_LINE_GAP;
+      const lineLabel = createLabel(
+        popup, `ReqLine${i}`, line, REQ_FONT, new Color(200, 220, 255),
+        { width: panelW - 2 * Tokens.space.s4, height: REQ_LINE_H, overflow: Overflow.SHRINK },
+      );
+      lineLabel.node.setPosition(0, y, 0);
     });
 
     // 关闭按钮
