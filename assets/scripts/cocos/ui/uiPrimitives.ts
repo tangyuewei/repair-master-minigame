@@ -276,10 +276,20 @@ export function createIconTextButton(
   label.node.setPosition(labelCenterX, 0, 0);
   label.node.getComponent(UITransform)!.setContentSize(Math.max(textWidth, 40), h);
 
-  gfx.fillColor = iconColor ?? C.text.onBrand;
-  gfx.strokeColor = iconColor ?? C.text.onBrand;
-  gfx.lineWidth = 2.2;
-  drawIcon(gfx, icon, iconCenterX, 0, size);
+  // 图标画在【独立子节点】的 Graphics 上（关键）：
+  // 各调用点会 getComponent(Graphics) 在父节点追加底色 roundRect+fill，
+  // 若图标也在父 gfx 上，追加的底色 draw call 会盖住图标（实测图标不可见）。
+  // 子节点渲染永远晚于父节点，故图标稳定显示在底色之上。
+  const iconNode = new Node('Icon');
+  iconNode.setParent(node);
+  iconNode.layer = UI_2D_LAYER;
+  const iconUt = iconNode.addComponent(UITransform);
+  iconUt.setContentSize(size + 4, size + 4);
+  const iconGfx = iconNode.addComponent(Graphics);
+  iconGfx.fillColor = iconColor ?? C.text.onBrand;
+  iconGfx.strokeColor = iconColor ?? C.text.onBrand;
+  iconGfx.lineWidth = 2.2;
+  drawIcon(iconGfx, icon, iconCenterX, 0, size);
 
   node.on(Node.EventType.TOUCH_END, onClick);
   return node;

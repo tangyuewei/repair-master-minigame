@@ -374,32 +374,47 @@ export class MenuView {
     gfx.roundRect(-hw, -hh, cardW, cardH, Tokens.radius.lg);
     gfx.stroke();
 
-    // 关卡序号
-    const numLabel = createLabel(card, 'Num', `${index + 1}`, Tokens.fontSize.xl, unlocked ? C.brand.primaryDark : C.text.muted);
-    numLabel.node.setPosition(-hw + 48, 0, 0);
+    // ── 卡片内排版：序号 / 标题 / 星级三栏，x 区间互不重叠 ──
+    // 卡片宽 560（hw=280）。左主题竖条占 -280~-274，右侧星级槽 145~275。
+    // 关键：标题/主题用左锚点（anchorX=0），文字从固定左缘起排；
+    //       overflow=SHRINK 让过长标题自动缩小而非溢出压到序号/星级。
+    // 旧实现用默认居中锚点 + LEFT + overflow=NONE，230 宽框从 -245 起画，
+    // 正好压在序号（-232）上，长标题还会溢出卡片——这是数字与标题重叠的根因。
+    const titleLeft = -hw + 84;   // -196
+    const titleWidth = 310;       // 右缘 114，与星级槽(145 起)留 31px 间隙
 
-    // 关卡名 + 主题标签
+    // 栏1 关卡序号（居中锚点，固定槽位 56 宽）
+    const numLabel = createLabel(card, 'Num', `${index + 1}`, Tokens.fontSize.xl, unlocked ? C.brand.primaryDark : C.text.muted);
+    numLabel.node.setPosition(-hw + 42, 0, 0);   // 中心 -238，占 -266~-210
+    numLabel.node.getComponent(UITransform)!.setContentSize(56, 56);
+
+    // 栏2 关卡名（左锚点 + 自动缩放）
     const title = level.scenarioName ?? level.title;
     const nameLabel = createLabel(card, 'Name', title, Tokens.fontSize.md, unlocked ? C.text.primary : C.text.muted);
-    nameLabel.node.setPosition(-hw + 150, 16, 0);
+    const nameUt = nameLabel.node.getComponent(UITransform)!;
+    nameUt.setAnchorPoint(0, 0.5);
+    nameUt.setContentSize(titleWidth, 46);
+    nameLabel.node.setPosition(titleLeft, 15, 0);
     nameLabel.horizontalAlign = HorizontalTextAlignment.LEFT;
-    nameLabel.node.getComponent(UITransform)!.setContentSize(230, 40);
+    nameLabel.verticalAlign = VerticalTextAlignment.CENTER;
+    nameLabel.overflow = Overflow.SHRINK;
 
+    // 栏2 主题标签（同左缘，自动缩放）
     const themeLabel = createLabel(card, 'Theme', THEME_LABELS[level.theme] ?? level.theme, Tokens.fontSize.xs, unlocked ? C.text.secondary : C.text.muted);
-    themeLabel.node.setPosition(-hw + 150, -20, 0);
+    const themeUt = themeLabel.node.getComponent(UITransform)!;
+    themeUt.setAnchorPoint(0, 0.5);
+    themeUt.setContentSize(titleWidth, 32);
+    themeLabel.node.setPosition(titleLeft, -20, 0);
     themeLabel.horizontalAlign = HorizontalTextAlignment.LEFT;
-    themeLabel.node.getComponent(UITransform)!.setContentSize(230, 30);
+    themeLabel.verticalAlign = VerticalTextAlignment.CENTER;
+    themeLabel.overflow = Overflow.SHRINK;
 
-    // 星级（右侧）
-    if (unlocked) {
-      const starStr = '★'.repeat(bestStars) + '☆'.repeat(Math.max(0, 5 - bestStars));
-      const starLabel = createLabel(card, 'Stars', starStr, Tokens.fontSize.base, C.brand.accent);
-      starLabel.node.setPosition(hw - 80, 0, 0);
-    } else {
-      // 锁图标 + 未解锁
-      const lockLabel = createLabel(card, 'Lock', '锁', Tokens.fontSize.base, C.text.muted);
-      lockLabel.node.setPosition(hw - 80, 0, 0);
-    }
+    // 栏3 星级 / 未解锁锁标（居中锚点，固定槽位 130 宽）
+    const statusLabel = unlocked
+      ? createLabel(card, 'Stars', '★'.repeat(bestStars) + '☆'.repeat(Math.max(0, 5 - bestStars)), Tokens.fontSize.base, C.brand.accent)
+      : createLabel(card, 'Lock', '锁', Tokens.fontSize.base, C.text.muted);
+    statusLabel.node.setPosition(hw - 70, 0, 0);   // 中心 210，占 145~275
+    statusLabel.node.getComponent(UITransform)!.setContentSize(130, 44);
 
     return card;
   }

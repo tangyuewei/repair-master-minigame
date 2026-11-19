@@ -59,83 +59,70 @@ export function drawIcon(g: IconCanvas, name: IconName, cx: number, cy: number, 
 
   switch (name) {
     case 'settings': {
-      // 齿轮：外圈 8 齿 + 中心孔
-      g.moveTo(X(0), Y(-12));
-      g.lineTo(X(2.5), Y(-11));
-      g.lineTo(X(4), Y(-8.5));
-      g.lineTo(X(7), Y(-7.8));
-      g.lineTo(X(8.5), Y(-5));
-      g.lineTo(X(11), Y(-4));
-      g.lineTo(X(11.5), Y(-1));
-      g.lineTo(X(9.8), Y(1.5));
-      g.lineTo(X(10), Y(4.5));
-      g.lineTo(X(7.5), Y(6.5));
-      g.lineTo(X(6.5), Y(9.5));
-      g.lineTo(X(3.5), Y(10));
-      g.lineTo(X(1), Y(12));
-      g.lineTo(X(-1.5), Y(10.5));
-      g.lineTo(X(-4.5), Y(10.5));
-      g.lineTo(X(-6.5), Y(8));
-      g.lineTo(X(-9.5), Y(7));
-      g.lineTo(X(-10), Y(4));
-      g.lineTo(X(-11.5), Y(1.5));
-      g.lineTo(X(-10.5), Y(-1.5));
-      g.lineTo(X(-10), Y(-4.5));
-      g.lineTo(X(-7.5), Y(-6.5));
-      g.lineTo(X(-6.5), Y(-9.5));
-      g.lineTo(X(-3.5), Y(-10));
-      g.lineTo(X(-1.5), Y(-12));
+      // 齿轮：极坐标生成规则的 8 齿外圈。
+      // 实心齿形（不画中心孔——同色填充的"孔"看不出来，反而糊成一团）。
+      const teeth = 8;
+      const outer = 11.5;
+      const inner = 8.5;
+      const quarter = Math.PI / (teeth * 2);
+      for (let i = 0; i < teeth * 4; i++) {
+        const a = i * quarter - Math.PI / 2;
+        const r = (i % 4 === 1 || i % 4 === 2) ? outer : inner;
+        const px = X(Math.cos(a) * r);
+        const py = Y(Math.sin(a) * r);
+        if (i === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
       g.close();
-      g.fill();
-      g.circle(X(0), Y(0), 4 * s);
       g.fill();
       break;
     }
     case 'gift': {
-      // 礼物盒：盒体 + 丝带 + 蝴蝶结
-      g.rect(X(-9), Y(-3), 18 * s, 13 * s);
+      // 礼物盒：盒体在下、蝴蝶结在上（Cocos y 向上，顶部用正 Y）
+      g.rect(X(-9), Y(-10), 18 * s, 13 * s);
       g.fill();
-      g.rect(X(-2), Y(-3), 4 * s, 13 * s);
+      g.rect(X(-2), Y(-10), 4 * s, 13 * s);
       g.fill();
-      g.rect(X(-9), Y(1), 18 * s, 3 * s);
+      g.rect(X(-9), Y(-2), 18 * s, 3 * s);
       g.fill();
-      // 蝴蝶结（两个三角环）
-      g.moveTo(X(0), Y(-3));
-      g.lineTo(X(-6), Y(-7));
-      g.lineTo(X(-6), Y(-11));
-      g.lineTo(X(0), Y(-8));
-      g.lineTo(X(6), Y(-11));
-      g.lineTo(X(6), Y(-7));
+      // 蝴蝶结（两个三角环，位于盒体上方 y>0）
+      g.moveTo(X(0), Y(-1));
+      g.lineTo(X(-6), Y(4));
+      g.lineTo(X(-6), Y(10));
+      g.lineTo(X(0), Y(6));
+      g.lineTo(X(6), Y(10));
+      g.lineTo(X(6), Y(4));
       g.close();
       g.fill();
       break;
     }
     case 'trophy': {
-      // 奖杯：杯身 + 双耳 + 底座
-      g.moveTo(X(-7), Y(-10));
-      g.lineTo(X(7), Y(-10));
-      g.lineTo(X(6), Y(0));
-      g.bezierCurveTo(X(6), Y(5), X(-6), Y(5), X(-6), Y(0));
+      // 奖杯：杯口在上、底座在下（y 向上）
+      // 杯身：顶部开口宽，向下收窄
+      g.moveTo(X(-7), Y(10));
+      g.lineTo(X(7), Y(10));
+      g.lineTo(X(6), Y(-2));
+      g.bezierCurveTo(X(6), Y(-7), X(-6), Y(-7), X(-6), Y(-2));
       g.close();
       g.fill();
       // 左耳
-      g.moveTo(X(-7), Y(-8));
-      g.bezierCurveTo(X(-12), Y(-8), X(-12), Y(-2), X(-6), Y(-1));
-      g.lineTo(X(-6), Y(-3));
-      g.bezierCurveTo(X(-9.5), Y(-3.5), X(-9.5), Y(-6), X(-7), Y(-6));
+      g.moveTo(X(-7), Y(8));
+      g.bezierCurveTo(X(-12), Y(8), X(-12), Y(2), X(-6), Y(1));
+      g.lineTo(X(-6), Y(3));
+      g.bezierCurveTo(X(-9.5), Y(3.5), X(-9.5), Y(6), X(-7), Y(6));
       g.close();
       g.fill();
       // 右耳
-      g.moveTo(X(7), Y(-8));
-      g.bezierCurveTo(X(12), Y(-8), X(12), Y(-2), X(6), Y(-1));
-      g.lineTo(X(6), Y(-3));
-      g.bezierCurveTo(X(9.5), Y(-3.5), X(9.5), Y(-6), X(7), Y(-6));
+      g.moveTo(X(7), Y(8));
+      g.bezierCurveTo(X(12), Y(8), X(12), Y(2), X(6), Y(1));
+      g.lineTo(X(6), Y(3));
+      g.bezierCurveTo(X(9.5), Y(3.5), X(9.5), Y(6), X(7), Y(6));
       g.close();
       g.fill();
-      // 杯柄 + 底座
-      g.rect(X(-2), Y(5), 4 * s, 4 * s);
+      // 杯柄 + 底座（下方）
+      g.rect(X(-2), Y(-7), 4 * s, 6 * s);
       g.fill();
-      g.roundRect(X(-8), Y(9), 16 * s, 3 * s, 1.5 * s);
+      g.roundRect(X(-8), Y(-11), 16 * s, 4 * s, 1.5 * s);
       g.fill();
       break;
     }
@@ -156,16 +143,16 @@ export function drawIcon(g: IconCanvas, name: IconName, cx: number, cy: number, 
       break;
     }
     case 'lock': {
-      // 锁：锁梁（描边）+ 锁体
-      g.roundRect(X(-8), Y(-2), 16 * s, 13 * s, 2.5 * s);
+      // 锁：锁体在下、锁梁（U 形）在上
+      g.roundRect(X(-8), Y(-10), 16 * s, 15 * s, 2.5 * s);
       g.fill();
-      // 锁梁用线画半环
-      g.moveTo(X(-5), Y(-2));
-      g.lineTo(X(-5), Y(-7));
-      g.bezierCurveTo(X(-5), Y(-12), X(5), Y(-12), X(5), Y(-7));
-      g.lineTo(X(5), Y(-2));
+      // 锁梁：从锁体顶部向上拱起的半环
+      g.moveTo(X(-5), Y(5));
+      g.lineTo(X(-5), Y(9));
+      g.bezierCurveTo(X(-5), Y(14), X(5), Y(14), X(5), Y(9));
+      g.lineTo(X(5), Y(5));
       g.stroke();
-      g.circle(X(0), Y(4), 1.8 * s);
+      g.circle(X(0), Y(-3), 1.8 * s);
       g.fill();
       break;
     }
@@ -177,13 +164,14 @@ export function drawIcon(g: IconCanvas, name: IconName, cx: number, cy: number, 
       break;
     }
     case 'calendar': {
-      g.roundRect(X(-10), Y(-8), 20 * s, 18 * s, 2 * s);
+      // 日历：挂环在上、月历本体在下
+      g.roundRect(X(-10), Y(-9), 20 * s, 17 * s, 2 * s);
       g.fill();
-      g.rect(X(-10), Y(-3), 20 * s, 2.5 * s);
+      g.rect(X(-10), Y(0), 20 * s, 2.5 * s);
       g.fill();
-      g.rect(X(-6), Y(-11), 2.5 * s, 5 * s);
+      g.rect(X(-6), Y(5), 2.5 * s, 6 * s);
       g.fill();
-      g.rect(X(4), Y(-11), 2.5 * s, 5 * s);
+      g.rect(X(4), Y(5), 2.5 * s, 6 * s);
       g.fill();
       break;
     }
@@ -198,13 +186,14 @@ export function drawIcon(g: IconCanvas, name: IconName, cx: number, cy: number, 
       break;
     }
     case 'shop': {
-      g.moveTo(X(-10), Y(-6));
-      g.lineTo(X(-8), Y(-11));
-      g.lineTo(X(8), Y(-11));
-      g.lineTo(X(10), Y(-6));
+      // 商店：雨棚在上、店身在下
+      g.moveTo(X(-10), Y(6));
+      g.lineTo(X(-8), Y(11));
+      g.lineTo(X(8), Y(11));
+      g.lineTo(X(10), Y(6));
       g.close();
       g.fill();
-      g.roundRect(X(-9), Y(-5), 18 * s, 15 * s, 1 * s);
+      g.roundRect(X(-9), Y(-10), 18 * s, 15 * s, 1 * s);
       g.fill();
       break;
     }
@@ -231,13 +220,14 @@ export function drawIcon(g: IconCanvas, name: IconName, cx: number, cy: number, 
       break;
     }
     case 'home': {
-      g.moveTo(X(0), Y(-10));
-      g.lineTo(X(11), Y(0));
-      g.lineTo(X(8), Y(0));
-      g.lineTo(X(8), Y(10));
-      g.lineTo(X(-8), Y(10));
-      g.lineTo(X(-8), Y(0));
-      g.lineTo(X(-11), Y(0));
+      // 房子：屋顶尖在上、房身在下
+      g.moveTo(X(0), Y(11));
+      g.lineTo(X(11), Y(1));
+      g.lineTo(X(8), Y(1));
+      g.lineTo(X(8), Y(-10));
+      g.lineTo(X(-8), Y(-10));
+      g.lineTo(X(-8), Y(1));
+      g.lineTo(X(-11), Y(1));
       g.close();
       g.fill();
       break;
