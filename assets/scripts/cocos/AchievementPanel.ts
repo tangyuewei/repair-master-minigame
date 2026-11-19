@@ -16,7 +16,9 @@ import {
   type AchievementDef,
 } from '../config/achievements.ts';
 import { drawIcon } from './design/IconDrawer.ts';
-import { BOARD_SIZE, DESIGN_WIDTH, DESIGN_HEIGHT } from './ui/uiPrimitives.ts';
+import { DESIGN_WIDTH, DESIGN_HEIGHT, C } from './ui/uiPrimitives.ts';
+import { lerpColor, withAlpha } from './design/DesignTokens.ts';
+import { ScrollList } from './ui/ScrollList.ts';
 
 const UI_2D_LAYER = 1 << 25;
 
@@ -27,21 +29,33 @@ export class AchievementPanel {
   private toastParent: Node | null = null; // Toast 挂载点（通常是 playView）
   private readonly TOAST_DURATION = 2.5;
 
-  // ── 会话级字段：每次 show 重建，hide 后置 null / 0 ──────────────
+  // ── 会话级字段：每次 show 重建，hide 后置 null ───────────────────
   private rootNode: Node | null = null;      // 全屏遮罩根节点
   private panelNode: Node | null = null;     // 中间内容面板
-  private listContent: Node | null = null;
-  private isDragging = false;
-  private dragStartScreenY = 0;
-  private contentStartY = 0;
-  private scrollMinY = 0;
-  private scrollMaxY = 0;
+  private scrollList: ScrollList | null = null;
 
-  // ── 列表视口真源（§5.5）：cull 与滚动边界共用同一口径 ────────────
-  private readonly BOARD = BOARD_SIZE;        // 600，替代三处 magic number
+  // ── 面板与列表视口常量（与商店弹窗统一 640×920）────────────────────
+  private readonly PANEL_W = 640;
+  private readonly PANEL_H = 920;
   private readonly HEADER_H = 110;
-  private readonly LIST_PAD_TOP = 12;
-  private readonly LIST_PAD_BOTTOM = 16;
+  private readonly LIST_PAD_TOP = 0;     // 视口顶紧贴头部下沿，上溢由头部节点裁切
+  // 下留白必须 ≥ 半项高 + overscan(8)，否则滚动过渡时半截卡片会溢出面板、画到深色遮罩上。
+  // ITEM_H/2 + 8 = 56，取 64 留余量；这段区域由底部同色遮挡带覆盖。
+  private readonly LIST_PAD_BOTTOM = 64;
+  private readonly LIST_SIDE_PAD = 44;   // 列表左右留白，滚动条在留白内
+  private readonly ITEM_H = 96;
+  private readonly ITEM_GAP = 8;
+
+  /**
+   * 列表可视区（面板坐标系，y 向上）。
+   * top = 面板顶 - 头部；bottom = 面板底 + 下留白。
+   * 面板 640×920 → top=350 / bottom=-396，跨度 746，中心 y=-23。
+   */
+  private getListViewport(): { top: number; bottom: number; centerY: number; span: number } {
+    const top = this.PANEL_H / 2 - this.HEADER_H - this.LIST_PAD_TOP;  // 350
+    const bottom = -this.PANEL_H / 2 + this.LIST_PAD_BOTTOM;           // -396
+    return { top, bottom, centerY: (top + bottom) / 2, span: top - bottom };
+  }
 
   constructor(system: AchievementSystem, app: GameApp) {
     this.system = system;
@@ -55,19 +69,13 @@ export class AchievementPanel {
     this.toastParent = parent;
   }
 
-  /** 列表可视区（面板坐标系，y 向上）—— cull 与滚动边界共用同一真源 */
-  private getListViewport(): { top: number; bottom: number } {
-    return {
-      top: this.BOARD / 2 - this.HEADER_H - this.LIST_PAD_TOP,  // 178
-      bottom: -this.BOARD / 2 + this.LIST_PAD_BOTTOM,           // -284
-    };
-  }
-
   /**
    * 构建一帧新的成就弹窗子树，返回已挂 PopupLayer 的 root（不 push）。
    * 遮罩/面板/标题/关闭/列表全部作为 root 子节点构建，完整构建后才由 show() 激活入栈。
    */
-  private buildPopup(parent: Node, screenW: number, screenH: number, board: number): Node {
+  private buildPopup(parent: Node, screenW: number, screenH: number): Node {
+    const boardW = this.PANEL_W;
+    const boardH = this.PANEL_H;
     const root = new Node('AchievementRoot');
     root.setParent(parent);
     root.layer = UI_2D_LAYER;
@@ -85,9 +93,9 @@ export class AchievementPanel {
     overlay.rect(-screenW / 2, -screenH / 2, screenW, screenH);
     overlay.fill();
 
-    // 吞触摸 + 点击面板外关闭（面板半宽高判定，不用 300 硬编码）
-    const halfW = board / 2;
-    const halfH = board / 2;
+    // 吞触摸 + 点击面板外关闭（面板半宽高判定，随 640×920 自动同步）
+    const halfW = boardW / 2;
+    const halfH = boardH / 2;
     root.on(Node.EventType.TOUCH_START, (e: EventTouch) => { e.propagationStopped = true; });
     root.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => { e.propagationStopped = true; });
     root.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
@@ -98,38 +106,40 @@ export class AchievementPanel {
       }
     });
 
-    // ── 中间面板 ────────────────────────────────────────────────
+    // ── 中间面板（与商店一致 640×920）────────────────────────────
     const panel = new Node('AchievementPanel');
     panel.layer = UI_2D_LAYER;
     panel.setParent(root);
-    panel.addComponent(UITransform).setContentSize(board, board);
+    panel.addComponent(UITransform).setContentSize(boardW, boardH);
     panel.setPosition(0, 0, 0);
     this.panelNode = panel;
 
-    // 面板背景：统一暖米色渐变（与页面背景协调）
-    const bgGfx = panel.addComponent(Graphics);
-    const bgSteps = 6;
+    // 面板背景：复用商店同款暖米色渐变令牌（单一真源）
+    // drawWarmPanelBackground 会额外 addComponent(Graphics)，故用独立子节点承载
+    const bgNode = new Node('PanelBg');
+    bgNode.layer = UI_2D_LAYER;
+    bgNode.setParent(panel);
+    const bgGfx = bgNode.addComponent(Graphics);
+    const from = C.surface.card;
+    const to = C.surface.sunken;
+    const bgSteps = 8;
     for (let i = 0; i < bgSteps; i++) {
-      const t = i / bgSteps;
-      const r = Math.round(235 + (222 - 235) * t);
-      const g = Math.round(228 + (215 - 228) * t);
-      const b = Math.round(215 + (202 - 215) * t);
-      bgGfx.fillColor = new Color(r, g, b, 255);
-      const yTop = board / 2 - (board / bgSteps) * i;
-      bgGfx.rect(-board / 2, yTop - board / bgSteps, board, board / bgSteps + 1);
+      bgGfx.fillColor = lerpColor(from, to, i / bgSteps);
+      const yTop = boardH / 2 - (boardH / bgSteps) * i;
+      bgGfx.rect(-boardW / 2, yTop - boardH / bgSteps, boardW, boardH / bgSteps + 1);
       bgGfx.fill();
     }
-    bgGfx.strokeColor = new Color(180, 165, 140, 80);
+    bgGfx.strokeColor = withAlpha(C.brand.primary, 90);
     bgGfx.lineWidth = 1.5;
-    bgGfx.roundRect(-board / 2, -board / 2, board, board, 16);
+    bgGfx.roundRect(-boardW / 2, -boardH / 2, boardW, boardH, 20);
     bgGfx.stroke();
 
-    // 头部渐变区域（品牌色渐变）
+    // 头部渐变区域（品牌色渐变，宽度随面板）
     const headerGfx = new Node('HeaderGfx');
     headerGfx.layer = UI_2D_LAYER;
     headerGfx.setParent(panel);
-    headerGfx.addComponent(UITransform).setContentSize(board, 110);
-    headerGfx.setPosition(0, board / 2 - 55, 0);
+    headerGfx.addComponent(UITransform).setContentSize(boardW, this.HEADER_H);
+    headerGfx.setPosition(0, boardH / 2 - this.HEADER_H / 2, 0);
     const hdrGfx = headerGfx.addComponent(Graphics);
     const hdrSteps = 4;
     for (let i = 0; i < hdrSteps; i++) {
@@ -138,12 +148,12 @@ export class AchievementPanel {
       const g = Math.round(185 + (140 - 185) * t);
       const b = Math.round(129 + (95 - 129) * t);
       hdrGfx.fillColor = new Color(r, g, b, 255);
-      const yTop = 55 - (110 / hdrSteps) * i;
-      hdrGfx.rect(-board / 2, yTop - 110 / hdrSteps, board, 110 / hdrSteps + 1);
+      const yTop = this.HEADER_H / 2 - (this.HEADER_H / hdrSteps) * i;
+      hdrGfx.rect(-boardW / 2, yTop - this.HEADER_H / hdrSteps, boardW, this.HEADER_H / hdrSteps + 1);
       hdrGfx.fill();
     }
     hdrGfx.fillColor = new Color(255, 255, 255, 60);
-    hdrGfx.rect(-board / 2, -55, board, 2);
+    hdrGfx.rect(-boardW / 2, -this.HEADER_H / 2, boardW, 2);
     hdrGfx.fill();
 
     // 标题 + 矢量奖杯图标
@@ -151,7 +161,7 @@ export class AchievementPanel {
     titleIconNode.layer = UI_2D_LAYER;
     titleIconNode.setParent(panel);
     titleIconNode.addComponent(UITransform).setContentSize(40, 40);
-    titleIconNode.setPosition(-82, board / 2 - 45, 0);
+    titleIconNode.setPosition(-82, boardH / 2 - 45, 0);
     const titleIconGfx = titleIconNode.addComponent(Graphics);
     titleIconGfx.fillColor = new Color(232, 161, 58);
     titleIconGfx.strokeColor = new Color(232, 161, 58);
@@ -162,7 +172,7 @@ export class AchievementPanel {
     titleNode.layer = UI_2D_LAYER;
     titleNode.setParent(panel);
     titleNode.addComponent(UITransform).setContentSize(500, 70);
-    titleNode.setPosition(24, board / 2 - 45, 0);
+    titleNode.setPosition(24, boardH / 2 - 45, 0);
     const titleLabel = titleNode.addComponent(Label);
     titleLabel.string = '成就';
     titleLabel.fontSize = 40;
@@ -178,7 +188,7 @@ export class AchievementPanel {
     statsNode.layer = UI_2D_LAYER;
     statsNode.setParent(panel);
     statsNode.addComponent(UITransform).setContentSize(400, 30);
-    statsNode.setPosition(0, board / 2 - 85, 0);
+    statsNode.setPosition(0, boardH / 2 - 85, 0);
     const statsLabel = statsNode.addComponent(Label);
     statsLabel.string = `已解锁 ${unlockedCount}/${totalCount}`;
     statsLabel.fontSize = 22;
@@ -191,7 +201,7 @@ export class AchievementPanel {
     closeBtn.layer = UI_2D_LAYER;
     closeBtn.setParent(panel);
     closeBtn.addComponent(UITransform).setContentSize(44, 44);
-    closeBtn.setPosition(board / 2 - 40, board / 2 - 40, 0);
+    closeBtn.setPosition(boardW / 2 - 40, boardH / 2 - 40, 0);
     const closeBtnGfx = closeBtn.addComponent(Graphics);
     closeBtnGfx.fillColor = new Color(255, 255, 255, 30);
     closeBtnGfx.roundRect(-22, -22, 44, 44, 22);
@@ -213,21 +223,52 @@ export class AchievementPanel {
     closeLbl.verticalAlign = 1;
     closeBtn.on(Node.EventType.TOUCH_END, () => this.hide());
 
-    // 滚动列表容器
-    this.listContent = new Node('AchievementList');
-    this.listContent.layer = UI_2D_LAYER;
-    this.listContent.setParent(panel);
-    this.listContent.addComponent(UITransform).setContentSize(board, 2000);
-    this.listContent.setPosition(0, 0, 0);
-    this.setupDragScroll();
+    // ── 可滚动成就列表 ──────────────────────────────────────────
+    // 裁剪方案（项目弃用 Mask，纯层级遮挡）：
+    // 1) 视口顶紧贴头部下沿 → 上溢卡片被「渲染在列表之上」的头部节点盖住；
+    // 2) 视口底与面板底之间放一条面板同色遮挡带 → 下溢卡片被盖住；
+    // 3) 固定元素（头部/标题/统计/关闭）统一提到列表之上渲染。
+    const vp = this.getListViewport();
+    const listWidth = boardW - this.LIST_SIDE_PAD * 2; // 552
+
+    this.scrollList = new ScrollList(panel, {
+      name: 'AchievementList',
+      viewportWidth: listWidth,
+      viewportHeight: vp.span,
+      itemHeight: this.ITEM_H,
+      gap: this.ITEM_GAP,
+      trackX: listWidth / 2 + 16, // 轨道落在右侧留白内
+    });
+    this.scrollList.viewport.setPosition(0, vp.centerY, 0);
     this.renderList();
+
+    // 底部遮挡带：盖住视口底以下、面板底以内的下溢卡片。宽度覆盖列表区即可，
+    // 不覆盖右侧滚动条轨道。颜色取面板渐变底色（与近底部背景一致）。
+    const shadeH = this.LIST_PAD_BOTTOM + 2;
+    const bottomShade = new Node('ListBottomShade');
+    bottomShade.layer = UI_2D_LAYER;
+    bottomShade.setParent(panel);
+    bottomShade.addComponent(UITransform).setContentSize(listWidth, shadeH);
+    bottomShade.setPosition(0, -boardH / 2 + shadeH / 2, 0);
+    const shadeGfx = bottomShade.addComponent(Graphics);
+    // 与面板渐变最后一段（i=bgSteps-1）同色，避免出现可见色带
+    shadeGfx.fillColor = lerpColor(C.surface.card, C.surface.sunken, (bgSteps - 1) / bgSteps);
+    shadeGfx.rect(-listWidth / 2, -shadeH / 2, listWidth, shadeH);
+    shadeGfx.fill();
+
+    // 固定元素提到列表与遮挡带之上（Cocos 兄弟节点后添加者渲染在上），
+    // 保证滚动时越界卡片不会盖住标题/统计/关闭按钮。
+    for (const name of ['HeaderGfx', 'TitleIcon', 'Title', 'Stats', 'CloseBtn']) {
+      const fixed = panel.getChildByName(name);
+      if (fixed) fixed.setSiblingIndex(panel.children.length - 1);
+    }
     return root;
   }
 
   /** 打开成就面板（同屏单弹窗：已有弹窗时忽略连点/嵌套） */
   show(): void {
     if (this.app.ui.hasPopup()) return;
-    const root = this.buildPopup(this.app.popupLayer, DESIGN_WIDTH, DESIGN_HEIGHT, BOARD_SIZE);
+    const root = this.buildPopup(this.app.popupLayer, DESIGN_WIDTH, DESIGN_HEIGHT);
     root.active = true;
     this.app.ui.pushPopup(root, true);
   }
@@ -238,69 +279,16 @@ export class AchievementPanel {
     this.app.ui.popPopup(this.rootNode);
     this.rootNode = null;
     this.panelNode = null;
-    this.listContent = null;
-    this.isDragging = false;
-    this.dragStartScreenY = 0;
-    this.contentStartY = 0;
-    this.scrollMinY = 0;
-    this.scrollMaxY = 0;
-  }
-
-  /** 手动裁剪超出面板可见区域的列表项（替代 Mask 组件，避免模糊） */
-  private cullListItems(contentY: number): void {
-    if (!this.listContent || !this.panelNode) return;
-    const vp = this.getListViewport();
-    for (const child of this.listContent.children) {
-      const itemY = child.position.y + contentY;
-      const ut = child.getComponent(UITransform);
-      const halfH = ut ? ut.contentSize.height / 2 : 40;
-      const itemTop = itemY + halfH;
-      const itemBottom = itemY - halfH;
-      // margin = 0（最多 1px 容差）：整项落在视口内才显示，杜绝负 margin 导致的底边截断。
-      child.active = (itemTop <= vp.top + 1) && (itemBottom >= vp.bottom - 1);
-    }
-  }
-
-  /** 拖动滚动列表（手指在 listContent 上滑动时滚动） */
-  private setupDragScroll(): void {
-    if (!this.listContent) return;
-
-    this.listContent.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
-      this.isDragging = true;
-      this.dragStartScreenY = e.getLocation().y;
-      this.contentStartY = this.listContent!.position.y;
-    });
-
-    this.listContent.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => {
-      if (!this.isDragging || !this.listContent) return;
-      const currentScreenY = e.getLocation().y;
-      const deltaScreenY = currentScreenY - this.dragStartScreenY;
-      const newY = this.contentStartY - deltaScreenY;
-      const clampedY = Math.max(this.scrollMinY, Math.min(this.scrollMaxY, newY));
-      this.listContent.setPosition(0, clampedY, 0);
-      this.cullListItems(clampedY);
-    });
-
-    this.listContent.on(Node.EventType.TOUCH_END, () => {
-      this.isDragging = false;
-    });
+    this.scrollList = null; // UIManager.retirePopup 已递归 off + destroy，此处仅断引用
   }
 
   /** 渲染成就列表 */
   private renderList(): void {
-    if (!this.panelNode || !this.listContent) return;
-
-    for (const child of this.listContent.children) {
-      child.destroy();
-    }
+    if (!this.panelNode || !this.scrollList) return;
 
     const allProgress = this.system.getAllProgress();
-    const itemWidth = this.BOARD - 40;
-    const itemHeight = 80;
-    const gap = 8;
-    const vp = this.getListViewport();
-    // 首项顶恰好落在视口顶（不再压头部），与 §5.5 视口真源同源。
-    const startY = vp.top - itemHeight / 2; // 138
+    const itemWidth = this.PANEL_W - this.LIST_SIDE_PAD * 2; // 552，与视口同宽
+    const itemHeight = this.ITEM_H;
 
     const visibleItems: Array<{ progress: any; def: AchievementDef }> = [];
     allProgress.forEach((progress) => {
@@ -315,31 +303,28 @@ export class AchievementPanel {
     if (itemCount === 0) {
       const emptyLbl = new Node('Empty');
       emptyLbl.layer = UI_2D_LAYER;
-      emptyLbl.setParent(this.listContent);
       emptyLbl.addComponent(UITransform).setContentSize(400, 60);
-      emptyLbl.setPosition(0, 0, 0);
       const lbl = emptyLbl.addComponent(Label);
       lbl.string = '暂无成就';
       lbl.fontSize = 28;
       lbl.color = new Color(150, 150, 150);
       lbl.horizontalAlign = 1;
       lbl.verticalAlign = 1;
-      this.scrollMinY = 0;
-      this.scrollMaxY = 0;
-      this.listContent.setPosition(0, 0, 0);
-      this.cullListItems(0);
+      this.scrollList.setItems([emptyLbl]);
+      // 空态应落在列表区中心；setItems 默认把首项排到视口顶部，此处覆盖。
+      // viewport 局部 y=0 即列表区中心，仍在 cull 视口内，active 保持 true。
+      emptyLbl.setPosition(0, 0, 0);
       return;
     }
 
-    visibleItems.forEach((item, index) => {
+    const itemNodes: Node[] = [];
+    visibleItems.forEach((item) => {
       const { progress, def } = item;
-      const itemY = startY - index * (itemHeight + gap);
 
       const itemNode = new Node(`AchievementItem_${progress.id}`);
       itemNode.layer = UI_2D_LAYER;
       itemNode.addComponent(UITransform).setContentSize(itemWidth, itemHeight);
-      itemNode.setPosition(0, itemY, 0);
-      itemNode.setParent(this.listContent);
+      itemNodes.push(itemNode);
 
       const gfx = itemNode.addComponent(Graphics);
       const halfW = itemWidth / 2;
@@ -439,21 +424,20 @@ export class AchievementPanel {
         barGfx.fill();
       }
 
-      itemNode.setPosition(itemWidth, itemY, 0);
-      tween(itemNode)
-        .delay(index * 0.04)
-        .to(0.25, { position: new Vec3(0, itemY, 0) }, { easing: 'backOut' })
-        .start();
     });
 
-    // 滚动边界：与 cull 共用 getListViewport() 单一真源。
-    const visibleSpan = vp.top - vp.bottom;                              // 462
-    const totalListSpan = itemCount * itemHeight + (itemCount - 1) * gap; // 项总跨度
-    const scrollRange = Math.max(0, totalListSpan - visibleSpan);
-    this.scrollMinY = 0;
-    this.scrollMaxY = scrollRange;
-    this.listContent.setPosition(0, 0, 0);
-    this.cullListItems(0);
+    // ScrollList 统一负责 setParent / y 排布 / cull / 滚动边界 / 可见滚动条。
+    // 入场动画只做短距 y 位移（12px 内），卡片始终留在视口内：
+    // 旧版从 x=itemWidth 横向滑入会把卡片甩到面板外、盖住遮罩，是"元素显示不全/覆盖"根因。
+    this.scrollList.setItems(itemNodes);
+    itemNodes.forEach((node, index) => {
+      const targetY = node.position.y;
+      node.setPosition(0, targetY - 12, 0);
+      tween(node)
+        .delay(Math.min(index, 8) * 0.03)
+        .to(0.2, { position: new Vec3(0, targetY, 0) }, { easing: 'quadOut' })
+        .start();
+    });
   }
 
   /** 弹出解锁通知（屏幕顶部滑入 + 自动滑出），父节点强制 toastParent（不回落会话节点） */

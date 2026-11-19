@@ -17,6 +17,9 @@ profiles/
 # 输出文档(非源码)
 outputs/
 
+# 开发期布局预览产物（SVG/PNG，由 scripts/render-*-preview.mjs 生成）
+.preview/
+
 # 本地配置
 settings/v2/packages/*.local.json
 *.log

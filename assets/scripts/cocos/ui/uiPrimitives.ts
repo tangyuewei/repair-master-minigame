@@ -395,10 +395,18 @@ export function createSignInIconButton(parent: Node, name: string, icon: string,
 }
 
 /**
- * 创建首页功能按钮（矢量图标 + 文字，带圆角玻璃质感背景）
- * 图标用 IconDrawer 自绘，跨平台一致；按钮内按钮节点自带 UITransform，触摸安全。
+ * 创建首页功能按钮（饱和色实心底 + 白色矢量图标 + 白字）。
+ *
+ * 设计依据：首页背景是浅色（surface.page #F6F8F4），旧版用 15.7% 透明白底 + 白字
+ * 导致对比度接近 1:1。改为与首页模式入口一致的「实心底 + 白字白图标」视觉语言：
+ * 每个功能分配一个语义色，远看可区分分类，近看文字清晰可读。
+ *
+ * @param accent 按钮实心底色，由调用方按功能语义传入；默认品牌主色兜底。
  */
-export function createMenuFuncButton(parent: Node, icon: IconName, text: string, x: number, y: number, onClick: () => void): Node {
+export function createMenuFuncButton(
+  parent: Node, icon: IconName, text: string, x: number, y: number, onClick: () => void,
+  accent: Color = C.brand.primary,
+): Node {
   const node = new Node(`FuncBtn_${text}`);
   node.setParent(parent);
   node.layer = UI_2D_LAYER;
@@ -411,13 +419,17 @@ export function createMenuFuncButton(parent: Node, icon: IconName, text: string,
   gfx.fillColor = Tokens.color.shadow.soft;
   gfx.roundRect(-78, -40, 156, 76, Tokens.radius.md);
   gfx.fill();
-  // 半透明玻璃底
-  gfx.fillColor = withAlpha(C.surface.card, 40);
+  // 饱和色实心底（白字白图标的对比度保障）
+  gfx.fillColor = accent;
   gfx.roundRect(-78, -38, 156, 76, Tokens.radius.md);
   gfx.fill();
-  // 品牌色细描边
-  gfx.strokeColor = withAlpha(C.brand.primaryLight, 80);
-  gfx.lineWidth = 1;
+  // 顶部高光条：增加立体质感，不参与颜色语义
+  gfx.fillColor = withAlpha(C.surface.card, 44);
+  gfx.roundRect(-70, 27, 140, 4, 2);
+  gfx.fill();
+  // 浅色细描边，强化卡片边界
+  gfx.strokeColor = withAlpha(C.surface.card, 70);
+  gfx.lineWidth = 1.5;
   gfx.roundRect(-78, -38, 156, 76, Tokens.radius.md);
   gfx.stroke();
 
@@ -427,7 +439,7 @@ export function createMenuFuncButton(parent: Node, icon: IconName, text: string,
   gfx.lineWidth = 2.2;
   drawIcon(gfx, icon, 0, 12, 34);
 
-  // 下半：文字
+  // 下半：文字（白色）
   const textLabel = createLabel(node, 'Text', text, Tokens.fontSize.base, C.text.onBrand);
   textLabel.node.setPosition(0, -23, 0);
 

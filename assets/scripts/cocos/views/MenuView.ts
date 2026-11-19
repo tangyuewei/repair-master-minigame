@@ -121,15 +121,16 @@ export class MenuView {
     // 按钮高度 80，中心 = DESIGN_HEIGHT/2 - 121 - 40 = DESIGN_HEIGHT/2 - 161
     const funcBtnY = DESIGN_HEIGHT / 2 - 161;
     const funcBtnSpacing = 160;
-    const funcBtns: { icon: IconName; text: string; onClick: () => void }[] = [
-      { icon: 'settings', text: '设置', onClick: () => this.app.showSettings() },
-      { icon: 'gift', text: '签到', onClick: () => this.app.showDailySignIn() },
-      { icon: 'trophy', text: '成就', onClick: () => this.app.achievementPanel?.show() },
-      { icon: 'book', text: '图鉴', onClick: () => this.app.showCollection() },
+    // 每个功能一个语义色：深绿=工具、琥珀=奖励、紫=荣誉、蓝=收藏（白字白图标，浅底上对比度充足）
+    const funcBtns: { icon: IconName; text: string; accent: Color; onClick: () => void }[] = [
+      { icon: 'settings', text: '设置', accent: C.brand.primaryDark, onClick: () => this.app.showSettings() },
+      { icon: 'gift', text: '签到', accent: C.brand.accentDark, onClick: () => this.app.showDailySignIn() },
+      { icon: 'trophy', text: '成就', accent: C.semantic.special, onClick: () => this.app.achievementPanel?.show() },
+      { icon: 'book', text: '图鉴', accent: C.semantic.info, onClick: () => this.app.showCollection() },
     ];
     funcBtns.forEach((btn, i) => {
       const x = -((funcBtns.length - 1) * funcBtnSpacing) / 2 + i * funcBtnSpacing;
-      createMenuFuncButton(this.app.menuView, btn.icon, btn.text, x, funcBtnY, btn.onClick);
+      createMenuFuncButton(this.app.menuView, btn.icon, btn.text, x, funcBtnY, btn.onClick, btn.accent);
     });
 
     // 星数 + 代币显示（胶囊背景）

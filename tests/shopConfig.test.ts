@@ -41,8 +41,10 @@ describe('SHOP_ITEMS 分页契约', () => {
     }
   });
 
-  it('每页商品数不超过 4 个固定槽位（防止再次溢出）', () => {
-    // 按 ModalHost.SHOP_PAGE_DEFS 的分组口径统计每页项数
+  it('商品分类分组覆盖全部商品（图标 Tab 切换 + 滚动列表，无槽位上限）', () => {
+    // 按 ModalHost.SHOP_PAGE_DEFS 的分组口径统计每类项数。
+    // 新版商店改图标 Tab 切换 + ScrollList 滚动，单类商品数不再受固定槽位限制；
+    // 超出可视区时由 ScrollList 显示滚动条，因此这里只校验分组完整性。
     const groups: Record<string, number> = {
       消耗道具: 0, // extraUndo / extraTime / comboProtect
       永久升级: 0, // permanent
@@ -55,9 +57,9 @@ describe('SHOP_ITEMS 分页契约', () => {
       else if (item.type === 'bundle') groups.礼包++;
       else if (item.type === 'special') groups.特殊道具++;
     }
-    for (const [page, count] of Object.entries(groups)) {
-      assert.ok(count <= 4, `分页「${page}」有 ${count} 项，超过 4 个固定槽位，会溢出面板`);
+    assert.equal(Object.values(groups).reduce((a, b) => a + b, 0), SHOP_ITEMS.length, '分类分组未覆盖全部商品');
+    for (const [category, count] of Object.entries(groups)) {
+      assert.ok(count > 0, `分类「${category}」没有任何商品，图标 Tab 会显示空列表`);
     }
-    assert.equal(Object.values(groups).reduce((a, b) => a + b, 0), SHOP_ITEMS.length, '分页分组未覆盖全部商品');
   });
 });
